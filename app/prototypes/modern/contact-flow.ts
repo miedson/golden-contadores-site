@@ -1,6 +1,6 @@
 import { isModernServiceId, type ModernServiceId } from "./solution-data";
 
-export type ModernContactOrigin = "header" | "hero" | "solution" | "other" | "contact-section";
+export type ModernContactOrigin = "header" | "hero" | "solution" | "other" | "contact-section" | "dentistry";
 
 export type ModernContactOpenRequest = {
   origin: ModernContactOrigin;

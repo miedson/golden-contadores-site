@@ -109,7 +109,7 @@ function ContactSidePanel() {
 
       <ul className="modern-contact-benefits">
         <li>
-          <ModernIcon name="people" size={20} />
+          <ModernIcon name="messages-square" size={20} />
           <span>Atendimento humano</span>
         </li>
         <li>
@@ -117,7 +117,7 @@ function ContactSidePanel() {
           <span>Orientação especializada</span>
         </li>
         <li>
-          <ModernIcon name="message" size={20} />
+          <ModernIcon name="message-circle" size={20} />
           <span>Conversa sem compromisso</span>
         </li>
       </ul>

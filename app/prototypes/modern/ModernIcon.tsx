@@ -10,8 +10,23 @@ export type ModernIconName =
   | "people"
   | "shield-check"
   | "message"
+  | "message-circle"
+  | "messages-square"
+  | "handshake"
+  | "eye"
+  | "award"
   | "building"
+  | "building-2"
   | "trend-up"
+  | "chart-no-axes-combined"
+  | "chart-pie"
+  | "file-check"
+  | "calculator"
+  | "heart-pulse"
+  | "shopping-bag"
+  | "briefcase-business"
+  | "truck"
+  | "check"
   | "workflow"
   | "star";
 
@@ -42,13 +57,52 @@ const iconPaths: Record<ModernIconName, ReactNode> = {
   ),
   message: (
     <>
-      <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-1.5 2v-6.4a7.5 7.5 0 1 1 16.5-3.1Z" />
+      <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H6l-3 2v-6.5a8.5 8.5 0 1 1 18-4Z" />
       <path d="M8 11.5h.01M12 11.5h.01M16 11.5h.01" />
+    </>
+  ),
+  "message-circle": (
+    <>
+      <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H6l-3 2v-6.5a8.5 8.5 0 1 1 18-4Z" />
+      <path d="M8 11.5h.01M12 11.5h.01M16 11.5h.01" />
+    </>
+  ),
+  "messages-square": (
+    <>
+      <path d="M20 14a2 2 0 0 1-2 2h-4l-4 4v-4H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2z" />
+      <path d="M5 8H4a2 2 0 0 0-2 2v8l4-4" />
+      <path d="M9 9h6M9 12h5" />
+    </>
+  ),
+  handshake: (
+    <>
+      <path d="m8 12 2.3 2.3a2.4 2.4 0 0 0 3.4 0l3.8-3.8" />
+      <path d="m7 7 2-2h4l2 2 2-1 4 4-4 4-2-1m-8-6-4 4 4 4 2-1" />
+      <path d="m6 16 2 2m8-2 2 2" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
+  award: (
+    <>
+      <circle cx="12" cy="8" r="5" />
+      <path d="m8.2 12.2-1.1 9 4.9-2.7 4.9 2.7-1.1-9" />
+      <path d="m10.2 8 1.2 1.2 2.5-2.5" />
     </>
   ),
   building: (
     <>
       <path d="M4 20V7l8-4 8 4v13M2 20h20M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01M10 20v-3h4v3" />
+    </>
+  ),
+  "building-2": (
+    <>
+      <path d="M4 22V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v17M2 22h20M17 9h3a2 2 0 0 1 2 2v11" />
+      <path d="M8 7h.01M13 7h.01M8 11h.01M13 11h.01M8 15h.01M13 15h.01M10 22v-3h3v3" />
     </>
   ),
   "trend-up": (
@@ -57,6 +111,57 @@ const iconPaths: Record<ModernIconName, ReactNode> = {
       <path d="M15 6h4v4" />
     </>
   ),
+  "chart-no-axes-combined": (
+    <>
+      <path d="M3 3v18h18" />
+      <path d="m7 14 4-4 4 4 6-7" />
+      <path d="M17 7h4v4" />
+    </>
+  ),
+  "chart-pie": (
+    <>
+      <path d="M12 3v9h9A9 9 0 1 1 12 3Z" />
+      <path d="M16 3.7A9 9 0 0 1 21.3 9H16V3.7Z" />
+    </>
+  ),
+  "file-check": (
+    <>
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+      <path d="M14 2v6h6M8 15l2.5 2.5L16 12" />
+    </>
+  ),
+  calculator: (
+    <>
+      <rect x="5" y="2.5" width="14" height="19" rx="2" />
+      <path d="M8 6h8v4H8zM8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01M16 18h.01" />
+    </>
+  ),
+  "heart-pulse": (
+    <>
+      <path d="M20.8 8.6c0 5-8.8 11.4-8.8 11.4S3.2 13.6 3.2 8.6A4.6 4.6 0 0 1 12 6.3a4.6 4.6 0 0 1 8.8 2.3Z" />
+      <path d="M4 12h4l2-3 3 6 2-3h5" />
+    </>
+  ),
+  "shopping-bag": (
+    <>
+      <path d="M5 8h14l1 13H4L5 8Z" />
+      <path d="M9 9V6a3 3 0 0 1 6 0v3" />
+    </>
+  ),
+  "briefcase-business": (
+    <>
+      <rect x="3" y="7" width="18" height="14" rx="2" />
+      <path d="M8 7V4h8v3M3 12h18M10 12v2h4v-2" />
+    </>
+  ),
+  truck: (
+    <>
+      <path d="M3 6h11v12H3zM14 10h4l3 4v4h-7" />
+      <circle cx="7.5" cy="18" r="2" />
+      <circle cx="17.5" cy="18" r="2" />
+    </>
+  ),
+  check: <path d="m5 12 4 4L19 6" />,
   workflow: (
     <>
       <rect x="3.5" y="4" width="7" height="6" rx="1.5" />

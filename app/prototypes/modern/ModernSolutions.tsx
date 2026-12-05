@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { requestModernContact } from "./contact-flow";
 import { ModernIcon, type ModernIconName } from "./ModernIcon";
+import { SolutionIllustration } from "./SolutionIllustrations";
 import {
   getServiceById,
   modernSolutionCategories,
@@ -10,10 +11,10 @@ import {
 } from "./solution-data";
 
 const categoryIcons: Record<ModernSolutionCategory["id"], ModernIconName> = {
-  start: "building",
-  grow: "trend-up",
-  manage: "workflow",
-  regularize: "shield-check",
+  start: "building-2",
+  grow: "chart-no-axes-combined",
+  manage: "chart-pie",
+  regularize: "file-check",
 };
 
 function CategoryIcon({
@@ -35,182 +36,7 @@ function CategoryIllustration({
 }: {
   category: ModernSolutionCategory["id"];
 }) {
-  const gold = `solution-${category}-gold`;
-  const blue = `solution-${category}-blue`;
-
-  return (
-    <svg
-      className={`modern-solution-art modern-solution-art--${category}`}
-      viewBox="0 0 320 250"
-      fill="none"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <defs>
-        <linearGradient
-          id={gold}
-          x1="38"
-          y1="36"
-          x2="288"
-          y2="215"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop stopColor="#E7D2A3" />
-          <stop offset=".52" stopColor="#A9844B" />
-          <stop offset="1" stopColor="#D8BE8A" />
-        </linearGradient>
-        <linearGradient
-          id={blue}
-          x1="76"
-          y1="30"
-          x2="241"
-          y2="222"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop stopColor="#041D42" stopOpacity=".72" />
-          <stop offset="1" stopColor="#49617D" stopOpacity=".24" />
-        </linearGradient>
-      </defs>
-
-      <circle
-        cx="162"
-        cy="124"
-        r="96"
-        stroke={`url(#${blue})`}
-        strokeWidth="1"
-      />
-      <circle
-        cx="162"
-        cy="124"
-        r="74"
-        stroke={`url(#${gold})`}
-        strokeWidth="1"
-        strokeDasharray="2 8"
-      />
-      <path d="M42 216h236" stroke="#041D42" strokeOpacity=".18" />
-
-      {category === "start" ? (
-        <g strokeLinecap="round" strokeLinejoin="round">
-          <path
-            d="M76 208v-80l48-34 48 34v80M92 208v-54h64v54"
-            stroke={`url(#${blue})`}
-            strokeWidth="1.5"
-          />
-          <path
-            d="M68 130 124 88l56 42M109 208v-30h30v30M124 88V64h25v42"
-            stroke={`url(#${gold})`}
-            strokeWidth="1.7"
-          />
-          <path
-            d="M61 218h127M202 207v-39h28v39M212 168v-20h20v20"
-            stroke={`url(#${blue})`}
-            strokeWidth="1.3"
-          />
-          <circle cx="149" cy="74" r="4" fill="#D8BE8A" />
-          <path
-            d="M202 124h42M216 110l14 14-14 14"
-            stroke={`url(#${gold})`}
-            strokeWidth="1.4"
-          />
-        </g>
-      ) : null}
-
-      {category === "grow" ? (
-        <g strokeLinecap="round" strokeLinejoin="round">
-          <path
-            d="M68 210V59M68 210h196"
-            stroke={`url(#${blue})`}
-            strokeWidth="1.4"
-          />
-          <path
-            d="m87 181 42-38 32 17 70-79"
-            stroke={`url(#${gold})`}
-            strokeWidth="2"
-          />
-          <path d="M211 81h22v22" stroke={`url(#${gold})`} strokeWidth="1.7" />
-          <path
-            d="M89 195h35M130 195h39M174 195h42"
-            stroke={`url(#${blue})`}
-            strokeWidth="1.1"
-            strokeDasharray="2 6"
-          />
-          <circle cx="129" cy="143" r="4" fill="#FFF8E5" stroke="#A9844B" />
-          <circle cx="161" cy="160" r="4" fill="#FFF8E5" stroke="#A9844B" />
-          <circle cx="231" cy="81" r="4" fill="#D8BE8A" />
-          <path
-            d="M218 55c14-13 37-11 48 4"
-            stroke="#A9844B"
-            strokeOpacity=".42"
-            strokeWidth="1.1"
-          />
-        </g>
-      ) : null}
-
-      {category === "manage" ? (
-        <g strokeLinecap="round" strokeLinejoin="round">
-          <rect
-            x="90"
-            y="58"
-            width="140"
-            height="144"
-            rx="12"
-            stroke={`url(#${blue})`}
-            strokeWidth="1.5"
-          />
-          <path
-            d="M115 94h88M115 124h88M115 154h47"
-            stroke={`url(#${blue})`}
-            strokeWidth="1.35"
-          />
-          <path
-            d="m100 92 5 5 9-11m-14 38 5 5 9-11m-14 38 5 5 9-11"
-            stroke={`url(#${gold})`}
-            strokeWidth="1.8"
-          />
-          <path
-            d="M215 80h24v24m-6-18 7-7"
-            stroke={`url(#${gold})`}
-            strokeWidth="1.4"
-          />
-          <circle cx="239" cy="80" r="3.2" fill="#D8BE8A" />
-          <path d="M76 218h168" stroke={`url(#${blue})`} strokeWidth="1.1" />
-        </g>
-      ) : null}
-
-      {category === "regularize" ? (
-        <g strokeLinecap="round" strokeLinejoin="round">
-          <path
-            d="m162 48 65 25v45c0 44-26 75-65 95-39-20-65-51-65-95V73l65-25Z"
-            stroke={`url(#${blue})`}
-            strokeWidth="1.6"
-          />
-          <path
-            d="m132 123 21 21 42-46"
-            stroke={`url(#${gold})`}
-            strokeWidth="2.2"
-          />
-          <path
-            d="M119 170h86M124 184h76"
-            stroke={`url(#${blue})`}
-            strokeWidth="1.2"
-          />
-          <circle cx="86" cy="95" r="4" fill="#D8BE8A" />
-          <circle cx="239" cy="156" r="3" fill="#A9844B" />
-          <path
-            d="M79 95h-17m197 61h-17"
-            stroke={`url(#${gold})`}
-            strokeWidth="1.2"
-          />
-          <path
-            d="M84 75c9-17 25-29 43-34m68 0c18 5 34 17 43 34"
-            stroke={`url(#${blue})`}
-            strokeWidth="1.1"
-            strokeDasharray="2 6"
-          />
-        </g>
-      ) : null}
-    </svg>
-  );
+  return <SolutionIllustration category={category} />;
 }
 
 export function ModernSolutions() {

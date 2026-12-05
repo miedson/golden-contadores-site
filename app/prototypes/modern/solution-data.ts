@@ -57,7 +57,7 @@ export const generalContactReasons = [
     label: "Quero abrir uma empresa — Abertura de Empresa"
   },
   { value: "topic:change-accountant", label: "Quero trocar de contador" },
-  { value: "topic:health-accounting", label: "Contabilidade para dentistas e clínicas" },
+  { value: "topic:health-accounting", label: "Contabilidade odontológica" },
   { value: "topic:existing-client", label: "Já sou cliente Golden" },
   { value: "topic:other", label: "Outros assuntos" }
 ] as const;

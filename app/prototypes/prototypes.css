@@ -41,7 +41,7 @@
   --modern-surface-soft: #f0f2f5;
   --modern-transition-hero-to-white: linear-gradient(180deg, #fbfaf6 0, #fbfaf6 24px, #ffffff 148px);
   --modern-transition-white-to-warm: linear-gradient(180deg, #ffffff 0, #ffffff 18px, #fdfcf9 56px, #fbf9f4 102px, #f8f6f0 150px);
-  --modern-transition-warm-to-white-edge: linear-gradient(180deg, transparent calc(100% - 128px), #f8f6f0 calc(100% - 96px), #fbfaf6 calc(100% - 48px), #ffffff 100%);
+  --modern-transition-warm-to-white-edge: linear-gradient(180deg, transparent calc(100% - 128px), var(--modern-surface-warm) calc(100% - 96px), var(--modern-surface-white) 100%);
   --modern-transition-white-to-soft: linear-gradient(180deg, #ffffff 0, #fbfbf9 60px, #f0f2f5 172px);
 }
 
@@ -6889,4 +6889,350 @@ html[data-motion-paused="true"] .reviews-modern-track {
   .reviews-modern-line-clip { mask-image: none !important; -webkit-mask-image: none !important; }
   .modern-solutions-panels { transition: none !important; }
   .modern-icon-arrow { transition: none !important; }
+}
+
+/* Golden Modern — editorial solution illustrations */
+.modern-solution-art-wrap {
+  min-height: 296px;
+  border-radius: 22px;
+  background: linear-gradient(138deg, #f7f6f2 0%, #fbfaf7 54%, #ffffff 100%);
+}
+.modern-solution-art-wrap::before,
+.modern-solution-art-wrap::after { display: none; }
+.modern-solution-art {
+  width: min(100%, 500px);
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  aspect-ratio: 520 / 380;
+}
+.modern-solution-panel[data-selected="true"] .solution-art-piece {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.modern-solution-art--start .solution-art-piece--foundation {
+  animation: solution-piece-arrive 620ms var(--proto-ease-out) both;
+}
+.modern-solution-art--start .solution-art-piece--module-one {
+  animation: solution-piece-arrive 610ms var(--proto-ease-out) 70ms both;
+}
+.modern-solution-art--start .solution-art-piece--module-two {
+  animation: solution-piece-arrive 630ms var(--proto-ease-out) 160ms both;
+}
+.modern-solution-art--start .solution-art-piece--module-three {
+  animation: solution-piece-arrive 590ms var(--proto-ease-out) 260ms both;
+}
+.modern-solution-art--grow .solution-art-piece--growth-one {
+  animation: solution-piece-arrive 570ms var(--proto-ease-out) both;
+}
+.modern-solution-art--grow .solution-art-piece--growth-two {
+  animation: solution-piece-arrive 600ms var(--proto-ease-out) 100ms both;
+}
+.modern-solution-art--grow .solution-art-piece--growth-three {
+  animation: solution-piece-arrive 640ms var(--proto-ease-out) 190ms both;
+}
+.modern-solution-art--grow .solution-art-growth-line {
+  animation: solution-line-draw 720ms var(--proto-ease-out) 140ms both;
+}
+.modern-solution-art--grow .solution-art-growth-point {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: solution-point-arrive 480ms var(--proto-ease-out) 390ms both;
+}
+.modern-solution-art--manage .solution-art-piece--manage-foundation {
+  animation: solution-piece-arrive 610ms var(--proto-ease-out) both;
+}
+.modern-solution-art--manage .solution-art-piece--manage-left {
+  animation: solution-piece-arrive 600ms var(--proto-ease-out) 80ms both;
+}
+.modern-solution-art--manage .solution-art-piece--manage-center {
+  animation: solution-piece-arrive 640ms var(--proto-ease-out) 150ms both;
+}
+.modern-solution-art--manage .solution-art-piece--manage-right {
+  animation: solution-piece-arrive 580ms var(--proto-ease-out) 230ms both;
+}
+.modern-solution-art--regularize .solution-art-piece--document-back {
+  animation: solution-document-back 600ms var(--proto-ease-out) both;
+}
+.modern-solution-art--regularize .solution-art-piece--document-front {
+  animation: solution-document-front 650ms var(--proto-ease-out) 90ms both;
+}
+.modern-solution-art--regularize .solution-art-piece--document-seal {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: solution-point-arrive 560ms var(--proto-ease-out) 300ms both;
+}
+.modern-solution-art--regularize .solution-art-seal-check {
+  animation: solution-check-draw 440ms var(--proto-ease-out) 400ms both;
+}
+@keyframes solution-piece-arrive {
+  from { opacity: .25; transform: translateY(12px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes solution-line-draw {
+  from { stroke-dashoffset: 310; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes solution-check-draw {
+  from { stroke-dashoffset: 34; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes solution-point-arrive {
+  from { opacity: 0; transform: scale(.72); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes solution-document-back {
+  from { opacity: .3; transform: translate(-12px, 5px) rotate(-3deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes solution-document-front {
+  from { opacity: .2; transform: translate(12px, 6px) rotate(2deg); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Golden Modern — dentistry specialization */
+.modern-dentistry {
+  padding: 90px 0 78px;
+  color: var(--brand-blue);
+  background: var(--modern-surface-white);
+  scroll-margin-top: 104px;
+}
+.modern-dentistry-inner {
+  width: min(1240px, calc(100% - 64px));
+  margin-inline: auto;
+}
+.modern-dentistry-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr);
+  align-items: center;
+  gap: clamp(42px, 6vw, 76px);
+}
+.modern-dentistry-copy { min-width: 0; }
+.modern-dentistry-eyebrow {
+  margin-bottom: 19px;
+  color: var(--modern-gold-text);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .16em;
+}
+.modern-dentistry-title {
+  display: grid;
+  gap: 4px;
+  color: var(--brand-blue);
+  font-size: clamp(42px, 4.6vw, 66px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -.067em;
+}
+.modern-dentistry-title span,
+.modern-dentistry-title em { display: block; }
+.modern-dentistry-title em {
+  color: var(--modern-gold-text);
+  font-style: normal;
+  font-weight: 500;
+}
+.modern-dentistry-introduction {
+  max-width: 56ch;
+  margin-top: 21px;
+  color: var(--brand-text-muted);
+  font-size: 15px;
+  line-height: 1.72;
+}
+.modern-dentistry-benefits {
+  display: grid;
+  gap: 13px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.modern-dentistry-benefits li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--brand-blue);
+  font-size: 13px;
+  font-weight: 580;
+  line-height: 1.45;
+}
+.modern-dentistry-benefits .modern-icon,
+.modern-dentistry-differentiators > li > .modern-icon { color: var(--brand-gold-deep); }
+.modern-dentistry-action { margin-top: 30px; }
+.modern-dentistry-cta {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 19px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.modern-dentistry-photo {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgba(4, 29, 66, .09);
+  border-radius: 22px;
+  background: #f3f0e9;
+  aspect-ratio: 1;
+}
+.modern-dentistry-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+.modern-dentistry-differentiators {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 62px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--brand-border);
+  list-style: none;
+}
+.modern-dentistry-differentiators > li {
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  padding: 23px 24px 0;
+  border-right: 1px solid rgba(4, 29, 66, .09);
+}
+.modern-dentistry-differentiators > li:first-child { padding-left: 0; }
+.modern-dentistry-differentiators > li:last-child { padding-right: 0; border-right: 0; }
+.modern-dentistry-differentiators > li > .modern-icon { flex: 0 0 auto; margin-top: 1px; }
+.modern-dentistry-differentiators h3 {
+  color: var(--brand-blue);
+  font-size: 14px;
+  font-weight: 680;
+  line-height: 1.4;
+}
+.modern-dentistry-differentiators p {
+  max-width: 30ch;
+  margin-top: 6px;
+  color: var(--brand-text-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* Golden Modern — broad service coverage */
+.modern-sectors {
+  padding: 68px 0 74px;
+  background: var(--modern-transition-white-to-soft);
+}
+.modern-sectors-inner {
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: clamp(40px, 6vw, 76px);
+}
+.modern-sectors-heading .proposal-eyebrow {
+  max-width: 42ch;
+  margin-bottom: 17px;
+  color: var(--modern-gold-text);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  line-height: 1.6;
+}
+.modern-sectors h2 {
+  max-width: 13ch;
+  font-size: clamp(36px, 4.2vw, 54px);
+  line-height: 1.02;
+}
+.modern-sectors-description {
+  max-width: 37ch;
+  margin-top: 16px;
+  color: var(--brand-text-muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.modern-sector-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.modern-sector-list li {
+  min-width: 0;
+  min-height: 66px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 16px;
+  border: 1px solid rgba(4, 29, 66, .09);
+  border-radius: 14px;
+  color: var(--brand-blue);
+  background: rgba(255, 255, 255, .7);
+  font-size: 12px;
+  font-weight: 620;
+  line-height: 1.4;
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms var(--proto-ease-out);
+}
+.modern-sector-list .modern-icon { flex: 0 0 auto; color: var(--brand-gold-deep); }
+@media (hover: hover) and (pointer: fine) {
+  .modern-sector-list li:hover { border-color: rgba(4, 29, 66, .17); background: rgba(255, 255, 255, .92); transform: translateY(-1px); }
+}
+@media (max-width: 980px) {
+  .modern-dentistry-main { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+  .modern-dentistry-copy { max-width: 720px; }
+  .modern-dentistry-photo { width: min(100%, 680px); }
+  .modern-dentistry-title { max-width: 18ch; }
+  .modern-dentistry-differentiators { margin-top: 48px; }
+  .modern-sectors-inner { grid-template-columns: minmax(0, 1fr); gap: 30px; }
+  .modern-sectors-heading { max-width: 720px; }
+  .modern-sectors h2 { max-width: none; }
+}
+@media (max-width: 760px) {
+  .modern-solution-art-wrap { min-height: 258px; border-radius: 17px; }
+  .modern-solution-art { width: min(100%, 420px); }
+  .modern-dentistry { padding: 72px 0 62px; }
+  .modern-dentistry-inner { width: calc(100% - 40px); }
+  .modern-dentistry-main { gap: 29px; }
+  .modern-dentistry-eyebrow { margin-bottom: 15px; font-size: 10px; }
+  .modern-dentistry-title { max-width: 16ch; font-size: clamp(38px, 9.1vw, 52px); }
+  .modern-dentistry-introduction { margin-top: 17px; font-size: 14px; }
+  .modern-dentistry-benefits { gap: 12px; margin-top: 23px; }
+  .modern-dentistry-benefits li { align-items: flex-start; gap: 10px; font-size: 12px; }
+  .modern-dentistry-benefits .modern-icon { margin-top: 1px; }
+  .modern-dentistry-action { margin-top: 25px; }
+  .modern-dentistry-cta { width: 100%; }
+  .modern-dentistry-photo { width: 100%; border-radius: 18px; }
+  .modern-dentistry-differentiators { grid-template-columns: minmax(0, 1fr); margin-top: 41px; }
+  .modern-dentistry-differentiators > li,
+  .modern-dentistry-differentiators > li:first-child,
+  .modern-dentistry-differentiators > li:last-child {
+    min-height: 88px;
+    padding: 19px 0;
+    border-right: 0;
+    border-bottom: 1px solid rgba(4, 29, 66, .09);
+  }
+  .modern-dentistry-differentiators > li:last-child { border-bottom: 0; }
+  .modern-sectors { padding: 58px 0 64px; }
+  .modern-sectors-inner { width: calc(100% - 40px); gap: 24px; }
+  .modern-sectors-heading .proposal-eyebrow { margin-bottom: 12px; }
+  .modern-sectors h2 { font-size: clamp(36px, 8.5vw, 48px); }
+  .modern-sectors-description { margin-top: 12px; font-size: 12px; }
+  .modern-sector-list { gap: 8px; }
+  .modern-sector-list li { min-height: 62px; gap: 9px; padding: 11px 10px; border-radius: 12px; font-size: 11px; }
+  .modern-sector-list .modern-icon { width: 18px; height: 18px; }
+}
+@media (max-width: 390px) {
+  .modern-dentistry-inner,
+  .modern-sectors-inner { width: calc(100% - 32px); }
+  .modern-sector-list { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modern-solution-panel[data-selected="true"] .solution-art-piece,
+  .modern-solution-art--grow .solution-art-growth-point,
+  .modern-solution-art--regularize .solution-art-piece--document-seal,
+  .modern-solution-art--grow .solution-art-growth-line,
+  .modern-solution-art--regularize .solution-art-seal-check {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+  .modern-sector-list li { transition: none; }
 }

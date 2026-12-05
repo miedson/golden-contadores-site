@@ -105,9 +105,20 @@ The editorial indicators and bounded title animation are experiments pending vis
 
 ## Golden Modern — solutions and global contact
 
-- Keep the solutions showcase after evaluations, organized into the four journey tabs Começar, Crescer, Gerenciar, and Regularizar. Preserve all ten current services and keep healthcare specializations in their own future section.
+- Keep the solutions showcase after evaluations, organized into the four journey tabs Começar, Crescer, Gerenciar, and Regularizar. Preserve all ten current services and present dentistry as its own editorial specialization immediately afterward.
 - Use one shared contact dialog from the Header, Hero, solution details, and “Outras soluções.” Keep service IDs and reason options centralized in `app/prototypes/modern/solution-data.ts`; retain the request origin for a future integration.
 - The current form is a local demonstration only: it does not send, persist, or log personal data, and its submit action stays disabled in production until a real integration is ready. Keep the explicit demonstration notice and do not represent it as a delivered lead.
 - Use a single configurable institutional WhatsApp number from `institutionalContact` in `components/site-data.ts`; the current number is `+55 98 98179-0800` and must be confirmed before publication. Keep direct WhatsApp contact independent from the form dialog.
 - The repository has no valid Privacy Policy URL. Keep the notice without an invented link and add a confirmed policy URL before real lead collection or publication of that flow.
 - Header social links use the official Instagram, Facebook, and LinkedIn destinations, with accessible SVG links opening in a protected new tab. Keep them in the desktop Header and expanded mobile menu; do not add a fixed contact bar.
+
+## Golden Modern — dentistry and market coverage
+
+- Place the dentistry specialization directly after Nossas Soluções and before the other sectors. Keep the editorial title blue and deep gold, the two-column desktop composition, a square local photograph, compact benefit list, contextual shared contact action, and three integrated differentiators.
+- The supplied dentistry image is an illustrative segment image. Preserve its composition and colors, keep it local and square, and never describe it as a Golden client clinic.
+- Keep the benefit statements as proposed service descriptions pending Golden's confirmation before publication. Do not add client counts, credentials, savings, testimonials, or guaranteed tax results.
+- Keep the contact CTA in the shared dialog and preselect the centralized dentistry reason while preserving the user's ability to change it. Keep form validation and demonstration-only behavior.
+- Present the existing sector list after dentistry as a compact icon and name grid. Read sector names from `components/site-data.ts`; do not infer additional markets.
+- Use four cohesive, local SVG illustrations for Começar, Crescer, Gerenciar, and Regularizar. Favor filled modular geometry and distinct concepts; keep the Hero as the only orbital composition. Animate each illustration once when its category is selected and disable movement under reduced-motion preferences.
+- Keep line icons in the local `ModernIcon` family at 24×24 with consistent stroke, caps, joins, and optical alignment. Use message-circle for conversation, eye for transparency, handshake for proximity, and award for excellence; preserve official external brand marks.
+- Reuse the established surface tokens for the reviews-to-solutions transition. Keep Solutions and dentistry white, transition from dentistry into the soft sector surface, and continue that surface into the following contact section.
