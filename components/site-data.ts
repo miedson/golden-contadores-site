@@ -52,60 +52,70 @@ export const services = [
   {
     id: "tax-analysis",
     title: "Análise Fiscal",
+    summary: "Revise apurações, notas e retenções para identificar inconsistências e organizar ajustes.",
     text: "Revisão de apurações, notas e retenções para identificar inconsistências, reduzir riscos e organizar ajustes com mais previsibilidade.",
     icon: "01"
   },
   {
     id: "business-opening",
     title: "Abertura de Empresa",
+    summary: "Defina a estrutura jurídica e organize os primeiros registros da sua empresa.",
     text: "Definição de natureza jurídica, CNAE, inscrições e alvarás, com implantação das rotinas iniciais para a empresa começar estruturada.",
     icon: "02"
   },
   {
     id: "tax-planning",
     title: "Planejamento Tributário",
+    summary: "Compare enquadramentos e cenários para orientar decisões tributárias.",
     text: "Simulações de enquadramento, estrutura de pró-labore e distribuição de lucros para buscar economia com segurança e método.",
     icon: "03"
   },
   {
     id: "payroll",
     title: "Folha e Departamento Pessoal",
+    summary: "Organize a folha, os encargos e as obrigações da rotina trabalhista.",
     text: "Gestão da rotina trabalhista com folha, encargos e obrigações acessórias para manter a operação em conformidade e bem acompanhada.",
     icon: "04"
   },
   {
     id: "fiscal-address",
     title: "Endereço Fiscal (Sede Virtual)",
+    summary: "Estruture a presença fiscal da empresa com praticidade.",
     text: "Suporte para estruturar a presença fiscal da empresa com mais praticidade, especialmente em operações enxutas e digitais.",
     icon: "05"
   },
   {
     id: "mei-migration",
     title: "Migração de MEI para ME/EPP",
+    summary: "Prepare a transição para outro porte e organize as novas obrigações.",
     text: "Acompanhamento da transição para um novo porte empresarial, com ajuste de enquadramento e organização das novas obrigações.",
     icon: "06"
   },
   {
     id: "tax-benefits",
     title: "Benefícios Fiscais",
+    summary: "Identifique benefícios fiscais ligados à atividade e à localização da empresa.",
     text: "Levantamento de benefícios por atividade e município ou estado, com checklist de requisitos e apoio na implementação.",
     icon: "07"
   },
   {
     id: "income-tax",
     title: "Declaração de IR (PF e PJ)",
+    summary: "Organize documentos e acompanhe a preparação e a entrega da declaração.",
     text: "Coleta guiada de documentos, conferência, entrega da declaração e apoio em retificações e notificações.",
     icon: "08"
   },
   {
     id: "company-regularization",
     title: "Regularizações e Alterações Contratuais",
+    summary: "Mantenha dados cadastrais e contratos da empresa atualizados.",
     text: "Ajustes cadastrais, alterações societárias e regularizações para manter a empresa atualizada e segura.",
     icon: "09"
   },
   {
     id: "digital-obligations",
     title: "Obrigações Acessórias e SPED",
+    summary: "Organize entregas e prazos das obrigações acessórias da empresa.",
     text: "Entrega e acompanhamento de obrigações acessórias com mais organização, prazo e conformidade fiscal.",
     icon: "10"
   }

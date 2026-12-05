@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { isSiteMotionPaused, subscribeToSiteMotionPreference } from "./motion-preference";
 
 const phrases = [
   "com excelência.",
@@ -19,10 +20,13 @@ export function ModernHeadline() {
   const [heroInView, setHeroInView] = useState(false);
   const [documentVisible, setDocumentVisible] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [siteMotionPaused, setSiteMotionPaused] = useState(false);
 
   const phrase = reducedMotion ? phrases[0] : phrases[phraseIndex];
-  const characterCount = reducedMotion ? phrases[0].length : visibleCharacters;
-  const shouldAnimate = heroInView && documentVisible && !reducedMotion;
+  const characterCount = reducedMotion || siteMotionPaused
+    ? phrase.length
+    : visibleCharacters;
+  const shouldAnimate = heroInView && documentVisible && !reducedMotion && !siteMotionPaused;
 
   useEffect(() => {
     blockRef.current?.setAttribute("data-hydrated", "true");
@@ -58,11 +62,15 @@ export function ModernHeadline() {
     updateDocumentVisibility();
     motionPreference.addEventListener("change", updateMotionPreference);
     document.addEventListener("visibilitychange", updateDocumentVisibility);
+    const unsubscribeMotionPreference = subscribeToSiteMotionPreference(() => {
+      setSiteMotionPaused(isSiteMotionPaused());
+    });
 
     return () => {
       observer?.disconnect();
       motionPreference.removeEventListener("change", updateMotionPreference);
       document.removeEventListener("visibilitychange", updateDocumentVisibility);
+      unsubscribeMotionPreference();
     };
   }, []);
 

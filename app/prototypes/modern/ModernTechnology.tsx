@@ -1,7 +1,5 @@
-"use client";
-
 import Image from "next/image";
-import { useEffect, useRef } from "react";
+import { ModernIcon } from "./ModernIcon";
 
 type ModernTechnologyLinks = {
   appStore: string;
@@ -11,38 +9,14 @@ type ModernTechnologyLinks = {
 };
 
 export function ModernTechnology({ links }: { links: ModernTechnologyLinks }) {
-  const sectionRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    const section = sectionRef.current;
-    if (!section) return;
-
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reducedMotion || !("IntersectionObserver" in window)) return;
-
-    section.dataset.motionReady = "true";
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return;
-        section.dataset.entered = "true";
-        observer.disconnect();
-      },
-      { threshold: 0.12 }
-    );
-
-    observer.observe(section);
-    return () => observer.disconnect();
-  }, []);
-
   return (
     <section
       className="modern-technology"
       id="atendimento-tecnologia"
       aria-labelledby="modern-technology-title"
-      ref={sectionRef}
     >
       <div className="proposal-section modern-technology-inner">
-        <header className="modern-technology-heading" data-tech-reveal>
+        <header className="modern-technology-heading" data-scroll-reveal>
           <div>
             <p className="proposal-eyebrow">Conectados com você</p>
             <h2 id="modern-technology-title">
@@ -55,8 +29,8 @@ export function ModernTechnology({ links }: { links: ModernTechnologyLinks }) {
           </p>
         </header>
 
-        <div className="modern-technology-grid">
-          <article className="modern-tech-app" data-tech-reveal aria-labelledby="modern-tech-app-title">
+        <div className="modern-technology-grid" data-scroll-reveal-stagger>
+          <article className="modern-tech-app" data-scroll-reveal-item aria-labelledby="modern-tech-app-title">
             <div className="modern-tech-app-copy">
               <p className="modern-tech-kicker">Aplicativo Golden Contadores</p>
               <h3 id="modern-tech-app-title">Golden na palma da sua mão.</h3>
@@ -109,7 +83,7 @@ export function ModernTechnology({ links }: { links: ModernTechnologyLinks }) {
             </div>
           </article>
 
-          <article className="modern-tech-whatsapp" data-tech-reveal aria-labelledby="modern-tech-whatsapp-title">
+          <article className="modern-tech-whatsapp" data-scroll-reveal-item aria-labelledby="modern-tech-whatsapp-title">
             <div className="modern-tech-whatsapp-copy">
               <div className="modern-tech-channel-label">
                 <Image src="/brand/whatsapp-mark.svg" alt="" width={26} height={26} />
@@ -118,7 +92,7 @@ export function ModernTechnology({ links }: { links: ModernTechnologyLinks }) {
               <h3 id="modern-tech-whatsapp-title">Atendimento próximo, de verdade.</h3>
               <p>Converse diretamente com nossa equipe pelo WhatsApp e tenha um atendimento mais próximo da realidade da sua empresa.</p>
               <a className="modern-tech-text-link" href={links.whatsapp} target="_blank" rel="noreferrer noopener">
-                Conversar pelo WhatsApp <span aria-hidden="true">↗</span>
+                Conversar pelo WhatsApp <ModernIcon name="arrow-up-right" className="modern-icon-arrow" />
               </a>
             </div>
 
@@ -128,20 +102,20 @@ export function ModernTechnology({ links }: { links: ModernTechnologyLinks }) {
             </div>
           </article>
 
-          <article className="modern-tech-client" data-tech-reveal aria-labelledby="modern-tech-client-title">
+          <article className="modern-tech-client" data-scroll-reveal-item aria-labelledby="modern-tech-client-title">
             <div className="modern-tech-client-copy">
               <p className="modern-tech-client-label">Área do cliente</p>
               <h3 id="modern-tech-client-title">Sua empresa, sempre conectada.</h3>
               <p>Acesse sua área do cliente e acompanhe as informações da sua empresa com praticidade.</p>
               <a className="modern-tech-text-link" href={links.customerArea} target="_blank" rel="noreferrer noopener">
-                Acessar área do cliente <span aria-hidden="true">↗</span>
+                Acessar área do cliente <ModernIcon name="arrow-up-right" className="modern-icon-arrow" />
               </a>
             </div>
 
             <div className="modern-tech-browser" aria-hidden="true">
               <div className="modern-tech-browser-bar"><i /><i /><i /><span /></div>
               <div className="modern-tech-browser-screen">
-                <Image src="/logo_only_dourado.svg" alt="" width={48} height={48} />
+                <Image src="/logo_only_dourado.svg" alt="" width={174} height={150} />
                 <span>Área do cliente</span>
               </div>
             </div>

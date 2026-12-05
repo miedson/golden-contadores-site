@@ -14,6 +14,7 @@ import {
   generalContactReasons,
   isModernServiceId
 } from "./solution-data";
+import { ModernIcon } from "./ModernIcon";
 
 type ContactFields = {
   name: string;
@@ -96,9 +97,7 @@ function ContactSidePanel() {
   return (
     <aside className="modern-contact-aside" aria-label="Conheça o atendimento da Golden">
       <div className="modern-contact-brand" aria-label="Golden Contadores">
-        <span className="modern-contact-orbit modern-contact-orbit-one" aria-hidden="true" />
-        <span className="modern-contact-orbit modern-contact-orbit-two" aria-hidden="true" />
-        <Image src="/logo_only_dourado.svg" alt="" width={1163} height={1000} priority />
+        <Image src="/logo_only_dourado.svg" alt="" width={174} height={150} />
         <span className="modern-contact-brand-name"><strong>GOLDEN</strong><small>CONTADORES</small></span>
       </div>
 
@@ -110,20 +109,18 @@ function ContactSidePanel() {
 
       <ul className="modern-contact-benefits">
         <li>
-          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="6" r="3" /><path d="M4 17v-1a6 6 0 0 1 12 0v1" /></svg>
+          <ModernIcon name="people" size={20} />
           <span>Atendimento humano</span>
         </li>
         <li>
-          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m10 2 6 2.5v4.2c0 3.8-2.4 6.8-6 9.3-3.6-2.5-6-5.5-6-9.3V4.5L10 2Z" /><path d="m7.5 9.5 1.7 1.7 3.5-3.5" /></svg>
+          <ModernIcon name="shield-check" size={20} />
           <span>Orientação especializada</span>
         </li>
         <li>
-          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M17 9.5a7 7 0 0 1-7 7H5l-2 1.5v-6a7 7 0 1 1 14-2.5Z" /><path d="M7 9h.01M10 9h.01M13 9h.01" /></svg>
+          <ModernIcon name="message" size={20} />
           <span>Conversa sem compromisso</span>
         </li>
       </ul>
-
-      <span className="modern-contact-aside-index" aria-hidden="true">01 — 03</span>
     </aside>
   );
 }
@@ -357,11 +354,11 @@ export function ModernContactExperience() {
 
           <div className="modern-contact-form-panel">
             <button className="modern-contact-close" type="button" aria-label="Fechar formulário de contato" onClick={closeDialog}>
-              <span aria-hidden="true">×</span>
+              <ModernIcon name="close" size={18} />
             </button>
 
             <div className="modern-contact-mobile-brand" aria-label="Golden Contadores">
-              <Image src="/logo_only_dourado.svg" alt="" width={1163} height={1000} />
+              <Image src="/logo_only_dourado.svg" alt="" width={174} height={150} />
               <span><strong>GOLDEN</strong><small>CONTADORES</small></span>
             </div>
 
@@ -373,7 +370,7 @@ export function ModernContactExperience() {
                 <p>A confirmação visual da solicitação está pronta.</p>
                 <p className="modern-contact-demo-notice">Demonstração concluída. Nenhuma informação foi enviada à Golden.</p>
                 <button className="modern-contact-confirmation-action" type="button" onClick={startAnotherRequest}>
-                  Fazer outra solicitação <span aria-hidden="true">→</span>
+                  Fazer outra solicitação <ModernIcon name="arrow-right" className="modern-icon-arrow" />
                 </button>
               </section>
             ) : (
@@ -420,7 +417,7 @@ export function ModernContactExperience() {
                         type="tel"
                         inputMode="tel"
                         autoComplete="tel-national"
-                        placeholder="(98) 98179-0800"
+                        placeholder="(00) 00000-0000"
                         maxLength={16}
                         required
                         value={fields.whatsapp}
@@ -495,7 +492,7 @@ export function ModernContactExperience() {
 
                   <button className="modern-contact-submit" type="submit" disabled={!demoEnabled || submission === "processing"}>
                     {submission === "processing" ? "Preparando demonstração…" : demoEnabled ? "Solicitar contato" : "Solicitação indisponível"}
-                    {demoEnabled && submission !== "processing" ? <span aria-hidden="true">→</span> : null}
+                    {demoEnabled && submission !== "processing" ? <ModernIcon name="arrow-right" className="modern-icon-arrow" /> : null}
                   </button>
 
                   <p className="modern-contact-privacy">

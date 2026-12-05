@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import {
   useEffect,
   useMemo,
@@ -10,6 +11,8 @@ import {
   type MouseEvent
 } from "react";
 import type { PublicGoogleReview, PublicGoogleReviewsSnapshot } from "@/lib/google-reviews";
+import { ModernIcon } from "./ModernIcon";
+import { isSiteMotionPaused, subscribeToSiteMotionPreference } from "./motion-preference";
 
 type ReviewItem = PublicGoogleReview & { isDemo?: boolean };
 
@@ -68,8 +71,12 @@ function RatingStars({ rating, label }: { rating: number; label: string }) {
   const style = { "--review-star-fill": (rating / 5) * 100 + "%" } as CSSProperties;
   return (
     <span className="reviews-stars" role="img" aria-label={label} style={style}>
-      <span className="reviews-stars-base" aria-hidden="true">★★★★★</span>
-      <span className="reviews-stars-fill" aria-hidden="true">★★★★★</span>
+      <span className="reviews-stars-base" aria-hidden="true">
+        {Array.from({ length: 5 }, (_, index) => <ModernIcon key={index} name="star" size={17} />)}
+      </span>
+      <span className="reviews-stars-fill" aria-hidden="true">
+        {Array.from({ length: 5 }, (_, index) => <ModernIcon key={index} name="star" size={17} />)}
+      </span>
     </span>
   );
 }
@@ -77,8 +84,7 @@ function RatingStars({ rating, label }: { rating: number; label: string }) {
 function GoogleAttribution() {
   return (
     <span className="reviews-google-attribution">
-      <b aria-hidden="true">G</b>
-      <span>Google</span>
+      <Image className="reviews-google-wordmark" src="/brand/google-logo.svg" alt="Google" width={74} height={24} />
     </span>
   );
 }
@@ -132,7 +138,7 @@ function ReviewCard({
 
       {hasLongText ? (
         <button className="reviews-modern-card-more" type="button" onClick={() => onReadMore(review)}>
-          Ler mais <span aria-hidden="true">↗</span>
+          Ler mais <ModernIcon name="arrow-up-right" className="modern-icon-arrow" />
         </button>
       ) : null}
     </article>
@@ -156,10 +162,8 @@ export function ModernReviews({
   const [inView, setInView] = useState(false);
   const [documentVisible, setDocumentVisible] = useState(true);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
-  const [motionReady, setMotionReady] = useState(false);
-  const [entered, setEntered] = useState(false);
   const [canMove, setCanMove] = useState(false);
-  const [paused, setPaused] = useState(false);
+  const [siteMotionPaused, setSiteMotionPaused] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [selectedReview, setSelectedReview] = useState<ReviewItem | null>(null);
 
@@ -186,7 +190,7 @@ export function ModernReviews({
     inView &&
     documentVisible &&
     !prefersReducedMotion &&
-    !paused &&
+    !siteMotionPaused &&
     !detailOpen;
 
   useEffect(() => {
@@ -198,18 +202,11 @@ export function ModernReviews({
     const updateDocumentVisibility = () => setDocumentVisible(!document.hidden);
     updateMotionPreference();
     updateDocumentVisibility();
-    setMotionReady(true);
-
-    const bounds = section.getBoundingClientRect();
-    if (bounds.top < window.innerHeight && bounds.bottom > 0) {
-      setEntered(true);
-    }
 
     const observer = new IntersectionObserver(
       ([entry]) => {
         const visible = Boolean(entry?.isIntersecting);
         setInView(visible);
-        if (visible) setEntered(true);
       },
       { threshold: 0.01 }
     );
@@ -217,10 +214,14 @@ export function ModernReviews({
 
     motionQuery.addEventListener("change", updateMotionPreference);
     document.addEventListener("visibilitychange", updateDocumentVisibility);
+    const unsubscribeMotionPreference = subscribeToSiteMotionPreference(() => {
+      setSiteMotionPaused(isSiteMotionPaused());
+    });
     return () => {
       observer.disconnect();
       motionQuery.removeEventListener("change", updateMotionPreference);
       document.removeEventListener("visibilitychange", updateDocumentVisibility);
+      unsubscribeMotionPreference();
     };
   }, []);
 
@@ -329,8 +330,6 @@ export function ModernReviews({
       className="reviews-modern"
       id="avaliacoes"
       aria-labelledby="reviews-modern-title"
-      data-motion-ready={motionReady ? "true" : undefined}
-      data-entered={entered ? "true" : "false"}
       data-in-view={inView ? "true" : "false"}
       data-auto-moving={autoMoving ? "true" : "false"}
       data-can-move={canMove ? "true" : "false"}
@@ -339,20 +338,20 @@ export function ModernReviews({
       data-palette="light"
     >
       <div className="reviews-modern-inner">
-        <header className="reviews-modern-heading">
+        <header className="reviews-modern-heading" data-scroll-reveal>
           <div className="reviews-modern-intro">
-            <p className="proposal-eyebrow reviews-motion-item">QUEM CONFIA NA GOLDEN</p>
-            <h2 className="reviews-motion-item" id="reviews-modern-title">
+            <p className="proposal-eyebrow">QUEM CONFIA NA GOLDEN</p>
+            <h2 id="reviews-modern-title">
               <span>A confiança de quem</span>
               <em>cresce com a gente.</em>
             </h2>
-            <p className="reviews-modern-lead reviews-motion-item">
+            <p className="reviews-modern-lead">
               Mais do que apresentar nosso trabalho, queremos que você conheça a experiência de quem caminha conosco.
             </p>
           </div>
 
           {hasReputation ? (
-            <div className="reviews-modern-reputation reviews-motion-item" aria-label="Reputação da Golden no Google">
+            <div className="reviews-modern-reputation" aria-label="Reputação da Golden no Google">
               {rating !== null && rating > 0 ? (
                 <strong className="reviews-modern-score">{formatRating(rating)}</strong>
               ) : null}
@@ -381,20 +380,9 @@ export function ModernReviews({
         ) : null}
 
         {reviews.length ? (
-          <div className="reviews-modern-mural reviews-motion-item">
+          <div className="reviews-modern-mural" data-scroll-reveal>
             <div className="reviews-modern-mural-toolbar">
               <span>{isDemo ? "Demonstração do mural" : "Avaliações publicadas no Google"}</span>
-              {canMove ? (
-                <button
-                  className="reviews-motion-control"
-                  type="button"
-                  aria-pressed={paused}
-                  aria-label={paused ? "Retomar movimento automático das avaliações" : "Pausar movimento automático das avaliações"}
-                  onClick={() => setPaused((current) => !current)}
-                >
-                  {paused ? "Retomar avaliações" : "Pausar avaliações"}
-                </button>
-              ) : null}
             </div>
 
             <div className="reviews-modern-desktop-lines">
@@ -436,16 +424,19 @@ export function ModernReviews({
               </div>
               <p className="reviews-mobile-hint">
                 <span>Deslize para ver todas as avaliações</span>
-                <span aria-hidden="true">← &nbsp; →</span>
+                <span className="reviews-mobile-hint-arrows" aria-hidden="true">
+                  <ModernIcon name="arrow-right" size={15} />
+                  <ModernIcon name="arrow-right" size={15} />
+                </span>
               </p>
             </div>
           </div>
         ) : null}
 
-        <div className="reviews-modern-action reviews-motion-item">
+        <div className="reviews-modern-action" data-scroll-reveal>
           {safeSourceUrl ? (
             <a href={safeSourceUrl} target="_blank" rel="noreferrer noopener">
-              Ver todas as avaliações no Google <span aria-hidden="true">↗</span>
+              Ver todas as avaliações no Google <ModernIcon name="arrow-up-right" className="modern-icon-arrow" />
             </a>
           ) : null}
         </div>
@@ -467,7 +458,7 @@ export function ModernReviews({
               aria-label="Fechar avaliação completa"
               onClick={closeReview}
             >
-              <span aria-hidden="true">×</span>
+              <ModernIcon name="close" size={18} />
             </button>
             <p className="proposal-eyebrow">{selectedReview.isDemo ? "DEMONSTRAÇÃO" : "AVALIAÇÃO NO GOOGLE"}</p>
             <h2 id="reviews-dialog-title">Avaliação completa</h2>
@@ -487,7 +478,7 @@ export function ModernReviews({
             ) : null}
             {safeSourceUrl ? (
               <a href={safeSourceUrl} target="_blank" rel="noreferrer noopener">
-                Abrir avaliações no Google <span aria-hidden="true">↗</span>
+                Abrir avaliações no Google <ModernIcon name="arrow-up-right" className="modern-icon-arrow" />
               </a>
             ) : null}
           </div>

@@ -19,6 +19,8 @@ import { ReviewAvatar } from "./ReviewAvatar";
 import { ProposalMenu } from "./ProposalMenu";
 import { ReviewWall } from "./ReviewWall";
 import { ModernContactTrigger } from "../modern/ModernContactTrigger";
+import { ModernSocialIcon } from "../modern/ModernIcon";
+import { ModernMotionControl } from "../modern/ModernMotionControl";
 
 const navLinks = [
   { href: "#inicio", label: "Início" },
@@ -101,7 +103,7 @@ export function PrimaryLink({
 export function BrandFooter({ variant }: { variant: PrototypeSlug }) {
   return (
     <footer className={"proposal-footer proposal-footer--" + variant}>
-      <div className="proposal-footer-main">
+      <div className="proposal-footer-main" data-scroll-reveal={variant === "modern" ? "" : undefined}>
         <Link className="proposal-brand" href="#inicio" aria-label="Voltar ao início">
           <Image
             src={variant === "modern" ? "/logo_only_dourado.svg" : "/logo_only_white.svg"}
@@ -121,13 +123,22 @@ export function BrandFooter({ variant }: { variant: PrototypeSlug }) {
           <span>{prototypeSite.address}</span>
         </div>
       </div>
-      <div className="proposal-footer-bottom">
+      <div className="proposal-footer-bottom" data-scroll-reveal={variant === "modern" ? "" : undefined}>
         <span>© Golden Contadores</span>
         <div>
           {prototypeSocialLinks.map((social) => (
-            <a key={social.name} href={social.href} target="_blank" rel="noreferrer">{social.name}<span aria-hidden="true">↗</span></a>
+              <a
+                key={social.name}
+                href={social.href}
+                target="_blank"
+                rel="noreferrer noopener"
+                aria-label={variant === "modern" ? `${social.name} da Golden Contadores (abre em nova aba)` : undefined}
+              >
+                {variant === "modern" ? <ModernSocialIcon name={social.name} /> : <>{social.name}<span aria-hidden="true">↗</span></>}
+              </a>
           ))}
         </div>
+          {variant === "modern" ? <ModernMotionControl /> : null}
         <Link href="/prototypes">Central de propostas</Link>
       </div>
     </footer>

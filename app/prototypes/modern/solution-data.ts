@@ -6,6 +6,7 @@ export type ModernSolutionCategory = {
   id: "start" | "grow" | "manage" | "regularize";
   number: "01" | "02" | "03" | "04";
   label: string;
+  tabDescription: string;
   concept: string;
   description: string;
   serviceIds: readonly ModernServiceId[];
@@ -16,6 +17,7 @@ export const modernSolutionCategories: readonly ModernSolutionCategory[] = [
     id: "start",
     number: "01",
     label: "Começar",
+    tabDescription: "Estruture seu negócio",
     concept: "O primeiro passo para grandes conquistas.",
     description: "Comece sua jornada empresarial com uma estrutura preparada para crescer.",
     serviceIds: ["business-opening", "fiscal-address", "mei-migration"]
@@ -24,6 +26,7 @@ export const modernSolutionCategories: readonly ModernSolutionCategory[] = [
     id: "grow",
     number: "02",
     label: "Crescer",
+    tabDescription: "Evolua com estratégia",
     concept: "Cresça com estratégia e segurança.",
     description: "Transforme decisões tributárias em oportunidades para sua empresa.",
     serviceIds: ["tax-planning", "tax-benefits"]
@@ -32,6 +35,7 @@ export const modernSolutionCategories: readonly ModernSolutionCategory[] = [
     id: "manage",
     number: "03",
     label: "Gerenciar",
+    tabDescription: "Simplifique sua rotina",
     concept: "Mais controle. Menos complexidade.",
     description: "Organize as obrigações que fazem parte da rotina empresarial.",
     serviceIds: ["tax-analysis", "payroll", "digital-obligations"]
@@ -40,6 +44,7 @@ export const modernSolutionCategories: readonly ModernSolutionCategory[] = [
     id: "regularize",
     number: "04",
     label: "Regularizar",
+    tabDescription: "Avance com segurança",
     concept: "Tranquilidade para seguir em frente.",
     description: "Organize pendências e mantenha sua empresa preparada para o futuro.",
     serviceIds: ["income-tax", "company-regularization"]

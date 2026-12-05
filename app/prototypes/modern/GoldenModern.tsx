@@ -15,6 +15,8 @@ import { ModernTechnology } from "./ModernTechnology";
 import { ModernSolutions } from "./ModernSolutions";
 import { ModernContactExperience } from "./ModernContactExperience";
 import { ModernContactTrigger } from "./ModernContactTrigger";
+import { ModernIcon } from "./ModernIcon";
+import { ModernScrollReveal } from "./ModernScrollReveal";
 import { institutionalLinks } from "@/components/site-data";
 import type { PublicGoogleReviewsSnapshot } from "@/lib/google-reviews";
 import { googleMapsSearchUrl } from "../prototype-data";
@@ -29,6 +31,7 @@ export function GoldenModern({
   return (
     <>
     <main className="proto-page proto-proposal proposal--modern" id="conteudo-principal" tabIndex={-1}>
+      <ModernScrollReveal />
       <ProposalNav variant="modern" />
 
       <section className="modern-hero" id="inicio" aria-labelledby="modern-title">
@@ -41,9 +44,9 @@ export function GoldenModern({
           </p>
           <div className="modern-hero-actions">
             <ModernContactTrigger className="proposal-button modern-contact-trigger" request={{ origin: "hero" }}>
-              Falar com um especialista <span aria-hidden="true">↗</span>
+              Falar com um especialista <ModernIcon name="arrow-up-right" className="modern-icon-arrow" />
             </ModernContactTrigger>
-            <a className="text-link" href="#solucoes">Explorar soluções <span aria-hidden="true">↓</span></a>
+            <a className="text-link" href="#solucoes">Explorar soluções <ModernIcon name="arrow-down" className="modern-icon-arrow" /></a>
           </div>
         </div>
 
@@ -70,7 +73,7 @@ export function GoldenModern({
 
       <ModernAboutSection>
         <div className="proposal-section modern-about">
-          <div className="modern-about-heading">
+          <div className="modern-about-heading" data-scroll-reveal>
             <Eyebrow>Sobre a Golden</Eyebrow>
             <h2 id="modern-about-title">Mais que números.<br /><em>Pessoas que cuidam.</em></h2>
             <p>
@@ -78,33 +81,23 @@ export function GoldenModern({
             </p>
           </div>
 
-          <div className="modern-about-image">
+          <div className="modern-about-image" data-scroll-reveal>
             <TeamImage variant="modern" />
           </div>
 
-          <ul className="modern-about-values" aria-label="Valores institucionais da Golden">
-            <li className="modern-about-value">
-              <svg className="modern-about-value-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M16 20v-1.4a3.2 3.2 0 0 0-3.2-3.2H6.2A3.2 3.2 0 0 0 3 18.6V20" />
-                <circle cx="9.5" cy="7.5" r="3.5" />
-                <path d="M16 4.2a3.5 3.5 0 0 1 0 6.7M17.8 15.4a3.2 3.2 0 0 1 3.2 3.2V20" />
-              </svg>
+          <ul className="modern-about-values" data-scroll-reveal-stagger aria-label="Valores institucionais da Golden">
+            <li className="modern-about-value" data-scroll-reveal-item>
+              <ModernIcon className="modern-about-value-icon" name="people" size={24} />
               <h3>Proximidade</h3>
               <p>Entendemos a realidade da sua empresa.</p>
             </li>
-            <li className="modern-about-value">
-              <svg className="modern-about-value-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="m12 3 7 3v5.2c0 4.2-2.8 7.6-7 9.8-4.2-2.2-7-5.6-7-9.8V6l7-3Z" />
-                <path d="m9 11.8 2 2 4-4" />
-              </svg>
+            <li className="modern-about-value" data-scroll-reveal-item>
+              <ModernIcon className="modern-about-value-icon" name="shield-check" size={24} />
               <h3>Excelência</h3>
               <p>Responsabilidade em cada entrega.</p>
             </li>
-            <li className="modern-about-value">
-              <svg className="modern-about-value-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-1.5 2v-6.4a7.5 7.5 0 1 1 16.5-3.1Z" />
-                <path d="M8 11.5h.01M12 11.5h.01M16 11.5h.01" />
-              </svg>
+            <li className="modern-about-value" data-scroll-reveal-item>
+              <ModernIcon className="modern-about-value-icon" name="message" size={24} />
               <h3>Transparência</h3>
               <p>Clareza para decisões mais seguras.</p>
             </li>
@@ -122,21 +115,21 @@ export function GoldenModern({
 
       <section className="modern-sectors" aria-labelledby="modern-sectors-title">
         <div className="proposal-section modern-sectors-inner">
-          <div>
+          <div data-scroll-reveal>
             <Eyebrow>Segmentos</Eyebrow>
             <h2 id="modern-sectors-title">Cada negócio<br /><em>tem seu ritmo.</em></h2>
           </div>
-          <SectorList variant="modern" />
+          <div data-scroll-reveal><SectorList variant="modern" /></div>
         </div>
       </section>
 
       <section className="proposal-section modern-contact" id="contato" aria-labelledby="modern-contact-title">
-        <div className="modern-contact-copy">
+        <div className="modern-contact-copy" data-scroll-reveal>
           <Eyebrow>Vamos começar</Eyebrow>
           <h2 id="modern-contact-title">Organização para hoje.<br /><em>Clareza para o próximo passo.</em></h2>
           <p>Conte à Golden o que a sua empresa precisa organizar.</p>
         </div>
-        <ContactDetails variant="modern" />
+        <div data-scroll-reveal><ContactDetails variant="modern" /></div>
       </section>
 
       <BrandFooter variant="modern" />
