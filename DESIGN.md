@@ -8,6 +8,7 @@
 - Keep the page light, editorial, contemporary, and professional. Use the institutional blue more consistently and balance gold as the brand accent.
 - Use moderate geometry: 12px controls, 16px cards, and 20px photos as reusable starting tokens.
 - Preserve real Google review data as a primary credibility signal. Do not invent ratings, counts, or commercial promises.
+- When consecutive sections use different surface colors, assess a subtle full-width color transition that fits the existing spacing. Use it only when it supports the visual narrative; keep intentional high-contrast changes for approved moments.
 
 ## Official identity and assets
 
@@ -40,12 +41,12 @@ The Header and Hero visuals are consolidated and must not receive further visual
 
 ## About a Golden — human editorial direction
 
-- Use a white surface and the main site grid. Keep the hierarchy vertical: “SOBRE A GOLDEN”, “Mais que números. / Pessoas que cuidam.”, the approved short introduction, the real team photograph, its caption, then the three institutional values.
+- Use the main site grid. On desktop, place “SOBRE A GOLDEN” and “Mais que números. / Pessoas que cuidam.” at left, with the approved short introduction at right; stack them on narrower screens.
 - Keep the first title line institutional blue and the second deep gold, using the approved type family. Use no typing animation.
-- Keep values simple and unnumbered: Proximidade — “Entendemos a realidade da sua empresa.”; Excelência — “Responsabilidade em cada entrega.”; Transparência — “Clareza para decisões mais seguras.” Prefer small native line icons, blue titles, and neutral descriptions without cards or shadows.
-- Preserve `public/team-golden.jpg` as the source photograph. Do not regenerate or alter people, faces, expressions, clothing, or body proportions. The current original is 1280×960; use a carefully positioned 16:9 crop on wide screens and retain the full 4:3 framing on narrow screens. Keep the image replaceable by a professionally treated version without restructuring the section.
+- Keep values simple and unnumbered: Proximidade — “Entendemos a realidade da sua empresa.”; Excelência — “Responsabilidade em cada entrega.”; Transparência — “Clareza para decisões mais seguras.” Use discreet native line icons, stronger blue titles, and legible neutral descriptions without cards or shadows.
+- Preserve the supplied `public/team-golden.jpg` as the treated source photograph (1824×1376). Golden Modern serves a byte-identical `.webp` copy so the media type matches the file and Next.js does not reuse the previous image cache. Preserve the real people and content; do not regenerate, retouch faces, or distort proportions. Frame the group non-destructively at about 2.4:1 on desktop, 16:9 on tablet, and the full near-4:3 source on mobile. Position the crop to keep every face visible and reduce excess ceiling and foreground furniture.
+- Blend the Hero `#fbfaf6` surface into the About section's `#ffffff` across roughly 150px inside the existing top spacing. Do not add a separator or extra section.
 - Keep only one-time, subtle opacity and 8px vertical entrance motion for the heading, photo, and values. Respect reduced motion and keep all content visible without JavaScript.
-- Replace the source photograph only after Golden provides the professionally treated version.
 
 The About composition is an experiment pending visual evaluation.
 - Keep the four current indicators in an editorial surface that continues the Hero's `#fbfaf6` background: one fine, low-contrast gold rule, four left-aligned desktop columns, and a two-by-two grid on narrower screens. Use institutional blue for values, deep gold for prefixes and suffixes, tabular numerals, and legible neutral descriptions. Do not add a card, vertical dividers, or a title above the row.

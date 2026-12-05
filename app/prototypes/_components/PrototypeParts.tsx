@@ -189,17 +189,16 @@ export function TeamImage({ variant, priority = false }: { variant: PrototypeSlu
   return (
     <figure className={"team-image team-image--" + variant}>
       <Image
-        src="/team-golden.jpg"
+        src={variant === "modern" ? "/team-golden-modern.webp" : "/team-golden-2.jpg"}
         alt="Equipe da Golden Contadores reunida no escritório"
-        width={1280}
-        height={960}
-        loading={priority ? "eager" : "lazy"}
+        width={variant === "modern" ? 1824 : 1280}
+        height={variant === "modern" ? 1376 : 960}
         sizes={
           variant === "modern"
             ? "(max-width: 520px) calc(100vw - 36px), (max-width: 720px) calc(100vw - 40px), (max-width: 1120px) calc(100vw - 48px), (max-width: 1304px) calc(100vw - 64px), 1240px"
             : "(max-width: 720px) 100vw, (max-width: 1100px) 70vw, 50vw"
         }
-        priority={priority}
+        {...(priority ? { preload: true } : { loading: "lazy" })}
       />
       {variant === "modern" ? (
         <figcaption><span>EQUIPE GOLDEN CONTADORES</span><span>São Luís · MA</span></figcaption>

@@ -1871,7 +1871,10 @@ html:has(.proto-page) {
 
 .modern-about-section {
   padding: clamp(88px, 8vw, 124px) 0 clamp(88px, 7.5vw, 116px);
-  background: var(--brand-white);
+  background-color: var(--brand-white);
+  background-image: linear-gradient(180deg, var(--paper) 0, var(--brand-white) 100%);
+  background-repeat: no-repeat;
+  background-size: 100% 150px;
 }
 
 .modern-about {
@@ -1880,15 +1883,23 @@ html:has(.proto-page) {
 }
 
 .modern-about-heading {
-  max-width: 760px;
-  margin-bottom: 48px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.75fr);
+  align-items: center;
+  column-gap: clamp(48px, 7vw, 104px);
+  margin-bottom: clamp(34px, 4.5vw, 54px);
 }
 
 .modern-about .proposal-eyebrow {
-  margin-bottom: 18px !important;
+  grid-column: 1;
+  grid-row: 1;
+  align-self: end;
+  margin-bottom: 16px !important;
 }
 
 .modern-about h2 {
+  grid-column: 1;
+  grid-row: 2;
   max-width: 18ch;
   margin: 0;
   color: var(--brand-blue);
@@ -1905,8 +1916,11 @@ html:has(.proto-page) {
 }
 
 .modern-about-heading > p {
-  max-width: 58ch;
-  margin: 19px 0 0;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  max-width: 38ch;
+  margin: 0;
   color: var(--brand-text-muted);
   font-size: 16px;
   line-height: 1.7;
@@ -1928,10 +1942,10 @@ html:has(.proto-page) {
   width: 100%;
   height: auto;
   min-height: 0;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 12 / 5;
   border-radius: var(--modern-radius-photo);
   object-fit: cover;
-  object-position: center 63%;
+  object-position: center 45%;
 }
 
 .team-image--modern figcaption {
@@ -1940,7 +1954,7 @@ html:has(.proto-page) {
   justify-content: space-between;
   gap: 16px;
   padding: 13px 2px 0;
-  color: #68737a;
+  color: #536168;
   font-size: 10px;
   font-weight: 600;
   line-height: 1.4;
@@ -1949,6 +1963,7 @@ html:has(.proto-page) {
 }
 
 .team-image--modern figcaption span:last-child {
+  color: #59666c;
   font-weight: 500;
   letter-spacing: 0.02em;
 }
@@ -1956,9 +1971,9 @@ html:has(.proto-page) {
 .modern-about-values {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 30px;
-  margin: 48px 0 0;
-  padding: 26px 0 0;
+  gap: clamp(32px, 4vw, 56px);
+  margin: 34px 0 0;
+  padding: 24px 0 0;
   border-top: 1px solid var(--brand-border);
   list-style: none;
 }
@@ -1966,15 +1981,15 @@ html:has(.proto-page) {
 .modern-about-value {
   min-width: 0;
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
+  grid-template-columns: 26px minmax(0, 1fr);
   align-items: center;
-  column-gap: 11px;
-  row-gap: 6px;
+  column-gap: 12px;
+  row-gap: 7px;
 }
 
 .modern-about-value-icon {
-  width: 21px;
-  height: 21px;
+  width: 23px;
+  height: 23px;
   color: var(--brand-gold-deep);
   stroke: currentColor;
   stroke-width: 1.45;
@@ -1985,17 +2000,17 @@ html:has(.proto-page) {
 .modern-about-value h3 {
   margin: 0;
   color: var(--brand-blue);
-  font-size: 17px;
-  font-weight: 620;
+  font-size: 18px;
+  font-weight: 650;
   line-height: 1.35;
 }
 
 .modern-about-value p {
   grid-column: 2;
-  max-width: 30ch;
+  max-width: 34ch;
   margin: 0;
   color: var(--brand-text-muted);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.55;
 }
 
@@ -2003,24 +2018,24 @@ html:has(.proto-page) {
 .modern-about-image,
 .modern-about-value {
   transition:
-    opacity 420ms var(--proto-ease-out),
-    transform 420ms var(--proto-ease-out);
+    opacity 360ms var(--proto-ease-out),
+    transform 360ms var(--proto-ease-out);
 }
 
 .modern-about-image {
-  transition-delay: 80ms;
+  transition-delay: 70ms;
 }
 
 .modern-about-value:nth-child(1) {
-  transition-delay: 160ms;
+  transition-delay: 150ms;
 }
 
 .modern-about-value:nth-child(2) {
-  transition-delay: 240ms;
+  transition-delay: 220ms;
 }
 
 .modern-about-value:nth-child(3) {
-  transition-delay: 320ms;
+  transition-delay: 290ms;
 }
 
 .modern-about-section[data-motion-ready="true"]:not([data-motion-visible="true"]) .modern-about-heading,
@@ -3585,6 +3600,28 @@ html:has(.proto-page) {
   .modern-indicators-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px 28px;
+  }
+
+  .modern-about-heading {
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
+  }
+
+  .modern-about .proposal-eyebrow,
+  .modern-about h2,
+  .modern-about-heading > p {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .modern-about-heading > p {
+    max-width: 56ch;
+    margin-top: 16px;
+  }
+
+  .team-image--modern img {
+    aspect-ratio: 16 / 9;
+    object-position: center 48%;
   }
 
   .proposal-header--modern .proposal-header-inner {

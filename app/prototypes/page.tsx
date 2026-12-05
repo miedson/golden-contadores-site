@@ -76,7 +76,7 @@ export default function PrototypesIndex() {
                       <b>Confiança<br /><i>em cada decisão.</i></b>
                       <small>5,0 no Google · 32 avaliações</small>
                     </div>
-                    <Image src="/team-golden.jpg" alt="" width={1280} height={960} />
+                    <Image src="/team-golden-2.jpg" alt="" width={1280} height={960} />
                   </div>
                 ) : direction.slug === "modern" ? (
                   <div className="preview-modern">
@@ -93,7 +93,7 @@ export default function PrototypesIndex() {
                   </div>
                 ) : (
                   <div className="preview-experience">
-                    <Image src="/team-golden.jpg" alt="" width={1280} height={960} />
+                    <Image src="/team-golden-2.jpg" alt="" width={1280} height={960} />
                     <div>
                       <span>GOLDEN CONTADORES</span>
                       <b>Próximos<br />da sua história.</b>
