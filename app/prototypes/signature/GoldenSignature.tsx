@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { institutionalLinks } from "@/components/site-data";
 
 import {
   AboutStatement,
@@ -71,7 +72,7 @@ export function GoldenSignature({ stress }: { stress: boolean }) {
         <ServiceCatalogue variant="signature" />
         <p className="more-solutions">
           Precisa de outra solução contábil, fiscal ou societária?{" "}
-          <a href="https://wa.me/5598981790800" target="_blank" rel="noreferrer">Converse com a Golden ↗</a>
+          <a href={institutionalLinks.whatsapp} target="_blank" rel="noreferrer noopener">Converse com a Golden ↗</a>
         </p>
       </section>
 

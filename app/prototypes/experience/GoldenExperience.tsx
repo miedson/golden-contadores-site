@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { institutionalLinks } from "@/components/site-data";
 
 import {
   AboutStatement,
@@ -75,7 +76,7 @@ export function GoldenExperience({ stress }: { stress: boolean }) {
           <p>Suporte contábil, fiscal, societário e trabalhista para diferentes momentos da operação.</p>
         </div>
         <ServiceCatalogue variant="experience" />
-        <div className="experience-service-closer">Precisa de outra solução? <a href="https://wa.me/5598981790800" target="_blank" rel="noreferrer">Converse com a equipe ↗</a></div>
+        <div className="experience-service-closer">Precisa de outra solução? <a href={institutionalLinks.whatsapp} target="_blank" rel="noreferrer noopener">Converse com a equipe ↗</a></div>
       </section>
 
       <section className="experience-sectors" aria-labelledby="experience-sectors-title">

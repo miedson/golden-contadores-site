@@ -1,5 +1,5 @@
 import reviewSeed from "@/data/google-reviews.seed.json";
-import { pillars, sectors, services, site, socialLinks, stats } from "@/components/site-data";
+import { institutionalLinks, pillars, sectors, services, site, socialLinks, stats } from "@/components/site-data";
 
 export const prototypeSite = site;
 export const prototypeServices = services;
@@ -17,8 +17,7 @@ export const seededReviews = reviewSeed.reviews;
 
 export const featuredReview = [...seededReviews].sort((a, b) => b.text.length - a.text.length)[0];
 
-export const googleMapsSearchUrl =
-  "https://www.google.com/maps/search/?api=1&query=Golden%20Contadores%20S%C3%A3o%20Lu%C3%ADs%20MA";
+export const googleMapsSearchUrl = institutionalLinks.googleReviews;
 
 export const worstCaseCopy = [
   "Demonstração de conteúdo longo para testar a leitura, a quebra de linhas e a expansão deste espaço em telas estreitas. Este texto é sintético, não descreve a empresa e não é uma avaliação de cliente.",

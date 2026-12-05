@@ -13,6 +13,8 @@ import { ModernHeadline } from "./ModernHeadline";
 import { EditorialMetrics } from "./EditorialMetrics";
 import { ModernAboutSection } from "./ModernAboutSection";
 import { ModernReviews } from "./ModernReviews";
+import { ModernTechnology } from "./ModernTechnology";
+import { institutionalLinks } from "@/components/site-data";
 import type { PublicGoogleReviewsSnapshot } from "@/lib/google-reviews";
 import { googleMapsSearchUrl } from "../prototype-data";
 
@@ -52,6 +54,15 @@ export function GoldenModern({
           <EditorialMetrics />
         </div>
       </section>
+
+      <ModernTechnology
+        links={{
+          appStore: institutionalLinks.appStore,
+          googlePlay: institutionalLinks.googlePlay,
+          whatsapp: institutionalLinks.whatsapp,
+          customerArea: institutionalLinks.customerArea
+        }}
+      />
 
       <ModernAboutSection>
         <div className="proposal-section modern-about">
@@ -112,7 +123,7 @@ export function GoldenModern({
           <p>Um portfólio pensado para as rotinas fiscal, societária e trabalhista da empresa.</p>
         </div>
         <ServiceCatalogue variant="modern" />
-        <a className="modern-service-footer" href="https://wa.me/5598981790800" target="_blank" rel="noreferrer">
+        <a className="modern-service-footer" href={institutionalLinks.whatsapp} target="_blank" rel="noreferrer noopener">
           Conheça outras soluções da Golden <span aria-hidden="true">↗</span>
         </a>
       </section>

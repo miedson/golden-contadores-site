@@ -1,8 +1,16 @@
+export const institutionalLinks = {
+  whatsapp: "https://wa.me/5598981790800",
+  appStore: "https://apps.apple.com/br/app/golden-contadores/id6762212886",
+  googlePlay: "https://play.google.com/store/apps/details?id=br.com.nibo.customer.golden.app&hl=pt_BR",
+  customerArea: "https://passport.nibo.com.br/Account/Login",
+  googleReviews: "https://www.google.com/maps/search/?api=1&query=Golden%20Contadores%20S%C3%A3o%20Lu%C3%ADs%20MA"
+};
+
 export const site = {
   name: "Golden Contadores",
   phone: "(98) 98179-0800",
   email: "atendimento@goldencontadores.com.br",
-  whatsappHref: "https://wa.me/5598981790800",
+  whatsappHref: institutionalLinks.whatsapp,
   address: "São Luís - MA",
   ctaLabel: "Falar com um especialista"
 };

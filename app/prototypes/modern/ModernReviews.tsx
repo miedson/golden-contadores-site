@@ -21,7 +21,7 @@ const demoTexts = [
   "Conteúdo fictício de demonstração para testar como uma avaliação sem fotografia e sem nome aparece no layout.",
   "Texto de exemplo para avaliar a densidade do mural em telas maiores. Não corresponde a uma opinião publicada no Google.",
   "Demonstração de leitura extensa para testar a opção Ler mais, o foco do teclado e o retorno ao cartão.",
-  "Conteúdo visual sintético para revisar o espaçamento e o contraste em fundo azul. Não representa um cliente.",
+  "Conteúdo visual sintético para revisar o espaçamento e o contraste em fundo claro. Não representa um cliente.",
   "Exemplo de cartão com avaliação sem nome público e sem fotografia externa. O texto é apenas ilustrativo.",
   "Demonstração breve para revisar o intervalo entre cartões e o desaparecimento suave nas extremidades.",
   "Conteúdo sintético de tamanho médio para avaliar contraste e legibilidade em notebook.",
@@ -336,7 +336,7 @@ export function ModernReviews({
       data-can-move={canMove ? "true" : "false"}
       data-detail-open={detailOpen ? "true" : "false"}
       data-has-reviews={reviews.length ? "true" : "false"}
-      data-palette="blue"
+      data-palette="light"
     >
       <div className="reviews-modern-inner">
         <header className="reviews-modern-heading">

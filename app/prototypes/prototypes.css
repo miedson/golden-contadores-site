@@ -1872,9 +1872,7 @@ html:has(.proto-page) {
 .modern-about-section {
   padding: clamp(88px, 8vw, 124px) 0 clamp(88px, 7.5vw, 116px);
   background-color: var(--brand-white);
-  background-image: linear-gradient(180deg, var(--paper) 0, var(--brand-white) 100%);
-  background-repeat: no-repeat;
-  background-size: 100% 150px;
+  background-image: none;
 }
 
 .modern-about {
@@ -4670,35 +4668,41 @@ html:has(.proto-page) {
 }
 
 /* Golden Modern — Reputação em movimento */
-.reviews-modern[data-palette="blue"] {
-  --reviews-bg: #041d42;
-  --reviews-text: #ffffff;
-  --reviews-muted: #d7dfeb;
-  --reviews-accent: #e7d2a3;
-  --reviews-surface: rgb(13 45 83 / 88%);
-  --reviews-border: rgb(255 255 255 / 14%);
-  --reviews-divider: rgb(255 255 255 / 22%);
+.reviews-modern[data-palette="light"] {
+  --reviews-bg: #f8f6f0;
+  --reviews-text: #041d42;
+  --reviews-muted: #536168;
+  --reviews-accent: #69481d;
+  --reviews-stars: #b18a45;
+  --reviews-google-mark: #4285f4;
+  --reviews-google-attribution: #6d7478;
+  --reviews-toolbar: #687277;
+  --reviews-copy: #3f4b52;
+  --reviews-date: #778187;
+  --reviews-hint: #657178;
+  --reviews-surface: #ffffff;
+  --reviews-border: #e6e0d5;
+  --reviews-divider: rgb(4 29 66 / 14%);
+  --reviews-star-empty: #ddd6c8;
+  --reviews-action-border: #d9d4ca;
+  --reviews-action-bg: rgb(255 255 255 / 74%);
+  --reviews-demo-bg: #ffffff;
+  --reviews-scrollbar: rgb(4 29 66 / 30%);
   --reviews-edge-mask: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
   --reviews-surface-transition-top: linear-gradient(
     180deg,
     #ffffff 0,
-    #ffffff 22px,
-    #eaf1f9 48px,
-    #c8d9ed 76px,
-    #91afd4 105px,
-    #5a7da9 134px,
-    #284b79 158px,
-    #041d42 178px
+    #ffffff 18px,
+    #fdfcf9 56px,
+    #fbf9f4 102px,
+    #f8f6f0 150px
   );
   --reviews-surface-transition-bottom: linear-gradient(
     180deg,
     transparent calc(100% - 128px),
-    #284b79 calc(100% - 104px),
-    #5a7da9 calc(100% - 80px),
-    #91afd4 calc(100% - 56px),
-    #c8d9ed calc(100% - 32px),
-    #eaf1f9 calc(100% - 12px),
-    #fbfaf6 100%
+    #f8f6f0 calc(100% - 96px),
+    #fbfaf6 calc(100% - 48px),
+    #ffffff 100%
   );
 }
 
@@ -4706,8 +4710,8 @@ html:has(.proto-page) {
   position: relative;
   isolation: isolate;
   width: 100%;
-  margin: -48px 0 0;
-  padding: 170px 0 142px;
+  margin: -64px 0 0;
+  padding: 136px 0 112px;
   color: var(--reviews-text);
   background-color: var(--reviews-bg, #041d42);
   background-image: var(--reviews-surface-transition-top), var(--reviews-surface-transition-bottom);
@@ -4802,7 +4806,7 @@ html:has(.proto-page) {
 .reviews-stars {
   position: relative;
   display: inline-block;
-  color: var(--reviews-accent);
+  color: var(--reviews-stars, var(--reviews-accent));
   font-size: 18px;
   letter-spacing: 0.12em;
   line-height: 1;
@@ -4810,7 +4814,7 @@ html:has(.proto-page) {
 }
 
 .reviews-stars-base {
-  color: rgb(255 255 255 / 26%);
+  color: var(--reviews-star-empty, rgb(255 255 255 / 26%));
 }
 
 .reviews-stars-fill {
@@ -4818,7 +4822,7 @@ html:has(.proto-page) {
   inset: 0 auto 0 0;
   width: var(--review-star-fill);
   overflow: hidden;
-  color: var(--reviews-accent);
+  color: var(--reviews-stars, var(--reviews-accent));
 }
 
 .reviews-google-attribution {
@@ -4832,7 +4836,7 @@ html:has(.proto-page) {
 }
 
 .reviews-google-attribution b {
-  color: #8ab4f8;
+  color: var(--reviews-google-mark, #8ab4f8);
   font-size: 20px;
   font-weight: 700;
   line-height: 1;
@@ -4858,10 +4862,10 @@ html:has(.proto-page) {
   max-width: 100%;
   margin: -22px 0 28px;
   padding: 8px 12px;
-  border: 1px solid rgb(255 255 255 / 26%);
+  border: 1px solid var(--reviews-border, rgb(255 255 255 / 26%));
   border-radius: 8px;
   color: var(--reviews-text);
-  background: rgb(4 29 66 / 76%);
+  background: var(--reviews-demo-bg, rgb(4 29 66 / 76%));
   font-size: 12px;
   line-height: 1.45;
 }
@@ -4881,7 +4885,7 @@ html:has(.proto-page) {
 
 .reviews-modern-mural-toolbar > span {
   margin-right: auto;
-  color: rgb(255 255 255 / 62%);
+  color: var(--reviews-toolbar, rgb(255 255 255 / 62%));
   font-size: 11px;
   font-weight: 560;
   letter-spacing: 0.11em;
@@ -4926,7 +4930,7 @@ html:has(.proto-page) {
   overflow-x: hidden;
   overscroll-behavior-inline: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgb(255 255 255 / 34%) transparent;
+  scrollbar-color: var(--reviews-scrollbar, rgb(255 255 255 / 34%)) transparent;
   -webkit-overflow-scrolling: touch;
   mask-image: var(--reviews-edge-mask);
 }
@@ -4963,7 +4967,7 @@ html:has(.proto-page) {
   padding: 23px 24px 21px;
   overflow: hidden;
   border: 1px solid var(--reviews-border);
-  border-radius: 16px;
+  border-radius: 18px;
   color: var(--reviews-text);
   background: var(--reviews-surface);
   scroll-snap-align: start;
@@ -4980,7 +4984,7 @@ html:has(.proto-page) {
 }
 
 .reviews-modern-card-top .reviews-google-attribution {
-  color: rgb(255 255 255 / 74%);
+  color: var(--reviews-google-attribution, rgb(255 255 255 / 74%));
   font-size: 11px;
 }
 
@@ -4997,7 +5001,7 @@ html:has(.proto-page) {
   max-width: 100%;
   margin: 0;
   overflow: hidden;
-  color: rgb(255 255 255 / 88%);
+  color: var(--reviews-copy, rgb(255 255 255 / 88%));
   font-size: 14px;
   font-style: normal;
   line-height: 1.62;
@@ -5027,7 +5031,7 @@ html:has(.proto-page) {
 }
 
 .reviews-modern-card-date {
-  color: rgb(255 255 255 / 58%);
+  color: var(--reviews-date, rgb(255 255 255 / 58%));
   font-size: 11px;
   line-height: 1.4;
 }
@@ -5067,7 +5071,7 @@ html:has(.proto-page) {
   justify-content: space-between;
   gap: 16px;
   margin: 10px 22px 0;
-  color: rgb(255 255 255 / 65%);
+  color: var(--reviews-hint, rgb(255 255 255 / 65%));
   font-size: 11px;
   line-height: 1.4;
 }
@@ -5092,10 +5096,10 @@ html:has(.proto-page) {
   justify-content: center;
   gap: 11px;
   padding: 0 18px;
-  border: 1px solid rgb(255 255 255 / 36%);
+  border: 1px solid var(--reviews-action-border, rgb(255 255 255 / 36%));
   border-radius: 12px;
   color: var(--reviews-text);
-  background: rgb(4 29 66 / 18%);
+  background: var(--reviews-action-bg, rgb(4 29 66 / 18%));
   font-size: 13px;
   font-weight: 600;
   line-height: 1.2;
@@ -5327,6 +5331,18 @@ html:has(.proto-page) {
     mask-image: none;
   }
 
+  .reviews-modern[data-palette="light"] .reviews-modern-card:hover {
+    border-color: #d4ccbd;
+    background-color: #fdfcf9;
+  }
+
+  .reviews-modern[data-palette="light"] .reviews-motion-control:hover,
+  .reviews-modern[data-palette="light"] .reviews-modern-action a:hover {
+    border-color: #c7bca5;
+    color: #041d42;
+    background-color: #ffffff;
+  }
+
   .reviews-modern-action a:hover span,
   .reviews-modern-dialog-content > a:hover span {
     transform: translate(2px, -2px);
@@ -5354,34 +5370,14 @@ html:has(.proto-page) {
 }
 
 @media (max-width: 760px) {
-  .reviews-modern[data-palette="blue"] {
+  .reviews-modern[data-palette="light"] {
     --reviews-edge-mask: linear-gradient(90deg, transparent 0, #000 5%, #000 95%, transparent 100%);
-    --reviews-surface-transition-top: linear-gradient(
-      180deg,
-      #ffffff 0,
-      #ffffff 18px,
-      #eaf1f9 38px,
-      #c8d9ed 60px,
-      #91afd4 82px,
-      #5a7da9 103px,
-      #284b79 121px,
-      #041d42 136px
-    );
-    --reviews-surface-transition-bottom: linear-gradient(
-      180deg,
-      transparent calc(100% - 112px),
-      #284b79 calc(100% - 92px),
-      #5a7da9 calc(100% - 72px),
-      #91afd4 calc(100% - 52px),
-      #c8d9ed calc(100% - 32px),
-      #eaf1f9 calc(100% - 14px),
-      #fbfaf6 100%
-    );
+    --reviews-scrollbar: rgb(4 29 66 / 26%);
   }
 
   .reviews-modern {
-    margin: 0;
-    padding: 132px 0 108px;
+    margin: -44px 0 0;
+    padding: 112px 0 92px;
   }
 
   .reviews-modern-mural {
@@ -5486,8 +5482,8 @@ html:has(.proto-page) {
 
 @media (max-width: 420px) {
   .reviews-modern {
-    padding-top: 124px;
-    padding-bottom: 92px;
+    padding-top: 104px;
+    padding-bottom: 82px;
   }
 
   .reviews-modern[data-has-reviews="false"] {
@@ -5544,4 +5540,641 @@ html:has(.proto-page) {
     overflow-x: auto;
     mask-image: none;
   }
+}
+
+/* Golden Modern — atendimento e tecnologia */
+.modern-technology {
+  --tech-whatsapp-surface: #e9f0e9;
+  --tech-client-surface: #f0ebdf;
+  position: relative;
+  padding: clamp(82px, 7.5vw, 108px) 0 54px;
+  background-color: #ffffff;
+  background-image: linear-gradient(180deg, var(--paper) 0, #ffffff 148px);
+  background-repeat: no-repeat;
+  scroll-margin-top: 92px;
+}
+
+.modern-technology-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(300px, 0.88fr);
+  align-items: end;
+  gap: clamp(36px, 6vw, 84px);
+  margin-bottom: clamp(32px, 4vw, 46px);
+}
+
+.modern-technology-heading .proposal-eyebrow {
+  margin: 0 0 16px;
+}
+
+.modern-technology-heading h2 {
+  display: grid;
+  gap: 2px;
+  max-width: 17ch;
+  margin: 0;
+  color: var(--brand-blue);
+  font-size: clamp(42px, 5vw, 62px);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.06em;
+}
+
+.modern-technology-heading h2 em {
+  color: var(--brand-gold-deep);
+  font-style: normal;
+  font-weight: 520;
+}
+
+.modern-technology-lead {
+  max-width: 39ch;
+  justify-self: end;
+  margin: 0 0 4px;
+  color: var(--brand-text-muted);
+  font-size: 15px;
+  line-height: 1.72;
+}
+
+.modern-technology-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  grid-template-rows: repeat(2, minmax(224px, 1fr));
+  gap: 16px;
+}
+
+.modern-tech-app,
+.modern-tech-whatsapp,
+.modern-tech-client {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 20px;
+}
+
+.modern-tech-app {
+  display: grid;
+  grid-row: span 2;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(18px, 2.5vw, 32px);
+  min-height: 464px;
+  padding: clamp(28px, 3vw, 38px);
+  border: 1px solid rgb(255 255 255 / 8%);
+  color: #ffffff;
+  background: #041d42;
+  isolation: isolate;
+}
+
+.modern-tech-app::before {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  right: 16px;
+  width: clamp(240px, 26vw, 320px);
+  aspect-ratio: 1;
+  border: 1px solid rgb(216 190 138 / 22%);
+  border-radius: 50%;
+  content: "";
+  transform: translateY(-50%);
+}
+
+.modern-tech-app-copy {
+  min-width: 0;
+}
+
+.modern-tech-kicker {
+  margin: 0 0 18px;
+  color: #e7d2a3;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.13em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.modern-tech-app h3,
+.modern-tech-whatsapp h3,
+.modern-tech-client h3 {
+  margin: 0;
+  font-weight: 580;
+  letter-spacing: -0.045em;
+}
+
+.modern-tech-app h3 {
+  max-width: 12ch;
+  color: #ffffff;
+  font-size: clamp(31px, 3.4vw, 44px);
+  line-height: 1.04;
+}
+
+.modern-tech-description {
+  max-width: 35ch;
+  margin: 16px 0 0;
+  color: rgb(255 255 255 / 77%);
+  font-size: 13px;
+  line-height: 1.62;
+}
+
+.modern-tech-store-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 24px;
+}
+
+.modern-tech-store-links a {
+  display: inline-flex;
+  min-height: 50px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  text-decoration: none;
+  transition: transform 180ms var(--proto-ease-out), opacity 180ms ease;
+  touch-action: manipulation;
+}
+
+.modern-tech-store-links img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 50px;
+}
+
+.modern-tech-store-links a:active,
+.modern-tech-text-link:active {
+  transform: scale(0.98);
+}
+
+.modern-tech-app-art {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  align-items: center;
+  justify-items: end;
+  width: clamp(158px, 17.5vw, 208px);
+  flex: 0 0 auto;
+}
+
+.modern-tech-phone {
+  width: 100%;
+  padding: 6px;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 30px;
+  background: #101923;
+  box-shadow: 0 24px 48px rgb(0 0 0 / 25%);
+  transform: translateY(8px) rotate(3deg);
+  transition: transform 420ms var(--proto-ease-out);
+}
+
+.modern-tech-phone-screen {
+  overflow: hidden;
+  aspect-ratio: 540 / 1170;
+  border-radius: 24px;
+  background: #ffffff;
+}
+
+.modern-tech-phone-screen img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.modern-tech-whatsapp,
+.modern-tech-client {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(126px, 0.74fr);
+  align-items: center;
+  gap: 14px;
+  padding: clamp(22px, 2.5vw, 30px);
+}
+
+.modern-tech-whatsapp {
+  background: var(--tech-whatsapp-surface);
+}
+
+.modern-tech-client {
+  background: var(--tech-client-surface);
+}
+
+.modern-tech-whatsapp-copy,
+.modern-tech-client-copy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.modern-tech-channel-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: #44574d;
+  font-size: 10px;
+  font-weight: 620;
+  letter-spacing: 0.05em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.modern-tech-channel-label img {
+  display: block;
+  flex: 0 0 26px;
+}
+
+.modern-tech-whatsapp h3,
+.modern-tech-client h3 {
+  color: var(--brand-blue);
+  font-size: clamp(20px, 2.1vw, 25px);
+  line-height: 1.12;
+}
+
+.modern-tech-whatsapp-copy > p:not(.modern-tech-channel-label),
+.modern-tech-client-copy > p:not(.modern-tech-client-label) {
+  max-width: 39ch;
+  margin: 10px 0 0;
+  color: #536168;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.modern-tech-text-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 7px;
+  margin-top: 9px;
+  color: var(--brand-blue);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.4;
+  text-decoration: none;
+  transition: color 160ms ease-out, transform 180ms var(--proto-ease-out);
+  touch-action: manipulation;
+}
+
+.modern-tech-text-link span {
+  color: var(--brand-gold-deep);
+  font-size: 16px;
+  transition: transform 180ms var(--proto-ease-out);
+}
+
+.modern-tech-message {
+  justify-self: end;
+  width: min(100%, 192px);
+  padding: 15px 14px 16px;
+  border: 1px solid rgb(4 29 66 / 5%);
+  border-radius: 14px 14px 4px 14px;
+  background: #ffffff;
+  box-shadow: 0 12px 28px rgb(27 45 33 / 7%);
+  transform: rotate(1deg);
+}
+
+.modern-tech-message span {
+  color: #536b5b;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.modern-tech-message p {
+  margin: 7px 0 0;
+  color: #3d4944;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.modern-tech-client-label {
+  margin: 0 0 12px;
+  color: var(--brand-gold-deep);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.13em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.modern-tech-browser {
+  justify-self: end;
+  width: min(100%, 186px);
+  overflow: hidden;
+  border: 1px solid rgb(105 72 29 / 15%);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 72%);
+  box-shadow: 0 16px 28px rgb(73 58 34 / 8%);
+  transform: translateY(4px) rotate(-1deg);
+}
+
+.modern-tech-browser-bar {
+  display: flex;
+  height: 25px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 9px;
+  border-bottom: 1px solid rgb(105 72 29 / 10%);
+}
+
+.modern-tech-browser-bar i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #c9bfae;
+}
+
+.modern-tech-browser-bar span {
+  width: 42%;
+  height: 5px;
+  margin-left: 8px;
+  border-radius: 99px;
+  background: #e9e3d8;
+}
+
+.modern-tech-browser-screen {
+  display: grid;
+  min-height: 94px;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+}
+
+.modern-tech-browser-screen img {
+  display: block;
+  width: 36px;
+  height: 36px;
+}
+
+.modern-tech-browser-screen span {
+  color: #627078;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.modern-technology[data-motion-ready="true"] .modern-technology-heading,
+.modern-technology[data-motion-ready="true"] .modern-tech-app,
+.modern-technology[data-motion-ready="true"] .modern-tech-whatsapp,
+.modern-technology[data-motion-ready="true"] .modern-tech-client {
+  transition:
+    opacity 360ms var(--proto-ease-out),
+    transform 360ms var(--proto-ease-out);
+}
+
+.modern-technology[data-motion-ready="true"]:not([data-entered="true"]) .modern-technology-heading,
+.modern-technology[data-motion-ready="true"]:not([data-entered="true"]) .modern-tech-app,
+.modern-technology[data-motion-ready="true"]:not([data-entered="true"]) .modern-tech-whatsapp,
+.modern-technology[data-motion-ready="true"]:not([data-entered="true"]) .modern-tech-client {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.modern-technology[data-entered="true"] .modern-tech-app {
+  transition-delay: 70ms;
+}
+
+.modern-technology[data-entered="true"] .modern-tech-whatsapp {
+  transition-delay: 130ms;
+}
+
+.modern-technology[data-entered="true"] .modern-tech-client {
+  transition-delay: 190ms;
+}
+
+.modern-technology[data-entered="true"] .modern-tech-phone {
+  transform: translateY(0) rotate(3deg);
+}
+
+.modern-technology a:focus-visible {
+  outline: 3px solid #b18a45;
+  outline-offset: 4px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .modern-tech-store-links a:hover {
+    transform: translateY(-2px);
+  }
+
+  .modern-tech-text-link:hover {
+    color: #69481d;
+  }
+
+  .modern-tech-text-link:hover span {
+    transform: translate(2px, -2px);
+  }
+}
+
+@media (max-width: 960px) {
+  .modern-technology-heading {
+    grid-template-columns: minmax(0, 1fr) minmax(270px, 0.8fr);
+    gap: 32px;
+  }
+
+  .modern-technology-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(432px, auto) repeat(1, minmax(260px, auto));
+  }
+
+  .modern-tech-app {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    min-height: 432px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-inline: clamp(30px, 6vw, 58px);
+  }
+
+  .modern-tech-app-art {
+    width: clamp(172px, 23vw, 208px);
+  }
+
+  .modern-tech-whatsapp,
+  .modern-tech-client {
+    min-height: 284px;
+    grid-template-columns: minmax(0, 1.3fr) minmax(100px, 0.7fr);
+    align-content: center;
+  }
+}
+
+@media (max-width: 760px) {
+  .modern-technology {
+    padding: 76px 0 38px;
+  }
+
+  .modern-technology-heading {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 18px;
+    margin-bottom: 30px;
+  }
+
+  .modern-technology-heading h2 {
+    font-size: clamp(40px, 8.5vw, 54px);
+  }
+
+  .modern-technology-lead {
+    justify-self: start;
+    max-width: 44ch;
+    font-size: 14px;
+  }
+
+  .modern-technology-grid {
+    gap: 14px;
+  }
+
+  .modern-tech-app {
+    min-height: 410px;
+    gap: 22px;
+    padding: 28px;
+  }
+
+  .modern-tech-app h3 {
+    font-size: clamp(34px, 6vw, 42px);
+  }
+
+  .modern-tech-app-art {
+    width: clamp(150px, 24vw, 184px);
+  }
+
+  .modern-tech-whatsapp,
+  .modern-tech-client {
+    padding: 23px;
+  }
+}
+
+@media (max-width: 640px) {
+  .modern-technology {
+    padding: 66px 0 32px;
+  }
+
+  .modern-technology-heading h2 {
+    font-size: clamp(38px, 9.2vw, 48px);
+  }
+
+  .modern-technology-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: 14px;
+  }
+
+  .modern-tech-app {
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding: 23px 21px 24px;
+  }
+
+  .modern-tech-app::before {
+    top: auto;
+    right: 50%;
+    bottom: 34px;
+    width: 240px;
+    transform: translateX(50%);
+  }
+
+  .modern-tech-kicker {
+    margin-bottom: 13px;
+  }
+
+  .modern-tech-app h3 {
+    max-width: 14ch;
+    font-size: clamp(32px, 8.4vw, 40px);
+  }
+
+  .modern-tech-description {
+    margin-top: 12px;
+  }
+
+  .modern-tech-store-links {
+    gap: 6px 10px;
+    margin-top: 18px;
+  }
+
+  .modern-tech-store-links a {
+    min-height: 46px;
+  }
+
+  .modern-tech-store-links img {
+    max-height: 46px;
+  }
+
+  .modern-tech-app-art {
+    justify-self: center;
+    width: 142px;
+  }
+
+  .modern-tech-whatsapp,
+  .modern-tech-client {
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr) minmax(108px, 0.72fr);
+    gap: 14px;
+    padding: 22px 20px;
+  }
+
+  .modern-tech-whatsapp h3,
+  .modern-tech-client h3 {
+    font-size: clamp(21px, 5.2vw, 25px);
+  }
+
+  .modern-tech-whatsapp-copy > p:not(.modern-tech-channel-label),
+  .modern-tech-client-copy > p:not(.modern-tech-client-label) {
+    font-size: 12px;
+  }
+
+  .modern-tech-message {
+    display: block;
+    width: 100%;
+    padding: 13px 11px;
+  }
+
+  .modern-tech-message p {
+    font-size: 11px;
+  }
+
+  .modern-tech-browser {
+    display: block;
+    width: 100%;
+  }
+}
+
+@media (max-width: 410px) {
+  .modern-technology-inner {
+    width: calc(100% - 36px);
+  }
+
+  .modern-tech-whatsapp,
+  .modern-tech-client {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .modern-tech-message,
+  .modern-tech-browser {
+    justify-self: start;
+    width: min(100%, 220px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modern-technology-heading,
+  .modern-tech-app,
+  .modern-tech-whatsapp,
+  .modern-tech-client,
+  .modern-tech-phone,
+  .modern-tech-store-links a,
+  .modern-tech-text-link,
+  .modern-tech-text-link span {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+.reviews-modern[data-palette="light"] .reviews-modern-card-more {
+  color: #69481d;
+}
+
+.reviews-modern[data-palette="light"] .reviews-modern-card-more:focus-visible,
+.reviews-modern[data-palette="light"] .reviews-motion-control:focus-visible,
+.reviews-modern[data-palette="light"] a:focus-visible,
+.reviews-modern[data-palette="light"] .reviews-modern-line-clip:focus-visible {
+  outline: 3px solid #b18a45;
+  outline-offset: 4px;
 }

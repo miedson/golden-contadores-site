@@ -39,13 +39,26 @@
 
 The Header and Hero visuals are consolidated and must not receive further visual changes without an explicit request.
 
+## Golden Modern — atendimento e tecnologia
+
+- Place Atendimento e Tecnologia immediately after the Hero and its institutional indicators, before Sobre a Golden. Keep the narrative order: identity, service channels, people, reputation, solutions.
+- Use the editorial heading “CONECTADOS COM VOCÊ”, “Mais facilidade. / Mais perto de você.” and the approved supporting sentence. Keep the section compact and white, with a soft transition from the Hero's `#fbfaf6` surface.
+- Use an asymmetric Bento Grid: the `#041D42` app card spans two rows; WhatsApp uses a soft `#E9F0E9`; Área do cliente uses `#F0EBDF`. Keep blue localized to the app card and institutional type.
+- The application links are `https://apps.apple.com/br/app/golden-contadores/id6762212886` and `https://play.google.com/store/apps/details?id=br.com.nibo.customer.golden.app&hl=pt_BR`. The client area is `https://passport.nibo.com.br/Account/Login`; send visitors directly to this URL without OAuth parameters or an embedded login.
+- Reuse the configured WhatsApp channel `https://wa.me/5598981790800`. Keep all official channel URLs in `institutionalLinks` for future Header and Footer reuse.
+- Use local store badges from Apple's localized marketing tools and Google's localized Play badge. Preserve the supplied artwork, ratio, clear space, and legibility. The phone uses a public App Store capture with no client names or account data; do not fabricate screens or expose personal or financial information.
+- Keep WhatsApp and client-area graphics conceptual. Do not invent service status, staff, response times, or platform features. Never present the internal Controle Fiscal system as a client product.
+- Animate the heading, cards, and phone once on viewport entry with transform and opacity only. Keep the composition still afterward, respect reduced motion, and leave all content visible without JavaScript.
+
+Future conversion work is planned separately: Header channel links, a contextual bottom action, a WhatsApp shortcut, and an accessible contact modal. Do not implement those as part of this section.
+
 ## About a Golden — human editorial direction
 
 - Use the main site grid. On desktop, place “SOBRE A GOLDEN” and “Mais que números. / Pessoas que cuidam.” at left, with the approved short introduction at right; stack them on narrower screens.
 - Keep the first title line institutional blue and the second deep gold, using the approved type family. Use no typing animation.
 - Keep values simple and unnumbered: Proximidade — “Entendemos a realidade da sua empresa.”; Excelência — “Responsabilidade em cada entrega.”; Transparência — “Clareza para decisões mais seguras.” Use discreet native line icons, stronger blue titles, and legible neutral descriptions without cards or shadows.
 - Preserve the supplied `public/team-golden.jpg` as the treated source photograph (1824×1376). Golden Modern serves a byte-identical `.webp` copy so the media type matches the file and Next.js does not reuse the previous image cache. Preserve the real people and content; do not regenerate, retouch faces, or distort proportions. Frame the group non-destructively at about 2.4:1 on desktop, 16:9 on tablet, and the full near-4:3 source on mobile. Position the crop to keep every face visible and reduce excess ceiling and foreground furniture.
-- Blend the Hero `#fbfaf6` surface into the About section's `#ffffff` across roughly 150px inside the existing top spacing. Do not add a separator or extra section.
+- Keep Sobre a Golden white after Atendimento e Tecnologia; the Hero-to-white transition belongs at the top of Atendimento e Tecnologia. Do not add a separator or extra section.
 - Keep only one-time, subtle opacity and 8px vertical entrance motion for the heading, photo, and values. Respect reduced motion and keep all content visible without JavaScript.
 
 The About composition was visually approved and consolidated in the dedicated worktree checkpoint.
@@ -61,15 +74,16 @@ The editorial indicators and bounded title animation are experiments pending vis
 ## Golden Modern — evaluations and trust
 
 - Position Google reviews immediately after the approved About section. Keep the navigation anchor and active-section tracking on #avaliacoes.
-- Treat “Reputação em movimento” as a visual experiment: use institutional blue #041D42, white editorial type, light-gold emphasis, and locally scoped color tokens so a later light-surface variation remains easy to explore.
+- The full-width institutional-blue review surface was rejected. Use the approved light editorial direction: `#F8F6F0` section, white cards, `#041D42` titles and author names, `#69481D` editorial emphasis, `#B18A45` stars, and `#E6E0D5` borders. Keep the palette locally scoped.
 - Read only a fresh Google Business Profile worker snapshot. Never substitute the versioned seed for public rating, total count, or review text. Keep Google attribution, source order, original review text, and the distinction between total profile reviews and individual returned reviews. Do not expose credentials or unused payload fields.
 - Keep the local `?data=worst` preview development-only and label every synthetic score, count, and review; never use fixtures as public fallback data.
 - The existing worker requests up to 24 reviews ordered by update time. The mural can only show individual reviews returned in that snapshot; do not manufacture or reshuffle reviews to fill a line.
 - Use two opposite marquee lines only when distinct reviews and measured width can sustain a seamless loop without showing the same review twice at once. Keep visual copies inert and hidden from assistive technology. Offer a visible pause and resume control, pause on hover or focus, suspend outside the viewport and when the tab is hidden, and resume from the current position.
+- Preserve the existing continuous speeds (132s and 144s), direction, entry motion, masking, focus and reading pauses, and seamless loops. Visual refinement must not turn the desktop mural into a static list or conventional carousel.
 - Under reduced motion and on mobile, provide static, manually scrollable content. Mobile uses one ordered, snap-scrolling line so every returned review remains available. Open long text in an accessible dialog without changing card height.
 - Show no unavailable or expired snapshot data. Keep cached Google content temporary and within Google's 30-day storage limit. Render review strings as text, validate fields and links, omit absent authors and ratings, and do not fetch reviewer photos from external hosts.
 - Keep the existing review integration and update worker separate from page visits. Keep the final Google action linked to the existing Maps URL; do not add a request-review CTA.
-- The blue surface and mural remain pending visual evaluation. Preserve this direction as the initial experiment and keep the palette replaceable without a theme selector.
+- Blend the white About section into the warm review surface and return to the existing light Solutions surface with subtle transitions inside section spacing. Do not use a full-width blue transition or a separate decorative divider.
 
 ## Motion, access, and performance
 

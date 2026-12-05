@@ -18,7 +18,7 @@ export function ProposalMenu({
   activeTracking?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [activeHref, setActiveHref] = useState("#inicio");
+  const [activeHref, setActiveHref] = useState<string | null>("#inicio");
   const buttonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -54,10 +54,19 @@ export function ProposalMenu({
         }
 
         positions.sort((first, second) => first.top - second.top);
+        const technology = document.getElementById("atendimento-tecnologia");
+        const aboutTop = positions.find((section) => section.href === "#sobre")?.top;
+        const technologyIsActive = Boolean(
+          technology &&
+            technology.getBoundingClientRect().top <= activationLine &&
+            (aboutTop === undefined || aboutTop > activationLine)
+        );
         const passedSections = positions.filter((section) => section.top <= activationLine);
-        let currentHref = passedSections.length
-          ? passedSections[passedSections.length - 1].href
-          : positions[0]?.href ?? links[0].href;
+        let currentHref = technologyIsActive
+          ? null
+          : passedSections.length
+            ? passedSections[passedSections.length - 1].href
+            : positions[0]?.href ?? links[0].href;
 
         const pageBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
         if (pageBottom) currentHref = links[links.length - 1].href;
