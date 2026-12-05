@@ -1,203 +1,469 @@
 "use client";
 
 import Image from "next/image";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 const MARK_ASPECT_RATIO = 1909.8 / 1641.69;
 
-type MarkGeometry = {
-  fromX: number;
-  fromY: number;
-  width: number;
-  height: number;
-  toX: number;
-  toY: number;
-  scale: number;
-  distance: number;
-};
-
 export function ScrollBrandMark() {
-  const wrapperRef = useRef<HTMLDivElement | null>(null);
-  const sourceRef = useRef<HTMLImageElement | null>(null);
-  const [orbitsPaused, setOrbitsPaused] = useState(false);
+  const compositionRef = useRef<HTMLDivElement | null>(null);
 
   useLayoutEffect(() => {
-    const wrapper = wrapperRef.current;
-    const source = sourceRef.current;
-    const targetSlot = document.querySelector<HTMLElement>(
-      ".proposal-header--modern .proposal-brand-mark-slot"
-    );
-    const target = targetSlot?.querySelector<HTMLImageElement>("img");
+    const composition = compositionRef.current;
+    const hero = composition?.closest<HTMLElement>(".modern-hero");
+    const visual = composition?.closest<HTMLElement>(".modern-hero-visual");
+    const header = document.querySelector<HTMLElement>(".proposal-header--modern");
+    const targetSlot = header?.querySelector<HTMLElement>(".proposal-brand-mark-slot");
+    const sourceMark = composition?.querySelector<HTMLImageElement>(".modern-brand-mark");
 
-    if (!wrapper || !source || !targetSlot || !target) return;
+    if (!composition || !hero || !visual || !header || !targetSlot || !sourceMark) return;
+
+    type Destination = "hero" | "header";
+    type VisualState = Destination | "transferring-to-header" | "transferring-to-hero";
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let geometry: MarkGeometry | null = null;
-    let frame = 0;
-    let active = true;
-    let inFlight = false;
+    const compactLayout = window.matchMedia("(max-width: 760px)");
+    let enterThreshold = 0;
+    let returnThreshold = 0;
+    let state: VisualState = "hero";
+    let destination: Destination | null = null;
+    let orbitsInView = false;
+    let animations: Animation[] = [];
+    let primaryAnimation: Animation | null = null;
+    let flightElement: HTMLElement | null = null;
+    let restoreFrame = 0;
+    let readyFrame = 0;
 
-    const showStaticMarks = () => {
-      inFlight = false;
-      source.style.removeProperty("position");
-      source.style.removeProperty("left");
-      source.style.removeProperty("top");
-      source.style.removeProperty("width");
-      source.style.removeProperty("height");
-      source.style.removeProperty("z-index");
-      source.style.removeProperty("transform-origin");
-      source.style.removeProperty("transform");
-      source.style.removeProperty("visibility");
-      source.style.removeProperty("opacity");
-      target.style.removeProperty("visibility");
-    };
+    const transferState = (target: Destination): VisualState =>
+      target === "header" ? "transferring-to-header" : "transferring-to-hero";
 
-    const startFlight = () => {
-      if (inFlight || !geometry) return;
-      inFlight = true;
-      source.style.position = "fixed";
-      source.style.left = "0";
-      source.style.top = "0";
-      source.style.width = `${geometry.width}px`;
-      source.style.height = `${geometry.height}px`;
-      source.style.zIndex = "101";
-      source.style.transformOrigin = "top left";
-    };
-
-    const update = () => {
-      frame = 0;
-      if (!geometry) return;
-
-      if (reducedMotion.matches) {
-        showStaticMarks();
-        return;
+    const clearFlight = () => {
+      for (const animation of animations) {
+        animation.onfinish = null;
+        animation.cancel();
       }
 
-      const progress = Math.min(Math.max(window.scrollY / geometry.distance, 0), 1);
-
-      if (progress === 0) {
-        showStaticMarks();
-        return;
-      }
-
-      startFlight();
-      const centerX = geometry.fromX + (geometry.toX - geometry.fromX) * progress;
-      const y = geometry.fromY + (geometry.toY - geometry.fromY) * progress;
-      const scale = 1 + (geometry.scale - 1) * progress;
-      const x = centerX - (geometry.width * scale) / 2;
-      source.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
-
-      if (progress >= 1) {
-        source.style.visibility = "hidden";
-        source.style.opacity = "0";
-        target.style.visibility = "visible";
-        return;
-      }
-
-      target.style.visibility = "hidden";
-      source.style.visibility = "visible";
-      source.style.opacity = "1";
+      animations = [];
+      primaryAnimation = null;
+      flightElement?.remove();
+      flightElement = null;
     };
 
-    const scheduleUpdate = () => {
-      if (frame) return;
-      frame = window.requestAnimationFrame(update);
+    const setStableState = (target: Destination) => {
+      clearFlight();
+      destination = null;
+      state = target;
+      composition.style.removeProperty("opacity");
+      composition.style.removeProperty("transform");
+      composition.style.visibility = target === "hero" ? "visible" : "hidden";
+      header.dataset.brandState = target;
+      visual.dataset.brandState = target;
+      visual.dataset.orbitsActive = String(target === "hero" && orbitsInView);
     };
 
-    const measure = () => {
-      const sourceRect = wrapper.getBoundingClientRect();
+    const completeFlight = () => {
+      if (destination) setStableState(destination);
+    };
+
+    const measureThresholds = () => {
+      const heroRect = hero.getBoundingClientRect();
+      const heroTop = heroRect.top + window.scrollY;
+      const activationPoint = compactLayout.matches ? 0.3 : 0.22;
+      enterThreshold = heroTop + heroRect.height * activationPoint;
+      returnThreshold = 0;
+    };
+
+    const beginCompactTransfer = (target: Destination) => {
+      composition.style.visibility = "visible";
+
+      const frames =
+        target === "header"
+          ? [
+              { opacity: 1, transform: "scale(1)" },
+              { opacity: 0, transform: "scale(0.96)" }
+            ]
+          : [
+              { opacity: 0, transform: "scale(0.96)" },
+              { opacity: 1, transform: "scale(1)" }
+            ];
+
+      primaryAnimation = composition.animate(frames, {
+        duration: 240,
+        easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+        fill: "both"
+      });
+      animations = [primaryAnimation];
+      primaryAnimation.onfinish = completeFlight;
+    };
+
+    const beginSpatialTransfer = (target: Destination) => {
+      const compositionRect = composition.getBoundingClientRect();
+      const markRect = sourceMark.getBoundingClientRect();
       const targetRect = targetSlot.getBoundingClientRect();
-      if (!sourceRect.width || !sourceRect.height || !targetRect.width || !targetRect.height) return;
 
-      const visibleWidth = Math.min(targetRect.width, targetRect.height * MARK_ASPECT_RATIO);
-      const visibleHeight = visibleWidth / MARK_ASPECT_RATIO;
-      const fromY = sourceRect.top + window.scrollY;
-      const toY = targetRect.top + (targetRect.height - visibleHeight) / 2;
-      const scale = visibleWidth / sourceRect.width;
-
-      if (fromY <= toY || scale >= 1) {
-        geometry = null;
-        showStaticMarks();
+      if (
+        compositionRect.width <= 0 ||
+        markRect.width <= 0 ||
+        targetRect.width <= 0 ||
+        targetRect.height <= 0
+      ) {
+        setStableState(target);
         return;
       }
 
-      const fromX = sourceRect.left + sourceRect.width / 2;
-      const toX = targetRect.left + targetRect.width / 2;
-      const verticalTravel = fromY - toY;
+      const destinationMarkWidth = Math.min(
+        targetRect.width,
+        targetRect.height * MARK_ASPECT_RATIO
+      );
+      const scale = destinationMarkWidth / markRect.width;
+      const deltaX =
+        targetRect.left + targetRect.width / 2 - (compositionRect.left + compositionRect.width / 2);
+      const deltaY =
+        targetRect.top + targetRect.height / 2 - (compositionRect.top + compositionRect.height / 2);
+      const destinationTransform =
+        "translate3d(" +
+        deltaX +
+        "px, " +
+        deltaY +
+        "px, 0) scale(" +
+        scale +
+        ")";
 
-      geometry = {
-        fromX,
-        fromY,
-        width: sourceRect.width,
-        height: sourceRect.height,
-        toX,
-        toY,
-        scale,
-        distance: Math.max(1, verticalTravel, Math.abs(toX - fromX))
-      };
+      const clone = composition.cloneNode(true) as HTMLDivElement;
+      clone.removeAttribute("style");
+      clone.classList.add("modern-brand-flight");
+      clone.setAttribute("aria-hidden", "true");
+      clone.style.position = "fixed";
+      clone.style.left = compositionRect.left + "px";
+      clone.style.top = compositionRect.top + "px";
+      clone.style.width = compositionRect.width + "px";
+      clone.style.height = compositionRect.height + "px";
+      clone.style.margin = "0";
+      clone.style.visibility = "visible";
+      clone.style.pointerEvents = "none";
+      clone.style.transformOrigin = "center";
+      clone.style.zIndex = "99";
 
-      scheduleUpdate();
+      const sourceTracks = composition.querySelectorAll<SVGGElement>(".modern-orbit-track");
+      const clonedTracks = clone.querySelectorAll<SVGGElement>(".modern-orbit-track");
+      sourceTracks.forEach((track, index) => {
+        const clonedTrack = clonedTracks[index];
+        if (!clonedTrack) return;
+        const currentTransform = window.getComputedStyle(track).transform;
+        clonedTrack.style.animation = "none";
+        if (currentTransform !== "none") clonedTrack.style.transform = currentTransform;
+      });
+
+      document.body.appendChild(clone);
+      composition.style.visibility = "hidden";
+
+      const fromTransform =
+        target === "header" ? "translate3d(0, 0, 0) scale(1)" : destinationTransform;
+      const toTransform =
+        target === "header" ? destinationTransform : "translate3d(0, 0, 0) scale(1)";
+      const primary = clone.animate(
+        [{ transform: fromTransform }, { transform: toTransform }],
+        {
+          duration: 780,
+          easing: "cubic-bezier(0.77, 0, 0.175, 1)",
+          fill: "both"
+        }
+      );
+
+      const orbitArt = clone.querySelector<SVGSVGElement>(".modern-orbit-art");
+      const orbitAnimation = orbitArt?.animate(
+        target === "header"
+          ? [
+              { opacity: 1, offset: 0 },
+              { opacity: 1, offset: 0.44 },
+              { opacity: 0, offset: 1 }
+            ]
+          : [
+              { opacity: 0, offset: 0 },
+              { opacity: 0, offset: 0.56 },
+              { opacity: 1, offset: 1 }
+            ],
+        {
+          duration: 780,
+          easing: "cubic-bezier(0.77, 0, 0.175, 1)",
+          fill: "both"
+        }
+      );
+
+      flightElement = clone;
+      primaryAnimation = primary;
+      animations = orbitAnimation ? [primary, orbitAnimation] : [primary];
+      primary.onfinish = completeFlight;
     };
 
-    const onPreferenceChange = () => {
-      if (reducedMotion.matches) showStaticMarks();
-      else measure();
+    const retargetSpatialTransfer = (target: Destination) => {
+      if (!flightElement) return;
+
+      const currentRect = flightElement.getBoundingClientRect();
+      const currentTransform = window.getComputedStyle(flightElement).transform;
+      const orbitArt = flightElement.querySelector<SVGSVGElement>(".modern-orbit-art");
+      const orbitOpacity = orbitArt ? window.getComputedStyle(orbitArt).opacity : "1";
+      const baseLeft = Number.parseFloat(flightElement.style.left);
+      const baseTop = Number.parseFloat(flightElement.style.top);
+      const baseWidth = Number.parseFloat(flightElement.style.width);
+      const baseHeight = Number.parseFloat(flightElement.style.height);
+
+      if (!baseWidth || !baseHeight) {
+        setStableState(target);
+        return;
+      }
+
+      flightElement.style.transform = currentTransform;
+      if (orbitArt) orbitArt.style.opacity = orbitOpacity;
+      for (const animation of animations) {
+        animation.onfinish = null;
+        animation.cancel();
+      }
+      animations = [];
+
+      const targetRect =
+        target === "header" ? targetSlot.getBoundingClientRect() : composition.getBoundingClientRect();
+      const targetCenterX = targetRect.left + targetRect.width / 2;
+      const targetCenterY = targetRect.top + targetRect.height / 2;
+      const targetScale =
+        target === "header"
+          ? Math.min(targetRect.width, targetRect.height * MARK_ASPECT_RATIO) /
+            sourceMark.getBoundingClientRect().width
+          : 1;
+      const targetTransform =
+        "translate3d(" +
+        (targetCenterX - baseLeft - baseWidth / 2) +
+        "px, " +
+        (targetCenterY - baseTop - baseHeight / 2) +
+        "px, 0) scale(" +
+        targetScale +
+        ")";
+      const headerScale = Math.min(
+        targetSlot.getBoundingClientRect().width,
+        targetSlot.getBoundingClientRect().height * MARK_ASPECT_RATIO
+      ) / sourceMark.getBoundingClientRect().width;
+      const currentScale = currentRect.width / baseWidth;
+      const remainingScale =
+        target === "header" ? currentScale - headerScale : 1 - currentScale;
+      const duration = Math.max(
+        180,
+        Math.round(780 * Math.min(1, Math.max(0, remainingScale / (1 - headerScale))))
+      );
+
+      destination = target;
+      state = transferState(target);
+      header.dataset.brandState = state;
+      visual.dataset.brandState = state;
+      visual.dataset.orbitsActive = "false";
+
+      const primary = flightElement.animate(
+        [{ transform: currentTransform }, { transform: targetTransform }],
+        {
+          duration,
+          easing: "cubic-bezier(0.77, 0, 0.175, 1)",
+          fill: "both"
+        }
+      );
+      const nextOrbitOpacity = target === "header" ? "0" : "1";
+      const orbitAnimation = orbitArt?.animate(
+        [{ opacity: orbitOpacity }, { opacity: nextOrbitOpacity }],
+        {
+          duration,
+          easing: "cubic-bezier(0.77, 0, 0.175, 1)",
+          fill: "both"
+        }
+      );
+
+      primaryAnimation = primary;
+      animations = orbitAnimation ? [primary, orbitAnimation] : [primary];
+      primary.onfinish = completeFlight;
     };
 
-    const observer = new ResizeObserver(measure);
-    observer.observe(wrapper);
-    observer.observe(targetSlot);
-    window.addEventListener("scroll", scheduleUpdate, { passive: true });
-    window.addEventListener("resize", measure);
-    window.visualViewport?.addEventListener("resize", measure);
-    reducedMotion.addEventListener("change", onPreferenceChange);
-    document.fonts?.ready.then(() => {
-      if (active) measure();
+    const requestState = (target: Destination) => {
+      if (destination) {
+        if (destination === target) return;
+
+        if (flightElement) {
+          retargetSpatialTransfer(target);
+        } else {
+          destination = target;
+          state = transferState(target);
+          header.dataset.brandState = state;
+          visual.dataset.brandState = state;
+          for (const animation of animations) animation.reverse();
+        }
+        return;
+      }
+
+      if (state === target) return;
+
+      destination = target;
+      state = transferState(target);
+      header.dataset.brandState = state;
+      visual.dataset.brandState = state;
+      visual.dataset.orbitsActive = "false";
+
+      if (
+        reducedMotion.matches ||
+        typeof Element.prototype.animate !== "function"
+      ) {
+        setStableState(target);
+      } else if (compactLayout.matches) {
+        beginCompactTransfer(target);
+      } else {
+        beginSpatialTransfer(target);
+      }
+    };
+
+    const reconcileScroll = () => {
+      const scrollY = window.scrollY;
+
+      if (state === "transferring-to-hero" && scrollY > 24) {
+        requestState("header");
+        return;
+      }
+
+      if (
+        (state === "hero" || state === "transferring-to-hero") &&
+        scrollY >= enterThreshold
+      ) {
+        requestState("header");
+      } else if (
+        (state === "header" || state === "transferring-to-header") &&
+        scrollY <= returnThreshold
+      ) {
+        requestState("hero");
+      }
+    };
+
+    const handleViewportChange = () => {
+      const activeDestination = destination;
+      measureThresholds();
+
+      if (activeDestination) {
+        setStableState(activeDestination);
+        return;
+      }
+
+      if (state === "hero" && window.scrollY >= enterThreshold) {
+        setStableState("header");
+      } else if (state === "header" && window.scrollY <= returnThreshold) {
+        setStableState("hero");
+      }
+    };
+
+    const handleRestore = () => {
+      if (restoreFrame) window.cancelAnimationFrame(restoreFrame);
+      restoreFrame = window.requestAnimationFrame(reconcileScroll);
+    };
+
+    const handleMotionPreference = () => {
+      if (reducedMotion.matches && destination) {
+        setStableState(destination);
+      }
+    };
+
+    measureThresholds();
+    setStableState(window.scrollY >= enterThreshold ? "header" : "hero");
+
+    const intersectionObserver = new IntersectionObserver(([entry]) => {
+      orbitsInView = entry.isIntersecting;
+      visual.dataset.orbitsActive = String(orbitsInView && state === "hero");
+    });
+    intersectionObserver.observe(visual);
+
+    const resizeObserver = new ResizeObserver(handleViewportChange);
+    resizeObserver.observe(hero);
+    resizeObserver.observe(composition);
+    resizeObserver.observe(targetSlot);
+
+    window.addEventListener("scroll", reconcileScroll, { passive: true });
+    window.addEventListener("resize", handleViewportChange);
+    window.addEventListener("pageshow", handleRestore);
+    window.addEventListener("hashchange", handleRestore);
+    window.addEventListener("popstate", handleRestore);
+    reducedMotion.addEventListener("change", handleMotionPreference);
+    compactLayout.addEventListener("change", handleViewportChange);
+
+    readyFrame = window.requestAnimationFrame(() => {
+      header.dataset.brandReady = "true";
+      reconcileScroll();
     });
 
-    measure();
-
     return () => {
-      active = false;
-      observer.disconnect();
-      window.removeEventListener("scroll", scheduleUpdate);
-      window.removeEventListener("resize", measure);
-      window.visualViewport?.removeEventListener("resize", measure);
-      reducedMotion.removeEventListener("change", onPreferenceChange);
-      if (frame) window.cancelAnimationFrame(frame);
-      showStaticMarks();
-    };
-  }, []);
-
-  useLayoutEffect(() => {
-    const visual = wrapperRef.current?.closest<HTMLElement>(".modern-hero-visual");
-    if (!visual) return;
-
-    visual.dataset.orbitsPaused = String(orbitsPaused);
-  }, [orbitsPaused]);
-
-  useLayoutEffect(() => {
-    const visual = wrapperRef.current?.closest<HTMLElement>(".modern-hero-visual");
-    if (!visual) return;
-
-    visual.dataset.orbitsReady = "true";
-    const observer = new IntersectionObserver(([entry]) => {
-      visual.dataset.orbitsActive = String(entry.isIntersecting);
-    });
-
-    observer.observe(visual);
-    return () => {
-      observer.disconnect();
-      delete visual.dataset.orbitsReady;
+      window.removeEventListener("scroll", reconcileScroll);
+      window.removeEventListener("resize", handleViewportChange);
+      window.removeEventListener("pageshow", handleRestore);
+      window.removeEventListener("hashchange", handleRestore);
+      window.removeEventListener("popstate", handleRestore);
+      reducedMotion.removeEventListener("change", handleMotionPreference);
+      compactLayout.removeEventListener("change", handleViewportChange);
+      intersectionObserver.disconnect();
+      resizeObserver.disconnect();
+      if (restoreFrame) window.cancelAnimationFrame(restoreFrame);
+      if (readyFrame) window.cancelAnimationFrame(readyFrame);
+      clearFlight();
+      composition.style.removeProperty("opacity");
+      composition.style.removeProperty("transform");
+      composition.style.removeProperty("visibility");
+      delete visual.dataset.brandState;
       delete visual.dataset.orbitsActive;
+      delete header.dataset.brandReady;
+      header.dataset.brandState = "hero";
     };
   }, []);
 
   return (
-    <>
-      <div className="modern-brand-mark-wrap" ref={wrapperRef}>
+    <div
+      className="modern-orbit-composition"
+      ref={compositionRef}
+      aria-hidden="true"
+    >
+      <svg
+        className="modern-orbit-art"
+        viewBox="-8 -8 516 516"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <g className="modern-orbit-track modern-orbit-track--outer">
+          <ellipse
+            cx="255"
+            cy="247"
+            rx="250"
+            ry="204"
+            fill="none"
+            stroke="var(--brand-gold-line)"
+            strokeWidth="1"
+          />
+          <circle cx="255" cy="43" r="2.2" fill="var(--brand-gold-mid)" />
+        </g>
+        <g className="modern-orbit-track modern-orbit-track--middle">
+          <ellipse
+            cx="244"
+            cy="256"
+            rx="219"
+            ry="211"
+            fill="none"
+            stroke="var(--brand-blue-line)"
+            strokeWidth="1"
+          />
+          <circle cx="244" cy="37" r="1.9" fill="var(--brand-blue)" opacity="0.44" />
+        </g>
+        <g className="modern-orbit-track modern-orbit-track--inner">
+          <ellipse
+            cx="256"
+            cy="246"
+            rx="178"
+            ry="170"
+            fill="none"
+            stroke="var(--brand-gold-line-strong)"
+            strokeWidth="1"
+          />
+          <circle cx="256" cy="68" r="2" fill="var(--brand-gold-deep)" />
+        </g>
+      </svg>
+      <div className="modern-brand-mark-wrap">
         <Image
-          ref={sourceRef}
           className="modern-brand-mark"
           src="/logo_only_dourado.svg"
           alt=""
@@ -208,15 +474,6 @@ export function ScrollBrandMark() {
           fetchPriority="high"
         />
       </div>
-      <button
-        className="modern-orbit-toggle"
-        type="button"
-        aria-label={orbitsPaused ? "Retomar movimento das linhas" : "Pausar movimento das linhas"}
-        aria-pressed={orbitsPaused}
-        onClick={() => setOrbitsPaused((paused) => !paused)}
-      >
-        <span aria-hidden="true">{orbitsPaused ? "▶" : "Ⅱ"}</span>
-      </button>
-    </>
+    </div>
   );
 }

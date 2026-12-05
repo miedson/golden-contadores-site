@@ -36,8 +36,6 @@ export function GoldenModern({ stress }: { stress: boolean }) {
         </div>
 
         <div className="modern-hero-visual">
-          <div className="modern-orbit modern-orbit--one" aria-hidden="true" />
-          <div className="modern-orbit modern-orbit--two" aria-hidden="true" />
           <ScrollBrandMark />
           <span className="modern-visual-caption"><i /> Contabilidade para empresas</span>
         </div>

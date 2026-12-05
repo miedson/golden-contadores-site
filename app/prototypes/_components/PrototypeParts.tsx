@@ -31,9 +31,16 @@ export function ProposalNav({ variant }: { variant: PrototypeSlug }) {
   const dark = variant !== "modern";
 
   return (
-    <header className={"proposal-header proposal-header--" + variant}>
+    <header
+      className={"proposal-header proposal-header--" + variant}
+      data-brand-state={variant === "modern" ? "hero" : undefined}
+    >
       <div className="proposal-header-inner">
-        <Link className="proposal-brand" href="#inicio" aria-label="Golden Contadores, início da página">
+        <Link
+          className={"proposal-brand" + (variant === "modern" ? " proposal-brand--modern" : "")}
+          href="#inicio"
+          aria-label="Golden Contadores, início da página"
+        >
           {variant === "modern" ? (
             <span className="proposal-brand-mark-slot" aria-hidden="true">
               <Image
@@ -53,7 +60,9 @@ export function ProposalNav({ variant }: { variant: PrototypeSlug }) {
               {...(dark ? { priority: true } : { loading: "eager" })}
             />
           )}
-          <span><strong>GOLDEN</strong><small>CONTADORES</small></span>
+          <span className={variant === "modern" ? "proposal-brand-wordmark" : undefined}>
+            <strong>GOLDEN</strong><small>CONTADORES</small>
+          </span>
         </Link>
         <ProposalMenu whatsappHref={prototypeSite.whatsappHref} />
       </div>
