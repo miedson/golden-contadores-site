@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 
@@ -42,8 +42,8 @@ type StoredReview = {
 type ReviewsPayload = {
   source: string;
   placeName: string;
-  rating: number;
-  userRatingsTotal: number;
+  rating: number | null;
+  userRatingsTotal: number | null;
   fetchedAt: string;
   reviews: StoredReview[];
 };
@@ -61,6 +61,7 @@ const GOOGLE_BUSINESS_LOCATIONS_URL = "https://mybusinessbusinessinformation.goo
 const GOOGLE_BUSINESS_REVIEWS_URL = "https://mybusiness.googleapis.com/v4";
 
 const MAX_PAGE_SIZE = 50;
+const MAX_GOOGLE_CONTENT_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const projectRoot = process.cwd();
 
 const FATAL_OAUTH_EXIT_CODE = 2;
@@ -158,16 +159,44 @@ function parseGoogleBusinessRating(starRating?: string) {
     case "FIVE":
       return 5;
     default:
-      return 5;
+      return null;
   }
 }
 
-function normalizeAverageRating(value?: number) {
-  if (typeof value !== "number" || Number.isNaN(value)) {
-    return 0;
+function normalizeAverageRating(value?: number): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 5) {
+    return null;
   }
 
-  return Math.round(value * 10) / 10;
+  return value;
+}
+
+async function removeExpiredReviewsSnapshot() {
+  if (!existsSync(outputFilePath)) return;
+
+  let cached: { source?: unknown; fetchedAt?: unknown } | null = null;
+  try {
+    cached = JSON.parse(readFileSync(outputFilePath, "utf8")) as {
+      source?: unknown;
+      fetchedAt?: unknown;
+    };
+  } catch {
+    return;
+  }
+
+  if (cached?.source !== "google-business-profile-api") return;
+
+  const fetchedAt = typeof cached.fetchedAt === "string" ? Date.parse(cached.fetchedAt) : Number.NaN;
+  const age = Date.now() - fetchedAt;
+  if (Number.isFinite(fetchedAt) && age < MAX_GOOGLE_CONTENT_AGE_MS && age >= -5 * 60 * 1000) {
+    return;
+  }
+
+  try {
+    await unlink(outputFilePath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
 }
 
 function toRelativePublishTimeDescription(dateValue?: string) {
@@ -411,14 +440,14 @@ async function fetchReviews(accessToken: string, locationName: string, pageSize:
 }
 
 function mapReview(review: GoogleBusinessReview): StoredReview {
-  const publishTime = review.updateTime || review.createTime || "";
+  const publishTime = review.createTime || review.updateTime || "";
   const normalizedText = splitTranslatedReviewText(review.comment);
 
   return {
-    authorName: review.reviewer?.displayName?.trim() || "Cliente Google",
+    authorName: review.reviewer?.displayName?.trim() || "",
     authorUrl: "",
     profilePhotoUrl: review.reviewer?.profilePhotoUrl?.trim() || "",
-    rating: parseGoogleBusinessRating(review.starRating),
+    rating: parseGoogleBusinessRating(review.starRating) ?? 0,
     relativePublishTimeDescription: toRelativePublishTimeDescription(publishTime),
     text: normalizedText.text,
     translatedText: normalizedText.translatedText,
@@ -429,6 +458,7 @@ function mapReview(review: GoogleBusinessReview): StoredReview {
 }
 
 async function syncGoogleReviews() {
+  await removeExpiredReviewsSnapshot();
   await writeSyncStatus("running", "Google Reviews sync is running.");
 
   const accessToken = await getAccessToken();
@@ -446,7 +476,12 @@ async function syncGoogleReviews() {
     source: "google-business-profile-api",
     placeName: location.placeName,
     rating: normalizeAverageRating(reviewsResponse.averageRating),
-    userRatingsTotal: reviewsResponse.totalReviewCount ?? reviews.length,
+    userRatingsTotal:
+      typeof reviewsResponse.totalReviewCount === "number" &&
+      Number.isSafeInteger(reviewsResponse.totalReviewCount) &&
+      reviewsResponse.totalReviewCount >= 0
+        ? reviewsResponse.totalReviewCount
+        : null,
     fetchedAt: new Date().toISOString(),
     reviews
   };

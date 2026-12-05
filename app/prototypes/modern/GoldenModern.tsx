@@ -4,7 +4,6 @@ import {
   Eyebrow,
   PrimaryLink,
   ProposalNav,
-  ReviewsModern,
   SectorList,
   ServiceCatalogue,
   TeamImage
@@ -13,8 +12,17 @@ import { HeroOrbitComposition } from "./HeroOrbitComposition";
 import { ModernHeadline } from "./ModernHeadline";
 import { EditorialMetrics } from "./EditorialMetrics";
 import { ModernAboutSection } from "./ModernAboutSection";
+import { ModernReviews } from "./ModernReviews";
+import type { PublicGoogleReviewsSnapshot } from "@/lib/google-reviews";
+import { googleMapsSearchUrl } from "../prototype-data";
 
-export function GoldenModern({ stress }: { stress: boolean }) {
+export function GoldenModern({
+  stress,
+  reviewsSnapshot = null
+}: {
+  stress: boolean;
+  reviewsSnapshot?: PublicGoogleReviewsSnapshot | null;
+}) {
   return (
     <main className="proto-page proto-proposal proposal--modern" id="conteudo-principal" tabIndex={-1}>
       <ProposalNav variant="modern" />
@@ -89,6 +97,12 @@ export function GoldenModern({ stress }: { stress: boolean }) {
         </div>
       </ModernAboutSection>
 
+      <ModernReviews
+        snapshot={reviewsSnapshot}
+        sourceUrl={googleMapsSearchUrl}
+        stress={stress}
+      />
+
       <section className="proposal-section modern-services" id="solucoes" aria-labelledby="modern-services-title">
         <div className="modern-services-heading">
           <div>
@@ -112,8 +126,6 @@ export function GoldenModern({ stress }: { stress: boolean }) {
           <SectorList variant="modern" />
         </div>
       </section>
-
-      <ReviewsModern stress={stress} />
 
       <section className="proposal-section modern-contact" id="contato" aria-labelledby="modern-contact-title">
         <div className="modern-contact-copy">

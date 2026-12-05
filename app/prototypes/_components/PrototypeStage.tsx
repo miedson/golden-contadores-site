@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { GoldenExperience } from "../experience/GoldenExperience";
 import { GoldenModern } from "../modern/GoldenModern";
 import { GoldenSignature } from "../signature/GoldenSignature";
+import type { PublicGoogleReviewsSnapshot } from "@/lib/google-reviews";
 
 export const prototypeVariants = [
   { slug: "signature", label: "Signature" },
@@ -34,11 +35,13 @@ function selectedIndex(slug: PrototypeSlug) {
 export function PrototypeStage({
   initialVariant,
   initialSelection,
-  initialWorstCase
+  initialWorstCase,
+  reviewsSnapshot
 }: {
   initialVariant: PrototypeSlug;
   initialSelection?: string;
   initialWorstCase: boolean;
+  reviewsSnapshot?: PublicGoogleReviewsSnapshot | null;
 }) {
   const [active, setActive] = useState(() => selectedFromQuery(initialSelection, initialVariant));
   const [replay, setReplay] = useState(0);
@@ -139,7 +142,15 @@ export function PrototypeStage({
 
   return (
     <div className="prototype-stage">
-      <CurrentPage key={active + "-" + replay} stress={worstCase} />
+      {active === "modern" ? (
+        <GoldenModern
+          key={active + "-" + replay}
+          stress={worstCase}
+          reviewsSnapshot={reviewsSnapshot ?? null}
+        />
+      ) : (
+        <CurrentPage key={active + "-" + replay} stress={worstCase} />
+      )}
 
       <aside className="proto-lab-controls">
         <button

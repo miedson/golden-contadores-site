@@ -48,15 +48,28 @@ The Header and Hero visuals are consolidated and must not receive further visual
 - Blend the Hero `#fbfaf6` surface into the About section's `#ffffff` across roughly 150px inside the existing top spacing. Do not add a separator or extra section.
 - Keep only one-time, subtle opacity and 8px vertical entrance motion for the heading, photo, and values. Respect reduced motion and keep all content visible without JavaScript.
 
-The About composition is an experiment pending visual evaluation.
+The About composition was visually approved and consolidated in the dedicated worktree checkpoint.
 - Keep the four current indicators in an editorial surface that continues the Hero's `#fbfaf6` background: one fine, low-contrast gold rule, four left-aligned desktop columns, and a two-by-two grid on narrower screens. Use institutional blue for values, deep gold for prefixes and suffixes, tabular numerals, and legible neutral descriptions. Do not add a card, vertical dividers, or a title above the row.
 - Preserve the one-time count and stagger on viewport entry (about 1,400ms, 80/100/120ms stagger), the 8px rise and 300ms entrance, stable number widths, reduced-motion behavior, and final values in no-JavaScript output. Do not add continuous motion to the indicators.
 - Keep the current indicators (+250, 98%, 24h, 100%) provisional and unverified. Golden must confirm every value before publication; if confirmation is unavailable, remove the indicators from the published site. Do not add other commercial claims.
-- Use stronger institutional-blue surfaces only in future sections where the content gives them a clear narrative role, such as the company, team, dentistry specialization, or commercial calls to action.
+- Use stronger institutional-blue surfaces only where the content gives them a clear narrative role, including the company, team, customer reputation, dentistry specialization, or commercial calls to action.
 - Remove Google review presentation from the Hero only. Keep the Google integration, synchronized data, cache, worker, and dedicated reviews section intact.
 - Keep modern navigation text at 14px on wide desktop and 13px on medium desktop, neutral by default, gold on hover with a 1px rise on hover-capable pointers. Track the active section with blue text and a stable reserved text width; expose it as `aria-current="location"`. Move only the diagonal arrow in the header CTA on hover. Keep the current mobile menu and its 44px touch target.
 
 The editorial indicators and bounded title animation are experiments pending visual evaluation. The Hero and header composition remain approved.
+
+## Golden Modern — evaluations and trust
+
+- Position Google reviews immediately after the approved About section. Keep the navigation anchor and active-section tracking on #avaliacoes.
+- Treat “Reputação em movimento” as a visual experiment: use institutional blue #041D42, white editorial type, light-gold emphasis, and locally scoped color tokens so a later light-surface variation remains easy to explore.
+- Read only a fresh Google Business Profile worker snapshot. Never substitute the versioned seed for public rating, total count, or review text. Keep Google attribution, source order, original review text, and the distinction between total profile reviews and individual returned reviews. Do not expose credentials or unused payload fields.
+- Keep the local `?data=worst` preview development-only and label every synthetic score, count, and review; never use fixtures as public fallback data.
+- The existing worker requests up to 24 reviews ordered by update time. The mural can only show individual reviews returned in that snapshot; do not manufacture or reshuffle reviews to fill a line.
+- Use two opposite marquee lines only when distinct reviews and measured width can sustain a seamless loop without showing the same review twice at once. Keep visual copies inert and hidden from assistive technology. Offer a visible pause and resume control, pause on hover or focus, suspend outside the viewport and when the tab is hidden, and resume from the current position.
+- Under reduced motion and on mobile, provide static, manually scrollable content. Mobile uses one ordered, snap-scrolling line so every returned review remains available. Open long text in an accessible dialog without changing card height.
+- Show no unavailable or expired snapshot data. Keep cached Google content temporary and within Google's 30-day storage limit. Render review strings as text, validate fields and links, omit absent authors and ratings, and do not fetch reviewer photos from external hosts.
+- Keep the existing review integration and update worker separate from page visits. Keep the final Google action linked to the existing Maps URL; do not add a request-review CTA.
+- The blue surface and mural remain pending visual evaluation. Preserve this direction as the initial experiment and keep the palette replaceable without a theme selector.
 
 ## Motion, access, and performance
 
