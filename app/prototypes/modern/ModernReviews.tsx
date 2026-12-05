@@ -389,9 +389,10 @@ export function ModernReviews({
                   className="reviews-motion-control"
                   type="button"
                   aria-pressed={paused}
+                  aria-label={paused ? "Retomar movimento automático das avaliações" : "Pausar movimento automático das avaliações"}
                   onClick={() => setPaused((current) => !current)}
                 >
-                  {paused ? "Retomar movimento" : "Pausar movimento"}
+                  {paused ? "Retomar avaliações" : "Pausar avaliações"}
                 </button>
               ) : null}
             </div>

@@ -50,7 +50,7 @@ The Header and Hero visuals are consolidated and must not receive further visual
 - Keep WhatsApp and client-area graphics conceptual. Do not invent service status, staff, response times, or platform features. Never present the internal Controle Fiscal system as a client product.
 - Animate the heading, cards, and phone once on viewport entry with transform and opacity only. Keep the composition still afterward, respect reduced motion, and leave all content visible without JavaScript.
 
-Future conversion work is planned separately: Header channel links, a contextual bottom action, a WhatsApp shortcut, and an accessible contact modal. Do not implement those as part of this section.
+- Keep commercial contact actions global and outside Atendimento e Tecnologia: use the shared contact dialog and WhatsApp channel. Do not add a fixed bottom contact bar or form fields to this section.
 
 ## About a Golden — human editorial direction
 
@@ -91,5 +91,14 @@ The editorial indicators and bounded title animation are experiments pending vis
 - Respect keyboard focus and touch targets. Decorative SVG and the moving composition are hidden from assistive technology; the header link names the company.
 - Prefer CSS, SVG, transform, opacity, and browser observers. Do not add animation dependencies, update React state per frame, or animate layout dimensions. The counter may update its four text nodes in one `requestAnimationFrame` loop.
 - Under `prefers-reduced-motion`, stop continuous orbits and remove the header's scale and position transitions while retaining its usable states. Make the surface opaque when reduced transparency is requested.
-- Before publication, evaluate a general control for continuous animations against WCAG 2.2 criterion 2.2.2. This remains open; do not claim full conformance while it is unresolved.
+- The moving reviews mural has a visible, keyboard-accessible pause/resume control, pauses on hover/focus and when hidden or offscreen, and falls back to static scrollable content under reduced motion and on mobile. Keep this contextual control with the mural; keep the approved Hero loops infinite while visible and stop them when hidden, offscreen, or reduced motion is requested.
 - Maintain smooth touch and sticky behavior on mobile. Browser emulation checks layout; confirm touch and safe-area behavior on real hardware before treating mobile motion as final.
+
+## Golden Modern — solutions and global contact
+
+- Keep the solutions showcase after evaluations, organized into the four journey tabs Começar, Crescer, Gerenciar, and Regularizar. Preserve all ten current services and keep healthcare specializations in their own future section.
+- Use one shared contact dialog from the Header, Hero, solution details, and “Outras soluções.” Keep service IDs and reason options centralized in `app/prototypes/modern/solution-data.ts`; retain the request origin for a future integration.
+- The current form is a local demonstration only: it does not send, persist, or log personal data, and its submit action stays disabled in production until a real integration is ready. Keep the explicit demonstration notice and do not represent it as a delivered lead.
+- Use a single configurable institutional WhatsApp number from `institutionalContact` in `components/site-data.ts`; the current number is `+55 98 98179-0800` and must be confirmed before publication. Keep direct WhatsApp contact independent from the form dialog.
+- The repository has no valid Privacy Policy URL. Keep the notice without an invented link and add a confirmed policy URL before real lead collection or publication of that flow.
+- Header social links use the official Instagram, Facebook, and LinkedIn destinations, with accessible SVG links opening in a protected new tab. Keep them in the desktop Header and expanded mobile menu; do not add a fixed contact bar.

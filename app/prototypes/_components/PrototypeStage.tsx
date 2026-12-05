@@ -109,12 +109,14 @@ export function PrototypeStage({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      const tagName = target?.tagName ?? "";
       if (event.key === "Escape") {
         setControlsOpen(false);
         return;
       }
-      if (/^(INPUT|TEXTAREA|SELECT)$/.test(tagName) || target?.isContentEditable) return;
+      if (
+        target?.closest("button, a[href], input, textarea, select, [role='tab'], [role='menuitem']") ||
+        target?.isContentEditable
+      ) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
 
       const number = Number.parseInt(event.key, 10);

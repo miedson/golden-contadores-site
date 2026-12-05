@@ -1,5 +1,11 @@
+export const institutionalContact = {
+  whatsappNumber: "+55 98 98179-0800"
+};
+
+const whatsappDigits = institutionalContact.whatsappNumber.replace(/\D/g, "");
+
 export const institutionalLinks = {
-  whatsapp: "https://wa.me/5598981790800",
+  whatsapp: `https://wa.me/${whatsappDigits}`,
   appStore: "https://apps.apple.com/br/app/golden-contadores/id6762212886",
   googlePlay: "https://play.google.com/store/apps/details?id=br.com.nibo.customer.golden.app&hl=pt_BR",
   customerArea: "https://passport.nibo.com.br/Account/Login",
@@ -8,7 +14,7 @@ export const institutionalLinks = {
 
 export const site = {
   name: "Golden Contadores",
-  phone: "(98) 98179-0800",
+  phone: institutionalContact.whatsappNumber,
   email: "atendimento@goldencontadores.com.br",
   whatsappHref: institutionalLinks.whatsapp,
   address: "São Luís - MA",
@@ -26,6 +32,14 @@ export const socialLinks = [
   }
 ];
 
+export const modernSocialLinks = [
+  ...socialLinks,
+  {
+    name: "LinkedIn",
+    href: "https://www.linkedin.com/in/golden-contadores-013246339/"
+  }
+];
+
 export const navItems = [
   { href: "#inicio", label: "Início" },
   { href: "#solucoes", label: "Soluções" },
@@ -36,56 +50,66 @@ export const navItems = [
 
 export const services = [
   {
+    id: "tax-analysis",
     title: "Análise Fiscal",
     text: "Revisão de apurações, notas e retenções para identificar inconsistências, reduzir riscos e organizar ajustes com mais previsibilidade.",
     icon: "01"
   },
   {
+    id: "business-opening",
     title: "Abertura de Empresa",
     text: "Definição de natureza jurídica, CNAE, inscrições e alvarás, com implantação das rotinas iniciais para a empresa começar estruturada.",
     icon: "02"
   },
   {
+    id: "tax-planning",
     title: "Planejamento Tributário",
     text: "Simulações de enquadramento, estrutura de pró-labore e distribuição de lucros para buscar economia com segurança e método.",
     icon: "03"
   },
   {
+    id: "payroll",
     title: "Folha e Departamento Pessoal",
     text: "Gestão da rotina trabalhista com folha, encargos e obrigações acessórias para manter a operação em conformidade e bem acompanhada.",
     icon: "04"
   },
   {
+    id: "fiscal-address",
     title: "Endereço Fiscal (Sede Virtual)",
     text: "Suporte para estruturar a presença fiscal da empresa com mais praticidade, especialmente em operações enxutas e digitais.",
     icon: "05"
   },
   {
+    id: "mei-migration",
     title: "Migração de MEI para ME/EPP",
     text: "Acompanhamento da transição para um novo porte empresarial, com ajuste de enquadramento e organização das novas obrigações.",
     icon: "06"
   },
   {
+    id: "tax-benefits",
     title: "Benefícios Fiscais",
     text: "Levantamento de benefícios por atividade e município ou estado, com checklist de requisitos e apoio na implementação.",
     icon: "07"
   },
   {
+    id: "income-tax",
     title: "Declaração de IR (PF e PJ)",
     text: "Coleta guiada de documentos, conferência, entrega da declaração e apoio em retificações e notificações.",
     icon: "08"
   },
   {
+    id: "company-regularization",
     title: "Regularizações e Alterações Contratuais",
     text: "Ajustes cadastrais, alterações societárias e regularizações para manter a empresa atualizada e segura.",
     icon: "09"
   },
   {
+    id: "digital-obligations",
     title: "Obrigações Acessórias e SPED",
     text: "Entrega e acompanhamento de obrigações acessórias com mais organização, prazo e conformidade fiscal.",
     icon: "10"
   }
-];
+] as const;
 
 export const moreServicesCard = {
   title: "Outras soluções",

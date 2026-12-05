@@ -18,6 +18,7 @@ import type { PrototypeSlug } from "./PrototypeStage";
 import { ReviewAvatar } from "./ReviewAvatar";
 import { ProposalMenu } from "./ProposalMenu";
 import { ReviewWall } from "./ReviewWall";
+import { ModernContactTrigger } from "../modern/ModernContactTrigger";
 
 const navLinks = [
   { href: "#inicio", label: "Início" },
@@ -411,7 +412,13 @@ export function ContactDetails({ variant }: { variant: PrototypeSlug }) {
       <a href={"tel:" + prototypeSite.phone.replace(/\D/g, "")}>{prototypeSite.phone}</a>
       <a href={"mailto:" + prototypeSite.email}>{prototypeSite.email}</a>
       <span>{prototypeSite.address}</span>
-      <PrimaryLink external>Falar com um especialista</PrimaryLink>
+      {variant === "modern" ? (
+        <ModernContactTrigger className="proposal-button" request={{ origin: "contact-section" }}>
+          Falar com um especialista<span aria-hidden="true">↗</span>
+        </ModernContactTrigger>
+      ) : (
+        <PrimaryLink external>Falar com um especialista</PrimaryLink>
+      )}
     </div>
   );
 }

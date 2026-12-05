@@ -2,10 +2,8 @@ import {
   BrandFooter,
   ContactDetails,
   Eyebrow,
-  PrimaryLink,
   ProposalNav,
   SectorList,
-  ServiceCatalogue,
   TeamImage
 } from "../_components/PrototypeParts";
 import { HeroOrbitComposition } from "./HeroOrbitComposition";
@@ -14,6 +12,9 @@ import { EditorialMetrics } from "./EditorialMetrics";
 import { ModernAboutSection } from "./ModernAboutSection";
 import { ModernReviews } from "./ModernReviews";
 import { ModernTechnology } from "./ModernTechnology";
+import { ModernSolutions } from "./ModernSolutions";
+import { ModernContactExperience } from "./ModernContactExperience";
+import { ModernContactTrigger } from "./ModernContactTrigger";
 import { institutionalLinks } from "@/components/site-data";
 import type { PublicGoogleReviewsSnapshot } from "@/lib/google-reviews";
 import { googleMapsSearchUrl } from "../prototype-data";
@@ -26,6 +27,7 @@ export function GoldenModern({
   reviewsSnapshot?: PublicGoogleReviewsSnapshot | null;
 }) {
   return (
+    <>
     <main className="proto-page proto-proposal proposal--modern" id="conteudo-principal" tabIndex={-1}>
       <ProposalNav variant="modern" />
 
@@ -38,7 +40,9 @@ export function GoldenModern({
             para organizar a gestão da sua empresa.
           </p>
           <div className="modern-hero-actions">
-            <PrimaryLink>Falar com um especialista</PrimaryLink>
+            <ModernContactTrigger className="proposal-button modern-contact-trigger" request={{ origin: "hero" }}>
+              Falar com um especialista <span aria-hidden="true">↗</span>
+            </ModernContactTrigger>
             <a className="text-link" href="#solucoes">Explorar soluções <span aria-hidden="true">↓</span></a>
           </div>
         </div>
@@ -114,19 +118,7 @@ export function GoldenModern({
         stress={stress}
       />
 
-      <section className="proposal-section modern-services" id="solucoes" aria-labelledby="modern-services-title">
-        <div className="modern-services-heading">
-          <div>
-            <Eyebrow>Serviços</Eyebrow>
-            <h2 id="modern-services-title">Apoio contábil<br /><em>em cada etapa.</em></h2>
-          </div>
-          <p>Um portfólio pensado para as rotinas fiscal, societária e trabalhista da empresa.</p>
-        </div>
-        <ServiceCatalogue variant="modern" />
-        <a className="modern-service-footer" href={institutionalLinks.whatsapp} target="_blank" rel="noreferrer noopener">
-          Conheça outras soluções da Golden <span aria-hidden="true">↗</span>
-        </a>
-      </section>
+      <ModernSolutions />
 
       <section className="modern-sectors" aria-labelledby="modern-sectors-title">
         <div className="proposal-section modern-sectors-inner">
@@ -149,5 +141,7 @@ export function GoldenModern({
 
       <BrandFooter variant="modern" />
     </main>
+    <ModernContactExperience />
+    </>
   );
 }
