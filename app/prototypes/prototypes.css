@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Golden Montserrat";
+  font-style: normal;
+  font-weight: 500 600;
+  font-display: swap;
+  src: url("/fonts/montserrat-latin-variable.woff2") format("woff2");
+}
+
 :root {
   --proto-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --proto-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -26,6 +34,7 @@
   --brand-surface: #ffffff;
   --brand-surface-soft: #f0f2f5;
   --brand-ui-font: "Montserrat", "Avenir Next", "Segoe UI", sans-serif;
+  --brand-wordmark-font: "Golden Montserrat", "Avenir Next", "Segoe UI", sans-serif;
 }
 
 .page-shell:has(.proto-page) {
@@ -151,7 +160,8 @@ html:has(.proto-page) {
   border: 1px solid var(--brand-border);
   border-radius: 18px;
   color: var(--brand-blue);
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 254, 250, 0.985);
+  backdrop-filter: blur(8px);
   box-shadow: 0 8px 26px rgba(4, 29, 66, 0.06);
 }
 
@@ -191,26 +201,26 @@ html:has(.proto-page) {
 .proposal-brand--modern {
   position: relative;
   display: block;
-  flex: 0 0 clamp(190px, 16vw, 220px);
-  width: clamp(190px, 16vw, 220px);
-  height: 48px;
+  flex: 0 0 224px;
+  width: 224px;
+  height: 52px;
   gap: 0;
-  font-family: var(--brand-ui-font);
+  font-family: var(--brand-wordmark-font);
 }
 
 .proposal-brand--modern .proposal-brand-mark-slot {
   position: absolute;
   top: 50%;
   left: 0;
-  width: 40px;
-  height: 40px;
+  width: 48px;
+  height: 48px;
   opacity: 0;
-  transform: translateY(-50%) scale(0.97);
+  transform: translateY(-50%) scale(0.92);
   visibility: hidden;
   transition:
-    opacity 140ms var(--proto-ease-out),
-    transform 180ms var(--proto-ease-out),
-    visibility 0s linear 140ms;
+    opacity 360ms var(--proto-ease-out),
+    transform 360ms var(--proto-ease-out),
+    visibility 0s linear 360ms;
 }
 
 .proposal-brand--modern .proposal-brand-mark-slot img {
@@ -224,23 +234,15 @@ html:has(.proto-page) {
   top: 50%;
   left: 0;
   display: grid;
-  gap: 3px;
+  min-width: 148px;
+  gap: 2px;
   transform: translate(0, -50%);
+  transition: transform 360ms var(--proto-ease-out);
   white-space: nowrap;
 }
 
-.proposal-header--modern[data-brand-ready="true"] .proposal-brand-wordmark {
-  transition: transform 220ms var(--proto-ease-out);
-}
-
-.proposal-header--modern[data-brand-state="transferring-to-header"] .proposal-brand-wordmark,
-.proposal-header--modern[data-brand-state="header"] .proposal-brand-wordmark,
-.proposal-header--modern[data-brand-state="transferring-to-hero"] .proposal-brand-wordmark {
-  transform: translate(48px, -50%);
-}
-
-.proposal-header--modern[data-brand-ready="true"][data-brand-state="hero"] .proposal-brand-wordmark {
-  transition-delay: 140ms;
+.proposal-header--modern[data-brand-state="header"] .proposal-brand-wordmark {
+  transform: translate(58px, -50%);
 }
 
 .proposal-header--modern[data-brand-state="header"] .proposal-brand-mark-slot {
@@ -336,14 +338,16 @@ html:has(.proto-page) {
 
 .proposal-header--modern .proposal-brand strong {
   color: var(--brand-blue);
-  font-size: 14px;
+  font-size: 27px;
+  font-weight: 600;
   letter-spacing: 0.15em;
   line-height: 1;
 }
 
 .proposal-header--modern .proposal-brand small {
   color: var(--brand-gold-deep);
-  font-size: 8px;
+  font-size: 14px;
+  font-weight: 500;
   letter-spacing: 0.22em;
   line-height: 1;
 }
@@ -1646,11 +1650,6 @@ html:has(.proto-page) {
   gap: 8px;
   color: #657080;
   font-size: 10px;
-  opacity: 1;
-  visibility: visible;
-  transition:
-    opacity 220ms var(--proto-ease-out),
-    visibility 0s linear;
 }
 
 .modern-visual-caption i {
@@ -1658,16 +1657,6 @@ html:has(.proto-page) {
   height: 7px;
   border-radius: 50%;
   background: var(--modern-gold-bright);
-}
-
-.modern-hero-visual[data-brand-state="transferring-to-header"] .modern-visual-caption,
-.modern-hero-visual[data-brand-state="header"] .modern-visual-caption,
-.modern-hero-visual[data-brand-state="transferring-to-hero"] .modern-visual-caption {
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    opacity 260ms var(--proto-ease-in-out) 300ms,
-    visibility 0s linear 560ms;
 }
 
 .modern-metrics-section {
@@ -3215,6 +3204,10 @@ html:has(.proto-page) {
   .proposal-header--modern .proposal-brand-mark-slot {
     transition: none !important;
   }
+
+  .proposal-header--modern .proposal-brand-mark-slot {
+    transform: translateY(-50%) scale(1) !important;
+  }
 }
 
 @keyframes reduced-fade {
@@ -3470,24 +3463,34 @@ html:has(.proto-page) {
   }
 
   .proposal-brand--modern {
-    flex-basis: 196px;
-    width: 196px;
+    flex-basis: 172px;
+    width: 172px;
     height: 44px;
   }
 
   .proposal-brand--modern .proposal-brand-mark-slot {
-    width: 34px;
-    height: 34px;
+    width: 40px;
+    height: 40px;
+    opacity: 1;
+    transform: translateY(-50%) scale(1);
+    visibility: visible;
+    transition: none;
+  }
+
+  .proposal-header--modern .proposal-brand--modern .proposal-brand-wordmark {
+    min-width: 124px;
+    transform: translate(48px, -50%);
+    transition: none;
   }
 
   .proposal-header--modern .proposal-brand strong {
-    font-size: 12px;
-    letter-spacing: 0.13em;
+    font-size: 16px;
+    letter-spacing: 0.1em;
   }
 
   .proposal-header--modern .proposal-brand small {
-    font-size: 7.5px;
-    letter-spacing: 0.2em;
+    font-size: 9.5px;
+    letter-spacing: 0.14em;
   }
 
   .proposal-brand img {
@@ -4237,18 +4240,9 @@ html:has(.proto-page) {
   }
 }
 
-@media (max-width: 760px) {
-  .modern-hero-visual[data-brand-state="transferring-to-header"] .modern-visual-caption,
-  .modern-hero-visual[data-brand-state="header"] .modern-visual-caption,
-  .modern-hero-visual[data-brand-state="transferring-to-hero"] .modern-visual-caption {
-    transition:
-      opacity 160ms var(--proto-ease-out),
-      visibility 0s linear 160ms;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .modern-visual-caption {
-    transition: none !important;
+@media (prefers-reduced-transparency: reduce) {
+  .proposal-header--modern {
+    background: var(--brand-white);
+    backdrop-filter: none;
   }
 }

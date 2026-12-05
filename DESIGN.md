@@ -3,7 +3,8 @@
 ## Approved direction
 
 - Use Golden Modern as the base for visual evolution. Keep the original homepage and other proposals intact until selected.
-- Keep the approved Hero composition: the official gold symbol stays large, sharp, stable, and centered among delicate orbit lines. Preserve its starting size, position, and proportions.
+- Preserve the approved Hero exactly: its official gold symbol, starting size and position, proportions, orbital composition, and animation timing stay unchanged.
+- Keep the Hero symbol and the compact header symbol as independent representations of the same brand. Do not move or clone the Hero composition into the header.
 - Keep the page light, editorial, contemporary, and professional. Use the institutional blue more consistently and balance gold as the brand accent.
 - Use moderate geometry: 12px controls, 16px cards, and 20px photos as reusable starting tokens.
 - Preserve real Google review data as a primary credibility signal. Do not invent ratings, counts, or commercial promises.
@@ -12,23 +13,22 @@
 
 - Institutional colors: blue `#041D42`, gray `#808A8E`, white `#FFFFFF`, deep gold `#69481D`, and light gold `#FFF8E5`.
 - The reusable metallic symbol gradient comes from `public/logo_only_dourado.svg`: `#A8844F`, `#D8BE8A`, `#A9844B`, and `#E7D2A3` at the original 0%, 35%, 65%, and 100% stops. Keep the SVG's shape and gradient intact.
-- `public/logo_only_dourado.svg` and `public/logo_only_white.svg` are vector symbol assets. `public/logo.svg` is the same symbol in black. The `golden-contadores-enhanced*.svg` files contain embedded PNG imagery and are not vector wordmarks.
-- ONOMA is the primary brand typeface; Montserrat is the secondary typeface. No licensed local font files or official text-signature image/vector are currently present. Do not invent ONOMA letterforms or label fallback text as a reconstructed official wordmark. Keep the accessible HTML name in the interface until source artwork and licensed font files are available; do not load fonts from a CDN.
+- `public/logo_only_dourado.svg` and `public/logo_only_white.svg` are vector symbol assets. `public/logo.svg` is the same symbol in black. The enhanced circular seal SVGs contain embedded PNGs, not a horizontal wordmark.
+- ONOMA is the primary brand typeface and Montserrat is the secondary typeface. The redesign bundles the OFL-licensed Montserrat Latin variable font locally for the header signature only. No ONOMA font or official horizontal text-signature artwork is available; keep the company name as accessible HTML text and do not describe it as an exact ONOMA wordmark or alter the Hero symbol to compensate.
 - Define brand colors, surfaces, borders, type fallbacks, and radii as semantic CSS tokens. Keep body text at accessible contrast; use the official gray for supporting surfaces and darken it for small text when needed.
 
-## Current visual experiment — pending human review
+## Header experiment — pending human review
 
-- The floating sticky header uses a clear white surface, quiet border, subtle shadow, and restrained rounding. It begins with the textual name; its fixed brand area keeps navigation steady while the wordmark first clears the measured mark slot. The symbol passes behind the surface for final docking, and the wordmark returns after it leaves.
-- On desktop and tablet, scroll thresholds trigger one automatic, reversible 780ms transfer. The Hero composition travels and scales as one group with WAAPI; its orbit lines fade near the end. The transition does not track individual scroll frames.
-- The Hero caption fades with the transferring composition and returns with the Hero, so it does not remain detached after the symbol leaves.
-- On narrow screens, the composition dissolves in place while the compact header mark appears, avoiding a path across Hero copy. Reduced-motion preferences stop continuous orbits and use stable states without large travel.
-- The three SVG ellipse tracks keep the approved orbital footprint while moving at independent 21–33 second cycles. They pause outside the visible Hero and during transfer.
-- These transfer timings, track shapes, floating-header dimensions, and mobile adaptation remain experiments until visually approved.
+- The rounded floating header uses a near-opaque off-white surface, a fine border, a light shadow, and restrained blur so page text stays quiet behind navigation.
+- At the top on desktop and tablet, the text signature begins at the left edge of a fixed-width brand area with no visible reserved gap. As the Hero leaves the viewport, the 48px vector symbol fades and scales from 0.92 to 1 while the text moves 58px into its final position. A single IntersectionObserver uses 0.42/0.58 visibility thresholds to avoid repeated toggles; CSS transitions keep both parts interruptible and the navigation in place.
+- On mobile, show the compact symbol and text together at all times, with a 40px image box and a 44px text offset. Keep the menu target at least 44px and preserve a stable header height.
+- Keep the Hero composition in normal document flow. The orbital group is not reduced, cloned, overlaid, or transported. The existing three SVG ellipse tracks keep their approved geometry, phases, and 21–33 second cycles; pause them only while the Hero visual is outside the viewport.
+- The 360ms opacity/scale and wordmark accommodation, responsive sizes, and header surface are visual experiments until reviewed. The Hero's initial appearance and orbital movement are approved and must remain unchanged.
 
 ## Motion, access, and performance
 
 - Motion should explain continuity or state. Keep the symbol still, orbit paths subtle, and content readable.
 - Respect keyboard focus and touch targets. Decorative SVG and the moving composition are hidden from assistive technology; the header link names the company.
-- Prefer CSS, SVG, transform, opacity, WAAPI, IntersectionObserver, and ResizeObserver. Do not add animation dependencies, update React state per frame, or animate layout dimensions.
-- Stop decorative loops when the Hero is not visible. Under `prefers-reduced-motion`, remove continuous orbit motion and spatial transfer while keeping the header usable.
-- Maintain smooth touch and sticky behavior on mobile; confirm device-specific behavior on real hardware before treating mobile motion as final.
+- Prefer CSS, SVG, transform, opacity, and one IntersectionObserver. Do not add animation dependencies, update React state per frame, or animate layout dimensions.
+- Under `prefers-reduced-motion`, stop continuous orbits and remove the header's scale and position transitions while retaining its usable states. Make the surface opaque when reduced transparency is requested.
+- Maintain smooth touch and sticky behavior on mobile. Browser emulation checks layout; confirm touch and safe-area behavior on real hardware before treating mobile motion as final.

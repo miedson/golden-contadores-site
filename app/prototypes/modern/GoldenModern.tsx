@@ -13,7 +13,7 @@ import {
   ServiceCatalogue,
   TeamImage
 } from "../_components/PrototypeParts";
-import { ScrollBrandMark } from "./ScrollBrandMark";
+import { HeroOrbitComposition } from "./HeroOrbitComposition";
 
 export function GoldenModern({ stress }: { stress: boolean }) {
   return (
@@ -36,7 +36,7 @@ export function GoldenModern({ stress }: { stress: boolean }) {
         </div>
 
         <div className="modern-hero-visual">
-          <ScrollBrandMark />
+          <HeroOrbitComposition />
           <span className="modern-visual-caption"><i /> Contabilidade para empresas</span>
         </div>
       </section>
