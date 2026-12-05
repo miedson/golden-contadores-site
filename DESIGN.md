@@ -19,6 +19,9 @@ These confirmed preferences apply to future visual work on the institutional sit
 - **Value the official golden symbol and keep circular decorative lines delicate.** Use the real brand asset without changing its geometry or proportions.
   Why: the symbol is an important part of Golden's identity.
   <!-- 2026-12-04: "Valorização do símbolo dourado da marca"; "Linhas circulares decorativas delicadas." -->
+- **Preserve the approved Golden Modern Hero composition:** keep the official golden symbol's initial size, quality, position and proportions, the surrounding circular lines, and the approved Hero distribution, typography and spacing. Refine its movement without changing these starting visuals.
+  Why: the user approved this composition and asked for motion refinements while preserving it.
+  <!-- 2026-12-04: "A composição está aprovada e deve ser preservada." -->
 
 ## Geometry
 

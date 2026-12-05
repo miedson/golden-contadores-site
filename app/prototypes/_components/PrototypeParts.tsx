@@ -34,13 +34,25 @@ export function ProposalNav({ variant }: { variant: PrototypeSlug }) {
     <header className={"proposal-header proposal-header--" + variant}>
       <div className="proposal-header-inner">
         <Link className="proposal-brand" href="#inicio" aria-label="Golden Contadores, início da página">
-          <Image
-            src={dark ? "/logo_only_white.svg" : "/logo_only_dourado.svg"}
-            alt=""
-            width={48}
-            height={48}
-            {...(dark ? { priority: true } : { loading: "eager" })}
-          />
+          {variant === "modern" ? (
+            <span className="proposal-brand-mark-slot" aria-hidden="true">
+              <Image
+                src="/logo_only_dourado.svg"
+                alt=""
+                width={48}
+                height={48}
+                loading="eager"
+              />
+            </span>
+          ) : (
+            <Image
+              src={dark ? "/logo_only_white.svg" : "/logo_only_dourado.svg"}
+              alt=""
+              width={48}
+              height={48}
+              {...(dark ? { priority: true } : { loading: "eager" })}
+            />
+          )}
           <span><strong>GOLDEN</strong><small>CONTADORES</small></span>
         </Link>
         <ProposalMenu whatsappHref={prototypeSite.whatsappHref} />

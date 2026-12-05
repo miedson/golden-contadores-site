@@ -149,6 +149,17 @@ html:has(.proto-page) {
   object-fit: contain;
 }
 
+.proposal-brand-mark-slot {
+  display: block;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+}
+
+.proposal-brand-mark-slot img {
+  visibility: hidden;
+}
+
 .proposal-brand > span {
   display: grid;
   gap: 2px;
@@ -1456,12 +1467,11 @@ html:has(.proto-page) {
   min-height: 492px;
   display: grid;
   place-items: center;
-  isolation: isolate;
 }
 
 .modern-hero-visual::before {
   position: absolute;
-  z-index: -2;
+  z-index: 0;
   inset: 8% 4%;
   content: "";
   border: 1px solid rgba(184, 137, 45, 0.17);
@@ -1470,26 +1480,89 @@ html:has(.proto-page) {
 
 .modern-orbit {
   position: absolute;
-  z-index: -1;
+  z-index: 0;
   border: 1px solid rgba(184, 137, 45, 0.38);
   border-radius: 50%;
   pointer-events: none;
+  transform-origin: center;
+  animation: modern-orbit-rotation 68s linear infinite;
+  animation-play-state: paused;
+}
+
+.modern-orbit::after {
+  position: absolute;
+  top: -2px;
+  left: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+  content: "";
+  border-radius: 50%;
+  background: #b8892d;
+  box-shadow: 0 0 5px rgba(184, 137, 45, 0.32);
 }
 
 .modern-orbit--one {
   width: min(76%, 360px);
   aspect-ratio: 1;
+  animation-duration: 68s;
 }
 
 .modern-orbit--two {
   width: min(92%, 445px);
   aspect-ratio: 1;
   border-color: rgba(24, 58, 143, 0.17);
+  animation-duration: 84s;
+  animation-direction: reverse;
+}
+
+.modern-orbit--two::after {
+  background: rgba(24, 58, 143, 0.52);
+  box-shadow: 0 0 5px rgba(24, 58, 143, 0.2);
+}
+
+.modern-hero-visual[data-orbits-active="true"][data-orbits-paused="false"] .modern-orbit {
+  animation-play-state: running;
+}
+
+@keyframes modern-orbit-rotation {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.modern-orbit-toggle {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+  display: grid;
+  visibility: hidden;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid rgba(24, 58, 143, 0.18);
+  border-radius: 50%;
+  color: var(--navy);
+  background: rgba(255, 254, 250, 0.92);
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.modern-hero-visual[data-orbits-ready="true"] .modern-orbit-toggle {
+  visibility: visible;
+}
+
+.modern-orbit-toggle:hover {
+  background: white;
+}
+
+.modern-orbit-toggle span {
+  font-size: 16px;
+  line-height: 1;
 }
 
 .modern-brand-mark-wrap {
   position: relative;
-  z-index: 0;
   width: clamp(178px, 25vw, 288px);
   aspect-ratio: 1909.8 / 1641.69;
 }
@@ -1503,6 +1576,7 @@ html:has(.proto-page) {
 
 .modern-visual-caption {
   position: absolute;
+  z-index: 1;
   right: 0;
   bottom: 18px;
   display: flex;
@@ -3054,6 +3128,15 @@ html:has(.proto-page) {
   .proposal-mobile-nav {
     transition-duration: 120ms;
     transform: none !important;
+  }
+
+  .modern-hero-visual .modern-orbit {
+    animation: none !important;
+  }
+
+  .modern-hero-visual .modern-orbit::after,
+  .modern-orbit-toggle {
+    display: none;
   }
 }
 

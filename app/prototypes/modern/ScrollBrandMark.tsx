@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 const MARK_ASPECT_RATIO = 1909.8 / 1641.69;
 
@@ -14,23 +14,22 @@ type MarkGeometry = {
   toY: number;
   scale: number;
   distance: number;
-  horizontalStart: number;
-  horizontalRun: number;
 };
 
 export function ScrollBrandMark() {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const sourceRef = useRef<HTMLImageElement | null>(null);
+  const [orbitsPaused, setOrbitsPaused] = useState(false);
 
   useLayoutEffect(() => {
     const wrapper = wrapperRef.current;
     const source = sourceRef.current;
-    const target = document.querySelector<HTMLImageElement>(
-      ".proposal-header--modern .proposal-brand img"
+    const targetSlot = document.querySelector<HTMLElement>(
+      ".proposal-header--modern .proposal-brand-mark-slot"
     );
-    const copy = document.querySelector<HTMLElement>(".modern-hero-copy");
+    const target = targetSlot?.querySelector<HTMLImageElement>("img");
 
-    if (!wrapper || !source || !target || !copy) return;
+    if (!wrapper || !source || !targetSlot || !target) return;
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let geometry: MarkGeometry | null = null;
@@ -82,11 +81,7 @@ export function ScrollBrandMark() {
       }
 
       startFlight();
-      const horizontalProgress = Math.min(
-        Math.max((window.scrollY - geometry.horizontalStart) / geometry.horizontalRun, 0),
-        1
-      );
-      const centerX = geometry.fromX + (geometry.toX - geometry.fromX) * horizontalProgress;
+      const centerX = geometry.fromX + (geometry.toX - geometry.fromX) * progress;
       const y = geometry.fromY + (geometry.toY - geometry.fromY) * progress;
       const scale = 1 + (geometry.scale - 1) * progress;
       const x = centerX - (geometry.width * scale) / 2;
@@ -95,7 +90,7 @@ export function ScrollBrandMark() {
       if (progress >= 1) {
         source.style.visibility = "hidden";
         source.style.opacity = "0";
-        target.style.removeProperty("visibility");
+        target.style.visibility = "visible";
         return;
       }
 
@@ -111,29 +106,34 @@ export function ScrollBrandMark() {
 
     const measure = () => {
       const sourceRect = wrapper.getBoundingClientRect();
-      const targetRect = target.getBoundingClientRect();
+      const targetRect = targetSlot.getBoundingClientRect();
       if (!sourceRect.width || !sourceRect.height || !targetRect.width || !targetRect.height) return;
 
       const visibleWidth = Math.min(targetRect.width, targetRect.height * MARK_ASPECT_RATIO);
       const visibleHeight = visibleWidth / MARK_ASPECT_RATIO;
-      const toX = targetRect.left + targetRect.width / 2;
-      const toY = targetRect.top + (targetRect.height - visibleHeight) / 2;
       const fromY = sourceRect.top + window.scrollY;
-      const copyBottom = copy.getBoundingClientRect().bottom + window.scrollY;
-      const horizontalStart = Math.max(0, copyBottom - toY - targetRect.height);
-      const horizontalRun = Math.max(targetRect.width * 2, sourceRect.width * 0.55);
+      const toY = targetRect.top + (targetRect.height - visibleHeight) / 2;
+      const scale = visibleWidth / sourceRect.width;
+
+      if (fromY <= toY || scale >= 1) {
+        geometry = null;
+        showStaticMarks();
+        return;
+      }
+
+      const fromX = sourceRect.left + sourceRect.width / 2;
+      const toX = targetRect.left + targetRect.width / 2;
+      const verticalTravel = fromY - toY;
 
       geometry = {
-        fromX: sourceRect.left + sourceRect.width / 2,
+        fromX,
         fromY,
         width: sourceRect.width,
         height: sourceRect.height,
         toX,
         toY,
-        scale: visibleWidth / sourceRect.width,
-        distance: Math.max(1, fromY - toY, horizontalStart + horizontalRun),
-        horizontalStart,
-        horizontalRun
+        scale,
+        distance: Math.max(1, verticalTravel, Math.abs(toX - fromX))
       };
 
       scheduleUpdate();
@@ -146,7 +146,7 @@ export function ScrollBrandMark() {
 
     const observer = new ResizeObserver(measure);
     observer.observe(wrapper);
-    observer.observe(target);
+    observer.observe(targetSlot);
     window.addEventListener("scroll", scheduleUpdate, { passive: true });
     window.addEventListener("resize", measure);
     window.visualViewport?.addEventListener("resize", measure);
@@ -169,18 +169,54 @@ export function ScrollBrandMark() {
     };
   }, []);
 
+  useLayoutEffect(() => {
+    const visual = wrapperRef.current?.closest<HTMLElement>(".modern-hero-visual");
+    if (!visual) return;
+
+    visual.dataset.orbitsPaused = String(orbitsPaused);
+  }, [orbitsPaused]);
+
+  useLayoutEffect(() => {
+    const visual = wrapperRef.current?.closest<HTMLElement>(".modern-hero-visual");
+    if (!visual) return;
+
+    visual.dataset.orbitsReady = "true";
+    const observer = new IntersectionObserver(([entry]) => {
+      visual.dataset.orbitsActive = String(entry.isIntersecting);
+    });
+
+    observer.observe(visual);
+    return () => {
+      observer.disconnect();
+      delete visual.dataset.orbitsReady;
+      delete visual.dataset.orbitsActive;
+    };
+  }, []);
+
   return (
-    <div className="modern-brand-mark-wrap" ref={wrapperRef}>
-      <Image
-        ref={sourceRef}
-        className="modern-brand-mark"
-        src="/logo_only_dourado.svg"
-        alt="Símbolo dourado da Golden Contadores"
-        width={380}
-        height={327}
-        loading="eager"
-        fetchPriority="high"
-      />
-    </div>
+    <>
+      <div className="modern-brand-mark-wrap" ref={wrapperRef}>
+        <Image
+          ref={sourceRef}
+          className="modern-brand-mark"
+          src="/logo_only_dourado.svg"
+          alt=""
+          aria-hidden="true"
+          width={380}
+          height={327}
+          loading="eager"
+          fetchPriority="high"
+        />
+      </div>
+      <button
+        className="modern-orbit-toggle"
+        type="button"
+        aria-label={orbitsPaused ? "Retomar movimento das linhas" : "Pausar movimento das linhas"}
+        aria-pressed={orbitsPaused}
+        onClick={() => setOrbitsPaused((paused) => !paused)}
+      >
+        <span aria-hidden="true">{orbitsPaused ? "▶" : "Ⅱ"}</span>
+      </button>
+    </>
   );
 }
