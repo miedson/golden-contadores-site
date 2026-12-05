@@ -194,10 +194,18 @@ export function TeamImage({ variant, priority = false }: { variant: PrototypeSlu
         width={1280}
         height={960}
         loading={priority ? "eager" : "lazy"}
-        sizes="(max-width: 720px) 100vw, (max-width: 1100px) 70vw, 50vw"
+        sizes={
+          variant === "modern"
+            ? "(max-width: 520px) calc(100vw - 36px), (max-width: 720px) calc(100vw - 40px), (max-width: 1120px) calc(100vw - 48px), (max-width: 1304px) calc(100vw - 64px), 1240px"
+            : "(max-width: 720px) 100vw, (max-width: 1100px) 70vw, 50vw"
+        }
         priority={priority}
       />
-      <figcaption><span>São Luís — MA</span><span>Golden Contadores</span></figcaption>
+      {variant === "modern" ? (
+        <figcaption><span>EQUIPE GOLDEN CONTADORES</span><span>São Luís · MA</span></figcaption>
+      ) : (
+        <figcaption><span>São Luís — MA</span><span>Golden Contadores</span></figcaption>
+      )}
     </figure>
   );
 }

@@ -25,11 +25,29 @@
 - Keep the Hero composition in normal document flow. The orbital group is not reduced, cloned, overlaid, or transported. The existing three SVG ellipse tracks keep their approved geometry, phases, and 21–33 second cycles; pause them only while the Hero visual is outside the viewport.
 - Preserve the approved 360ms visual continuity, responsive sizes, and header surface. Do not restore physical travel of the Hero mark into the header.
 
-## Golden Modern — editorial indicator refinement pending visual review
+## Golden Modern — approved Header and Hero
 
-- Preserve the approved Hero and header composition: mark, proportions, position, orbit geometry and speed, type, colors, copy, navigation, and its microinteractions.
-- The institutional message remains “Cuidando da contabilidade com excelência, transparência e proximidade, todos os dias.” The visual title cycles in this order: “com excelência.”, “com transparência.”, “com proximidade.”, and “todos os dias.” Keep the initial phrase complete in server-rendered HTML, the full message available semantically, and the changing visual line hidden from assistive technology without `aria-live`.
-- Keep the approved typing and erase speeds (85ms and 45ms per character), 2,200ms phrase hold, and 220ms gap. Reserve the changing line's width for “com transparência.”. Stop after two full rotations on “com excelência.” and remove the cursor when the sequence finishes. Keep an accessible pause/resume control outside the text block. Pause typing when the Hero leaves the viewport or the tab becomes inactive. Under reduced motion, show the first full phrase without typing or cursor blink. Keep orbit phases and speeds unchanged.
+- The Header and Hero composition is approved: preserve the signature, menu, floating behavior, brand transition, symbol, orbital geometry, typography, colors, dimensions, spacing, buttons, subtitle, and integrated editorial indicators.
+- The institutional message is “Cuidando da contabilidade com excelência, transparência e proximidade, todos os dias.” The visual title cycles indefinitely through “com excelência.”, “com transparência.”, “com proximidade.”, and “todos os dias.” in that order. Keep the initial phrase complete in server-rendered HTML, the full message available semantically, and the changing visual line hidden from assistive technology without `aria-live`.
+- Preserve the typing and erase speeds (85ms and 45ms per character), 2,200ms phrase hold, 220ms gap, reserved width for “com transparência.”, and the approved cursor. Pause typing when the Hero leaves the viewport or the tab becomes inactive; resume automatically. The three orbital tracks continue at their approved phases and 21–33 second cycles, pausing only while outside the viewport. Do not add a Hero pause control. Under reduced motion, show the first full phrase without typing or cursor blink and stop the orbital animation.
+- Keep the four current indicators in an editorial surface that continues the Hero's `#fbfaf6` background: one fine, low-contrast gold rule, four left-aligned desktop columns, and a two-by-two grid on narrower screens. Use institutional blue for values, deep gold for prefixes and suffixes, tabular numerals, and legible neutral descriptions. Do not add a card, vertical dividers, or a title above the row.
+- Preserve the one-time count and stagger on viewport entry (about 1,400ms, 80/100/120ms stagger), the 8px rise and 300ms entrance, stable number widths, reduced-motion behavior, and final values in no-JavaScript output. Do not add continuous motion to the indicators.
+- Keep the current indicators (+250, 98%, 24h, 100%) provisional and unverified. Golden must confirm every value before publication; if confirmation is unavailable, remove the indicators from the published site. Do not add other commercial claims.
+- Remove Google review presentation from the Hero only. Keep the Google integration, synchronized data, cache, worker, and dedicated reviews section intact.
+- Keep modern navigation text at 14px on wide desktop and 13px on medium desktop, neutral by default, gold on hover with a 1px rise on hover-capable pointers. Track the active section with blue text and a stable reserved text width; expose it as `aria-current="location"`. Move only the diagonal arrow in the header CTA on hover. Keep the current mobile menu and its 44px touch target.
+
+The Header and Hero visuals are consolidated and must not receive further visual changes without an explicit request.
+
+## About a Golden — human editorial direction
+
+- Use a white surface and the main site grid. Keep the hierarchy vertical: “SOBRE A GOLDEN”, “Mais que números. / Pessoas que cuidam.”, the approved short introduction, the real team photograph, its caption, then the three institutional values.
+- Keep the first title line institutional blue and the second deep gold, using the approved type family. Use no typing animation.
+- Keep values simple and unnumbered: Proximidade — “Entendemos a realidade da sua empresa.”; Excelência — “Responsabilidade em cada entrega.”; Transparência — “Clareza para decisões mais seguras.” Prefer small native line icons, blue titles, and neutral descriptions without cards or shadows.
+- Preserve `public/team-golden.jpg` as the source photograph. Do not regenerate or alter people, faces, expressions, clothing, or body proportions. The current original is 1280×960; use a carefully positioned 16:9 crop on wide screens and retain the full 4:3 framing on narrow screens. Keep the image replaceable by a professionally treated version without restructuring the section.
+- Keep only one-time, subtle opacity and 8px vertical entrance motion for the heading, photo, and values. Respect reduced motion and keep all content visible without JavaScript.
+- Replace the source photograph only after Golden provides the professionally treated version.
+
+The About composition is an experiment pending visual evaluation.
 - Keep the four current indicators in an editorial surface that continues the Hero's `#fbfaf6` background: one fine, low-contrast gold rule, four left-aligned desktop columns, and a two-by-two grid on narrower screens. Use institutional blue for values, deep gold for prefixes and suffixes, tabular numerals, and legible neutral descriptions. Do not add a card, vertical dividers, or a title above the row.
 - Preserve the one-time count and stagger on viewport entry (about 1,400ms, 80/100/120ms stagger), the 8px rise and 300ms entrance, stable number widths, reduced-motion behavior, and final values in no-JavaScript output. Do not add continuous motion to the indicators.
 - Keep the current indicators (+250, 98%, 24h, 100%) provisional and unverified. Golden must confirm every value before publication; if confirmation is unavailable, remove the indicators from the published site. Do not add other commercial claims.
@@ -45,4 +63,5 @@ The editorial indicators and bounded title animation are experiments pending vis
 - Respect keyboard focus and touch targets. Decorative SVG and the moving composition are hidden from assistive technology; the header link names the company.
 - Prefer CSS, SVG, transform, opacity, and browser observers. Do not add animation dependencies, update React state per frame, or animate layout dimensions. The counter may update its four text nodes in one `requestAnimationFrame` loop.
 - Under `prefers-reduced-motion`, stop continuous orbits and remove the header's scale and position transitions while retaining its usable states. Make the surface opaque when reduced transparency is requested.
+- Before publication, evaluate a general control for continuous animations against WCAG 2.2 criterion 2.2.2. This remains open; do not claim full conformance while it is unresolved.
 - Maintain smooth touch and sticky behavior on mobile. Browser emulation checks layout; confirm touch and safe-area behavior on real hardware before treating mobile motion as final.

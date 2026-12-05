@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useModernHeroMotion } from "./ModernHeroMotion";
 
 const phrases = [
   "com excelência.",
@@ -20,15 +19,14 @@ export function ModernHeadline() {
   const [heroInView, setHeroInView] = useState(false);
   const [documentVisible, setDocumentVisible] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [completedCycles, setCompletedCycles] = useState(0);
-  const [animationFinished, setAnimationFinished] = useState(false);
-  const { paused, hydrated } = useModernHeroMotion();
 
   const phrase = reducedMotion ? phrases[0] : phrases[phraseIndex];
   const characterCount = reducedMotion ? phrases[0].length : visibleCharacters;
-  const shouldAnimate = hydrated && heroInView && documentVisible && !paused && !reducedMotion && !animationFinished;
+  const shouldAnimate = heroInView && documentVisible && !reducedMotion;
 
   useEffect(() => {
+    blockRef.current?.setAttribute("data-hydrated", "true");
+
     const hero = blockRef.current?.closest<HTMLElement>(".modern-hero");
     let observer: IntersectionObserver | null = null;
 
@@ -50,8 +48,6 @@ export function ModernHeadline() {
         setPhraseIndex(0);
         setVisibleCharacters(phrases[0].length);
         setPhase("holding");
-        setCompletedCycles(0);
-        setAnimationFinished(false);
       }
     };
     const updateDocumentVisibility = () => {
@@ -71,18 +67,6 @@ export function ModernHeadline() {
   }, []);
 
   useEffect(() => {
-    const hero = blockRef.current?.closest<HTMLElement>(".modern-hero");
-    if (!hero) return;
-
-    if (paused) hero.dataset.motionPaused = "true";
-    else delete hero.dataset.motionPaused;
-
-    return () => {
-      delete hero.dataset.motionPaused;
-    };
-  }, [paused]);
-
-  useEffect(() => {
     if (!shouldAnimate) return;
 
     let delay = 0;
@@ -100,22 +84,18 @@ export function ModernHeadline() {
         if (remaining === 0) setPhase("gap");
       } else if (phase === "gap") {
         const nextIndex = (phraseIndex + 1) % phrases.length;
-        if (nextIndex === 0) setCompletedCycles((current) => current + 1);
         setPhraseIndex(nextIndex);
         setVisibleCharacters(0);
         setPhase("typing");
       } else {
         const nextLength = Math.min(phrase.length, visibleCharacters + 1);
         setVisibleCharacters(nextLength);
-        if (nextLength === phrase.length) {
-          if (phraseIndex === 0 && completedCycles >= 2) setAnimationFinished(true);
-          else setPhase("holding");
-        }
+        if (nextLength === phrase.length) setPhase("holding");
       }
     }, delay);
 
     return () => window.clearTimeout(timeout);
-  }, [shouldAnimate, phase, visibleCharacters, phraseIndex, phrase, completedCycles]);
+  }, [shouldAnimate, phase, visibleCharacters, phraseIndex, phrase]);
 
   const cursorIsSteady = shouldAnimate && (phase === "typing" || phase === "erasing");
   const cursorIsPaused = !shouldAnimate;
@@ -124,7 +104,7 @@ export function ModernHeadline() {
     <div
       ref={blockRef}
       className="modern-hero-title-block"
-      data-hydrated={hydrated ? "true" : "false"}
+      data-hydrated="false"
     >
       <h1 id="modern-title" className="modern-hero-title">
         <span className="modern-hero-title-semantic">
@@ -136,7 +116,7 @@ export function ModernHeadline() {
             <span className="modern-hero-title-measure" />
             <span className="modern-hero-title-current">
               {phrase.slice(0, characterCount)}
-              {!reducedMotion && !animationFinished && (
+              {!reducedMotion && (
                 <span
                   className={
                     "modern-hero-title-cursor" +

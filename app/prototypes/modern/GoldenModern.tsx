@@ -1,9 +1,7 @@
 import {
-  AboutStatement,
   BrandFooter,
   ContactDetails,
   Eyebrow,
-  PillarList,
   PrimaryLink,
   ProposalNav,
   ReviewsModern,
@@ -14,35 +12,32 @@ import {
 import { HeroOrbitComposition } from "./HeroOrbitComposition";
 import { ModernHeadline } from "./ModernHeadline";
 import { EditorialMetrics } from "./EditorialMetrics";
-import { ModernHeroMotionControl, ModernHeroMotionProvider } from "./ModernHeroMotion";
+import { ModernAboutSection } from "./ModernAboutSection";
 
 export function GoldenModern({ stress }: { stress: boolean }) {
   return (
     <main className="proto-page proto-proposal proposal--modern" id="conteudo-principal" tabIndex={-1}>
       <ProposalNav variant="modern" />
 
-      <ModernHeroMotionProvider>
-        <section className="modern-hero" id="inicio" aria-labelledby="modern-title">
-          <div className="modern-hero-copy">
-            <Eyebrow>Golden Contadores · São Luís — MA</Eyebrow>
-            <ModernHeadline />
-            <p>
-              Contabilidade estratégica, planejamento tributário e suporte consultivo
-              para organizar a gestão da sua empresa.
-            </p>
-            <div className="modern-hero-actions">
-              <PrimaryLink>Falar com um especialista</PrimaryLink>
-              <a className="text-link" href="#solucoes">Explorar soluções <span aria-hidden="true">↓</span></a>
-            </div>
+      <section className="modern-hero" id="inicio" aria-labelledby="modern-title">
+        <div className="modern-hero-copy">
+          <Eyebrow>Golden Contadores · São Luís — MA</Eyebrow>
+          <ModernHeadline />
+          <p>
+            Contabilidade estratégica, planejamento tributário e suporte consultivo
+            para organizar a gestão da sua empresa.
+          </p>
+          <div className="modern-hero-actions">
+            <PrimaryLink>Falar com um especialista</PrimaryLink>
+            <a className="text-link" href="#solucoes">Explorar soluções <span aria-hidden="true">↓</span></a>
           </div>
+        </div>
 
-          <div className="modern-hero-visual">
-            <HeroOrbitComposition />
-            <ModernHeroMotionControl />
-            <span className="modern-visual-caption"><i /> Contabilidade para empresas</span>
-          </div>
-        </section>
-      </ModernHeroMotionProvider>
+        <div className="modern-hero-visual">
+          <HeroOrbitComposition />
+          <span className="modern-visual-caption"><i /> Contabilidade para empresas</span>
+        </div>
+      </section>
 
       <section className="modern-indicators-section" aria-label="Indicadores da Golden">
         <div className="proposal-section">
@@ -50,13 +45,49 @@ export function GoldenModern({ stress }: { stress: boolean }) {
         </div>
       </section>
 
-      <section className="proposal-section modern-about" id="sobre" aria-labelledby="modern-about-title">
-        <div className="modern-about-image"><TeamImage variant="modern" priority /></div>
-        <div className="modern-about-copy">
-          <AboutStatement variant="modern" />
-          <PillarList variant="modern" />
+      <ModernAboutSection>
+        <div className="proposal-section modern-about">
+          <div className="modern-about-heading">
+            <Eyebrow>Sobre a Golden</Eyebrow>
+            <h2 id="modern-about-title">Mais que números.<br /><em>Pessoas que cuidam.</em></h2>
+            <p>
+              Unimos conhecimento técnico e atendimento humano para cuidar da sua empresa em cada etapa, com excelência, transparência e proximidade.
+            </p>
+          </div>
+
+          <div className="modern-about-image">
+            <TeamImage variant="modern" />
+          </div>
+
+          <ul className="modern-about-values" aria-label="Valores institucionais da Golden">
+            <li className="modern-about-value">
+              <svg className="modern-about-value-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M16 20v-1.4a3.2 3.2 0 0 0-3.2-3.2H6.2A3.2 3.2 0 0 0 3 18.6V20" />
+                <circle cx="9.5" cy="7.5" r="3.5" />
+                <path d="M16 4.2a3.5 3.5 0 0 1 0 6.7M17.8 15.4a3.2 3.2 0 0 1 3.2 3.2V20" />
+              </svg>
+              <h3>Proximidade</h3>
+              <p>Entendemos a realidade da sua empresa.</p>
+            </li>
+            <li className="modern-about-value">
+              <svg className="modern-about-value-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="m12 3 7 3v5.2c0 4.2-2.8 7.6-7 9.8-4.2-2.2-7-5.6-7-9.8V6l7-3Z" />
+                <path d="m9 11.8 2 2 4-4" />
+              </svg>
+              <h3>Excelência</h3>
+              <p>Responsabilidade em cada entrega.</p>
+            </li>
+            <li className="modern-about-value">
+              <svg className="modern-about-value-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l-1.5 2v-6.4a7.5 7.5 0 1 1 16.5-3.1Z" />
+                <path d="M8 11.5h.01M12 11.5h.01M16 11.5h.01" />
+              </svg>
+              <h3>Transparência</h3>
+              <p>Clareza para decisões mais seguras.</p>
+            </li>
+          </ul>
         </div>
-      </section>
+      </ModernAboutSection>
 
       <section className="proposal-section modern-services" id="solucoes" aria-labelledby="modern-services-title">
         <div className="modern-services-heading">
