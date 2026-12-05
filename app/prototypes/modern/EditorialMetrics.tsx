@@ -10,7 +10,7 @@ const indicators = [
 ];
 const staggerDelays = [0, 80, 180, 300] as const;
 
-export function PremiumMetrics() {
+export function EditorialMetrics() {
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -81,26 +81,30 @@ export function PremiumMetrics() {
   }, []);
 
   return (
-    <div className="modern-metrics-panel" ref={panelRef}>
-      <h2 className="modern-metrics-title" id="modern-metrics-title">A GOLDEN EM NÚMEROS</h2>
-      <div className="modern-metrics-grid">
+    <div className="modern-indicators-panel" ref={panelRef}>
+      <div className="modern-indicators-grid">
         {indicators.map((indicator, index) => (
-          <div className="modern-metric" key={indicator.label}>
+          <div className="modern-indicator" key={indicator.label}>
             <strong
               aria-label={`${indicator.prefix}${indicator.value}${indicator.suffix}`}
-              className="modern-metric-value"
+              className="modern-indicator-value"
             >
-              {indicator.prefix && <span className="modern-metric-accent">{indicator.prefix}</span>}
-              <span data-counter data-target={indicator.value} data-delay={staggerDelays[index] ?? 0}>
+              {indicator.prefix && <span className="modern-indicator-accent">{indicator.prefix}</span>}
+              <span
+                className="modern-indicator-count"
+                data-counter
+                data-target={indicator.value}
+                data-delay={staggerDelays[index] ?? 0}
+                style={{ minWidth: `${String(indicator.value).length}ch` }}
+              >
                 {indicator.value}
               </span>
-              {indicator.suffix && <span className="modern-metric-accent">{indicator.suffix}</span>}
+              {indicator.suffix && <span className="modern-indicator-accent">{indicator.suffix}</span>}
             </strong>
-            <span className="modern-metric-label">{indicator.label}</span>
+            <span className="modern-indicator-label">{indicator.label}</span>
           </div>
         ))}
       </div>
-      <p className="modern-metrics-note">Valores provisórios, sujeitos à confirmação pela Golden.</p>
     </div>
   );
 }

@@ -13,36 +13,40 @@ import {
 } from "../_components/PrototypeParts";
 import { HeroOrbitComposition } from "./HeroOrbitComposition";
 import { ModernHeadline } from "./ModernHeadline";
-import { PremiumMetrics } from "./PremiumMetrics";
+import { EditorialMetrics } from "./EditorialMetrics";
+import { ModernHeroMotionControl, ModernHeroMotionProvider } from "./ModernHeroMotion";
 
 export function GoldenModern({ stress }: { stress: boolean }) {
   return (
     <main className="proto-page proto-proposal proposal--modern" id="conteudo-principal" tabIndex={-1}>
       <ProposalNav variant="modern" />
 
-      <section className="modern-hero" id="inicio" aria-labelledby="modern-title">
-        <div className="modern-hero-copy">
-          <Eyebrow>Golden Contadores · São Luís — MA</Eyebrow>
-          <ModernHeadline />
-          <p>
-            Contabilidade estratégica, planejamento tributário e suporte consultivo
-            para organizar a gestão da sua empresa.
-          </p>
-          <div className="modern-hero-actions">
-            <PrimaryLink>Falar com um especialista</PrimaryLink>
-            <a className="text-link" href="#solucoes">Explorar soluções <span aria-hidden="true">↓</span></a>
+      <ModernHeroMotionProvider>
+        <section className="modern-hero" id="inicio" aria-labelledby="modern-title">
+          <div className="modern-hero-copy">
+            <Eyebrow>Golden Contadores · São Luís — MA</Eyebrow>
+            <ModernHeadline />
+            <p>
+              Contabilidade estratégica, planejamento tributário e suporte consultivo
+              para organizar a gestão da sua empresa.
+            </p>
+            <div className="modern-hero-actions">
+              <PrimaryLink>Falar com um especialista</PrimaryLink>
+              <a className="text-link" href="#solucoes">Explorar soluções <span aria-hidden="true">↓</span></a>
+            </div>
           </div>
-        </div>
 
-        <div className="modern-hero-visual">
-          <HeroOrbitComposition />
-          <span className="modern-visual-caption"><i /> Contabilidade para empresas</span>
-        </div>
-      </section>
+          <div className="modern-hero-visual">
+            <HeroOrbitComposition />
+            <ModernHeroMotionControl />
+            <span className="modern-visual-caption"><i /> Contabilidade para empresas</span>
+          </div>
+        </section>
+      </ModernHeroMotionProvider>
 
-      <section className="modern-metrics-section" aria-labelledby="modern-metrics-title">
+      <section className="modern-indicators-section" aria-label="Indicadores da Golden">
         <div className="proposal-section">
-          <PremiumMetrics />
+          <EditorialMetrics />
         </div>
       </section>
 

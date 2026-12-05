@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useModernHeroMotion } from "./ModernHeroMotion";
 
 const phrases = [
   "com excelência.",
@@ -19,16 +20,15 @@ export function ModernHeadline() {
   const [heroInView, setHeroInView] = useState(false);
   const [documentVisible, setDocumentVisible] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [paused, setPaused] = useState(false);
-  const [hydrated, setHydrated] = useState(false);
+  const [completedCycles, setCompletedCycles] = useState(0);
+  const [animationFinished, setAnimationFinished] = useState(false);
+  const { paused, hydrated } = useModernHeroMotion();
 
   const phrase = reducedMotion ? phrases[0] : phrases[phraseIndex];
   const characterCount = reducedMotion ? phrases[0].length : visibleCharacters;
-  const shouldAnimate = hydrated && heroInView && documentVisible && !paused && !reducedMotion;
+  const shouldAnimate = hydrated && heroInView && documentVisible && !paused && !reducedMotion && !animationFinished;
 
   useEffect(() => {
-    setHydrated(true);
-
     const hero = blockRef.current?.closest<HTMLElement>(".modern-hero");
     let observer: IntersectionObserver | null = null;
 
@@ -50,6 +50,8 @@ export function ModernHeadline() {
         setPhraseIndex(0);
         setVisibleCharacters(phrases[0].length);
         setPhase("holding");
+        setCompletedCycles(0);
+        setAnimationFinished(false);
       }
     };
     const updateDocumentVisibility = () => {
@@ -98,18 +100,22 @@ export function ModernHeadline() {
         if (remaining === 0) setPhase("gap");
       } else if (phase === "gap") {
         const nextIndex = (phraseIndex + 1) % phrases.length;
+        if (nextIndex === 0) setCompletedCycles((current) => current + 1);
         setPhraseIndex(nextIndex);
         setVisibleCharacters(0);
         setPhase("typing");
       } else {
         const nextLength = Math.min(phrase.length, visibleCharacters + 1);
         setVisibleCharacters(nextLength);
-        if (nextLength === phrase.length) setPhase("holding");
+        if (nextLength === phrase.length) {
+          if (phraseIndex === 0 && completedCycles >= 2) setAnimationFinished(true);
+          else setPhase("holding");
+        }
       }
     }, delay);
 
     return () => window.clearTimeout(timeout);
-  }, [shouldAnimate, phase, visibleCharacters, phraseIndex, phrase]);
+  }, [shouldAnimate, phase, visibleCharacters, phraseIndex, phrase, completedCycles]);
 
   const cursorIsSteady = shouldAnimate && (phase === "typing" || phase === "erasing");
   const cursorIsPaused = !shouldAnimate;
@@ -130,7 +136,7 @@ export function ModernHeadline() {
             <span className="modern-hero-title-measure" />
             <span className="modern-hero-title-current">
               {phrase.slice(0, characterCount)}
-              {!reducedMotion && (
+              {!reducedMotion && !animationFinished && (
                 <span
                   className={
                     "modern-hero-title-cursor" +
@@ -142,19 +148,6 @@ export function ModernHeadline() {
           </span>
         </span>
       </h1>
-      <div className="modern-motion-control-slot">
-        <button
-          className="modern-motion-control"
-          type="button"
-          aria-label={paused ? "Retomar movimento do título e das órbitas" : "Pausar movimento do título e das órbitas"}
-          aria-pressed={paused}
-          onClick={() => setPaused((current) => !current)}
-          tabIndex={hydrated && !reducedMotion ? 0 : -1}
-        >
-          <span className="modern-motion-control-icon" aria-hidden="true">{paused ? "▶" : "Ⅱ"}</span>
-          <span>{paused ? "Retomar movimento" : "Pausar movimento"}</span>
-        </button>
-      </div>
     </div>
   );
 }

@@ -1604,42 +1604,8 @@ html:has(.proto-page) {
   animation-play-state: paused;
 }
 
-.modern-motion-control-slot {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  margin-top: 6px;
-}
-
-.modern-motion-control {
-  min-width: 44px;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 0 4px;
-  border: 0;
-  background: transparent;
-  color: #657080;
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.modern-hero-title-block[data-hydrated="false"] .modern-motion-control {
-  visibility: hidden;
-}
-
-.modern-motion-control:focus-visible {
-  outline: 2px solid var(--brand-blue);
-  outline-offset: 2px;
-}
-
-.modern-motion-control-icon {
-  color: var(--brand-gold-deep);
-  font-size: 11px;
-  line-height: 1;
+.modern-hero-title-block[data-hydrated="false"] .modern-hero-title-cursor {
+  display: none;
 }
 
 @keyframes modern-caret-blink {
@@ -1722,6 +1688,10 @@ html:has(.proto-page) {
   .modern-hero .text-link:hover {
     color: var(--modern-gold-text);
   }
+
+  .modern-hero-motion-control:hover {
+    color: var(--brand-gold-deep);
+  }
 }
 
 .modern-hero-visual {
@@ -1731,6 +1701,33 @@ html:has(.proto-page) {
   min-height: 492px;
   display: grid;
   place-items: center;
+}
+
+.modern-hero-motion-control {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  bottom: 0;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--brand-text-muted);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.modern-hero-motion-control[data-hydrated="false"] {
+  visibility: hidden;
+}
+
+.modern-hero-motion-control-icon {
+  font-size: 13px;
+  line-height: 1;
 }
 
 .modern-orbit-composition {
@@ -1820,56 +1817,50 @@ html:has(.proto-page) {
   background: var(--modern-gold-bright);
 }
 
-.modern-metrics-section {
-  padding: 0 0 28px;
-  background: var(--brand-white);
+.modern-indicators-section {
+  padding: 0;
+  background: var(--paper);
 }
 
-.modern-metrics-panel {
-  padding: 30px 34px 20px;
-  border-radius: 20px;
-  background: var(--brand-blue);
+.modern-indicators-panel {
+  padding: 24px 0 30px;
+  border-top: 1px solid var(--brand-gold-line);
+  background: transparent;
 }
 
-.modern-metrics-title {
-  margin: 0 0 24px;
-  color: var(--brand-gold-metal-2);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.17em;
-  line-height: 1.3;
-  text-align: center;
-}
-
-.modern-metrics-grid {
+.modern-indicators-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
 }
 
-.modern-metric {
+.modern-indicator {
   min-width: 0;
-  min-height: 91px;
+  min-height: 90px;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  gap: 8px;
-  padding: 7px 14px;
-  text-align: center;
+  gap: 7px;
+  padding: 6px 4px;
   transition:
     opacity 300ms var(--proto-ease-out),
     transform 300ms var(--proto-ease-out);
 }
 
-.modern-metric:not(:last-child) {
-  border-right: 1px solid rgba(255, 255, 255, 0.17);
+.modern-indicator::before {
+  width: 22px;
+  height: 2px;
+  flex: 0 0 auto;
+  background: var(--brand-gold-metal-2);
+  content: "";
 }
 
-.modern-metric-value {
+.modern-indicator-value {
   display: inline-flex;
   align-items: baseline;
-  justify-content: center;
-  color: var(--brand-white);
+  justify-content: flex-start;
+  color: var(--brand-blue);
   font-size: clamp(36px, 4vw, 48px);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -1878,40 +1869,37 @@ html:has(.proto-page) {
   white-space: nowrap;
 }
 
-.modern-metric-accent {
-  color: var(--brand-gold-metal-2);
+.modern-indicator-count {
+  display: inline-block;
+  text-align: right;
+}
+
+.modern-indicator-accent {
+  color: var(--brand-gold-deep);
   font-size: 0.72em;
   font-weight: 500;
 }
 
-.modern-metric-label {
-  color: #dce5ef;
-  font-size: 12px;
+.modern-indicator-label {
+  color: var(--brand-text-muted);
+  font-size: 13px;
   line-height: 1.4;
 }
 
-.modern-metrics-note {
-  margin: 20px 0 0;
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 11px;
-  line-height: 1.4;
-  text-align: center;
-}
-
-.modern-metrics-panel[data-motion-ready="true"]:not([data-visible="true"]) .modern-metric {
+.modern-indicators-panel[data-motion-ready="true"]:not([data-visible="true"]) .modern-indicator {
   opacity: 0;
   transform: translateY(8px);
 }
 
-.modern-metrics-panel[data-visible="true"] .modern-metric:nth-child(2) {
+.modern-indicators-panel[data-visible="true"] .modern-indicator:nth-child(2) {
   transition-delay: 80ms;
 }
 
-.modern-metrics-panel[data-visible="true"] .modern-metric:nth-child(3) {
+.modern-indicators-panel[data-visible="true"] .modern-indicator:nth-child(3) {
   transition-delay: 180ms;
 }
 
-.modern-metrics-panel[data-visible="true"] .modern-metric:nth-child(4) {
+.modern-indicators-panel[data-visible="true"] .modern-indicator:nth-child(4) {
   transition-delay: 300ms;
 }
 
@@ -3445,11 +3433,11 @@ html:has(.proto-page) {
     animation: none !important;
   }
 
-  .modern-motion-control-slot {
+  .modern-hero-motion-control {
     display: none;
   }
 
-  .modern-metrics-panel .modern-metric {
+  .modern-indicators-panel .modern-indicator {
     opacity: 1 !important;
     transform: none !important;
     transition: none !important;
@@ -3525,6 +3513,11 @@ html:has(.proto-page) {
 }
 
 @media (max-width: 900px) {
+  .modern-indicators-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 28px;
+  }
+
   .proposal-header--modern .proposal-header-inner {
     width: calc(100% - 40px);
     min-height: 62px;
@@ -3872,50 +3865,22 @@ html:has(.proto-page) {
     font-size: clamp(40px, 10vw, 58px);
   }
 
-  .modern-metrics-section {
-    padding-bottom: 22px;
+  .modern-indicators-panel {
+    padding: 21px 0 26px;
   }
 
-  .modern-metrics-panel {
-    padding: 24px 18px 16px;
-  }
-
-  .modern-metrics-title {
-    margin-bottom: 14px;
-  }
-
-  .modern-metrics-grid {
+  .modern-indicators-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 18px;
   }
 
-  .modern-metric {
-    min-height: 102px;
-    padding: 12px 8px;
+  .modern-indicator {
+    min-height: 94px;
+    padding: 7px 2px;
   }
 
-  .modern-metric:nth-child(odd) {
-    border-right: 1px solid rgba(255, 255, 255, 0.17);
-  }
-
-  .modern-metric:nth-child(even) {
-    border-right: 0;
-  }
-
-  .modern-metric:nth-child(n + 3) {
-    border-top: 1px solid rgba(255, 255, 255, 0.17);
-  }
-
-  .modern-metric-value {
+  .modern-indicator-value {
     font-size: clamp(34px, 9vw, 42px);
-  }
-
-  .modern-metric-label {
-    font-size: 11px;
-  }
-
-  .modern-metrics-note {
-    margin-top: 14px;
-    font-size: 10px;
   }
 
   .modern-about {
