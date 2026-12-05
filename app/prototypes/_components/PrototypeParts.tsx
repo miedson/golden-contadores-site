@@ -64,7 +64,7 @@ export function ProposalNav({ variant }: { variant: PrototypeSlug }) {
             <strong>GOLDEN</strong><small>CONTADORES</small>
           </span>
         </Link>
-        <ProposalMenu whatsappHref={prototypeSite.whatsappHref} />
+        <ProposalMenu whatsappHref={prototypeSite.whatsappHref} activeTracking={variant === "modern"} />
       </div>
     </header>
   );

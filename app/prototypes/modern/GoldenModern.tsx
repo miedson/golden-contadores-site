@@ -3,8 +3,6 @@ import {
   BrandFooter,
   ContactDetails,
   Eyebrow,
-  InlineReputation,
-  MetricStrip,
   PillarList,
   PrimaryLink,
   ProposalNav,
@@ -14,6 +12,8 @@ import {
   TeamImage
 } from "../_components/PrototypeParts";
 import { HeroOrbitComposition } from "./HeroOrbitComposition";
+import { ModernHeadline } from "./ModernHeadline";
+import { PremiumMetrics } from "./PremiumMetrics";
 
 export function GoldenModern({ stress }: { stress: boolean }) {
   return (
@@ -23,7 +23,7 @@ export function GoldenModern({ stress }: { stress: boolean }) {
       <section className="modern-hero" id="inicio" aria-labelledby="modern-title">
         <div className="modern-hero-copy">
           <Eyebrow>Golden Contadores · São Luís — MA</Eyebrow>
-          <h1 id="modern-title">Mais clareza<br />para <em>seguir em frente.</em></h1>
+          <ModernHeadline />
           <p>
             Contabilidade estratégica, planejamento tributário e suporte consultivo
             para organizar a gestão da sua empresa.
@@ -32,7 +32,6 @@ export function GoldenModern({ stress }: { stress: boolean }) {
             <PrimaryLink>Falar com um especialista</PrimaryLink>
             <a className="text-link" href="#solucoes">Explorar soluções <span aria-hidden="true">↓</span></a>
           </div>
-          <InlineReputation variant="modern" />
         </div>
 
         <div className="modern-hero-visual">
@@ -41,9 +40,9 @@ export function GoldenModern({ stress }: { stress: boolean }) {
         </div>
       </section>
 
-      <section className="modern-metrics-section" aria-label="Indicadores institucionais">
+      <section className="modern-metrics-section" aria-labelledby="modern-metrics-title">
         <div className="proposal-section">
-          <MetricStrip variant="modern" />
+          <PremiumMetrics />
         </div>
       </section>
 

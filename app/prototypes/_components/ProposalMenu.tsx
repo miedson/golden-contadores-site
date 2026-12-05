@@ -10,8 +10,15 @@ const links = [
   { href: "#contato", label: "Contato" }
 ];
 
-export function ProposalMenu({ whatsappHref }: { whatsappHref: string }) {
+export function ProposalMenu({
+  whatsappHref,
+  activeTracking = false
+}: {
+  whatsappHref: string;
+  activeTracking?: boolean;
+}) {
   const [open, setOpen] = useState(false);
+  const [activeHref, setActiveHref] = useState("#inicio");
   const buttonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -26,10 +33,69 @@ export function ProposalMenu({ whatsappHref }: { whatsappHref: string }) {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [open]);
 
+  useEffect(() => {
+    if (!activeTracking) return;
+
+    let frame = 0;
+    const updateActiveSection = () => {
+      if (frame) return;
+
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const activationLine = Math.min(190, Math.max(112, window.innerHeight * 0.22));
+        const positions: { href: string; top: number }[] = [];
+        for (const item of links) {
+          const section = document.getElementById(item.href.slice(1));
+          if (!section) continue;
+          positions.push({
+            href: item.href,
+            top: section.getBoundingClientRect().top
+          });
+        }
+
+        positions.sort((first, second) => first.top - second.top);
+        const passedSections = positions.filter((section) => section.top <= activationLine);
+        let currentHref = passedSections.length
+          ? passedSections[passedSections.length - 1].href
+          : positions[0]?.href ?? links[0].href;
+
+        const pageBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+        if (pageBottom) currentHref = links[links.length - 1].href;
+
+        setActiveHref((current) => current === currentHref ? current : currentHref);
+      });
+    };
+
+    updateActiveSection();
+    window.addEventListener("scroll", updateActiveSection, { passive: true });
+    window.addEventListener("resize", updateActiveSection);
+    window.addEventListener("pageshow", updateActiveSection);
+    window.addEventListener("hashchange", updateActiveSection);
+    window.addEventListener("popstate", updateActiveSection);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", updateActiveSection);
+      window.removeEventListener("resize", updateActiveSection);
+      window.removeEventListener("pageshow", updateActiveSection);
+      window.removeEventListener("hashchange", updateActiveSection);
+      window.removeEventListener("popstate", updateActiveSection);
+    };
+  }, [activeTracking]);
+
   return (
     <div className="proposal-menu">
       <nav className="proposal-nav-links" aria-label="Navegação principal">
-        {links.map((item) => <a key={item.href} href={item.href}>{item.label}</a>)}
+        {links.map((item) => (
+          <a
+            key={item.href}
+            href={item.href}
+            data-label={item.label}
+            aria-current={activeTracking && activeHref === item.href ? "location" : undefined}
+          >
+            <span>{item.label}</span>
+          </a>
+        ))}
       </nav>
       <a className="proposal-nav-cta" href={whatsappHref} target="_blank" rel="noreferrer">
         Falar com um especialista<span aria-hidden="true">↗</span>
@@ -53,7 +119,13 @@ export function ProposalMenu({ whatsappHref }: { whatsappHref: string }) {
         data-open={open ? "true" : "false"}
       >
         {links.map((item) => (
-          <a key={item.href} href={item.href} tabIndex={open ? 0 : -1} onClick={() => setOpen(false)}>
+          <a
+            key={item.href}
+            href={item.href}
+            aria-current={activeTracking && activeHref === item.href ? "location" : undefined}
+            tabIndex={open ? 0 : -1}
+            onClick={() => setOpen(false)}
+          >
             {item.label}
           </a>
         ))}
