@@ -163,7 +163,6 @@ export function GoogleReviewsSection({
   const [canMove, setCanMove] = useState(false);
   const [siteMotionPaused, setSiteMotionPaused] = useState(false);
   const [pointerPaused, setPointerPaused] = useState(false);
-  const [manuallyPaused, setManuallyPaused] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [selectedReview, setSelectedReview] = useState<ReviewItem | null>(null);
 
@@ -190,7 +189,7 @@ export function GoogleReviewsSection({
     documentVisible &&
     !prefersReducedMotion &&
     !siteMotionPaused &&
-    !manuallyPaused &&
+    !pointerPaused &&
     !detailOpen;
 
   useEffect(() => {
@@ -345,7 +344,6 @@ export function GoogleReviewsSection({
       data-can-move={canMove ? "true" : "false"}
       data-pointer-paused={pointerPaused ? "true" : "false"}
       data-detail-open={detailOpen ? "true" : "false"}
-      data-manually-paused={manuallyPaused ? "true" : "false"}
       data-has-reviews={reviews.length ? "true" : "false"}
       data-palette="light"
     >
@@ -389,21 +387,6 @@ export function GoogleReviewsSection({
           <div className="reviews-golden-mural" data-scroll-reveal>
             <div className="reviews-golden-mural-toolbar">
               <span>{isDemo ? "Demonstração do mural" : "Avaliações publicadas no Google"}</span>
-              {canMove ? (
-                <button
-                  className="reviews-golden-motion-toggle"
-                  type="button"
-                  aria-pressed={manuallyPaused}
-                  aria-label={
-                    manuallyPaused
-                      ? "Retomar o movimento das avaliações"
-                      : "Pausar o movimento das avaliações"
-                  }
-                  onClick={() => setManuallyPaused((paused) => !paused)}
-                >
-                  {manuallyPaused ? "Retomar movimento" : "Pausar movimento"}
-                </button>
-              ) : null}
             </div>
 
             <div className="reviews-golden-desktop-lines">

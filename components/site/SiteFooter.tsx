@@ -95,7 +95,19 @@ export function SiteFooter() {
 
         <div className="golden-footer-bottom">
           <p>© {new Date().getFullYear()} Golden Contadores</p>
-          <a href="#inicio">Voltar ao topo <SiteIcon name="arrow-up" size={15} /></a>
+          <p className="golden-footer-developer">
+            Desenvolvido por{" "}
+            <a
+              className="golden-footer-developer-link"
+              href="https://www.instagram.com/miedsonfernandes/"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Instagram de Miedson Fernandes (abre em nova aba)"
+            >
+              Miedson Fernandes <SiteIcon name="arrow-up-right" size={12} />
+            </a>
+          </p>
+          <a className="golden-footer-top-link" href="#inicio">Voltar ao topo <SiteIcon name="arrow-up" size={15} /></a>
         </div>
       </div>
     </footer>
