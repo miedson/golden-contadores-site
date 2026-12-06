@@ -22,11 +22,12 @@ pnpm reviews:sync
 
 ## Reviews do Google
 
-As avaliações exibidas no site são lidas de um arquivo JSON local.
+O site lê uma cópia pública e sanitizada das avaliações a partir de um arquivo JSON local. A atualização continua isolada no worker; visitas à página não chamam a API do Google.
 
 - arquivo de runtime: `data/google-reviews.json`
-- arquivo seed: `data/google-reviews.seed.json`
 - script de sincronização: `google-reviews.ts`
+
+O site só exibe snapshots recentes provenientes da Google Business Profile API. Se o arquivo estiver ausente, inválido ou vencido, a seção apresenta seu estado vazio. Em desenvolvimento, exemplos sintéticos podem aparecer apenas quando identificados como demonstração; eles não são usados como fallback público.
 
 Variáveis esperadas:
 
@@ -39,7 +40,7 @@ Observações:
 - a rotina usa OAuth 2.0 com scope `https://www.googleapis.com/auth/business.manage`
 - você pode informar `GOOGLE_BUSINESS_ACCOUNT_NAME` e `GOOGLE_BUSINESS_LOCATION_NAME` em vez dos IDs
 - se houver apenas uma conta e um local acessíveis pelo token, o script também tenta resolver isso automaticamente
-- o worker consulta a API uma vez por dia e mantém o último JSON salvo como cache local
+- o worker consulta a API uma vez por dia e mantém o snapshot público atualizado
 
 Teste local:
 
@@ -50,7 +51,7 @@ pnpm reviews:sync
 pnpm dev
 ```
 
-Se a chamada da API falhar, o site continua usando o último JSON salvo.
+O site não substitui avaliações reais por dados sintéticos quando a atualização falha. Um snapshot real pode ser usado enquanto estiver dentro do limite de validade; depois disso, a seção fica vazia até uma atualização bem-sucedida.
 
 ## SEO
 
@@ -61,11 +62,20 @@ O projeto já sai com:
 - `manifest.webmanifest`
 - dados estruturados `JSON-LD` para serviço contábil
 
-Para produção, defina:
+As variáveis de indexação são lidas durante o build. Para preparar a avaliação em staging, configure no ambiente de build do Coolify:
 
 ```bash
-NEXT_PUBLIC_SITE_URL=https://seu-dominio.com.br
+NEXT_PUBLIC_SITE_URL=https://<dominio-de-staging>
+SITE_STAGE=staging
+SITE_INDEXING_ENABLED=false
+INSTITUTIONAL_METRICS_CONFIRMED=false
 ```
+
+O Compose envia essas opções para o build Docker e para o processo em execução. Se o serviço for configurado diretamente no Coolify com Dockerfile, defina as quatro variáveis tanto como argumentos de build quanto no ambiente de execução. Troque a URL de exemplo pelo domínio HTTPS de staging confirmado pela equipe.
+
+Com `SITE_INDEXING_ENABLED=false`, o HTML recebe `noindex`, as respostas HTTP incluem `X-Robots-Tag: noindex, nofollow`, `robots.txt` bloqueia a indexação e o sitemap não lista URLs. A opção padrão também é `false`.
+
+Para uma futura publicação oficial, use `SITE_STAGE=production` e habilite `SITE_INDEXING_ENABLED=true` somente após configurar o domínio oficial. Os indicadores são omitidos em produção enquanto `INSTITUTIONAL_METRICS_CONFIRMED` não for `true`; no staging, aparecem identificados como provisórios.
 
 ## Deploy com Coolify
 
@@ -91,7 +101,10 @@ Boas práticas para produção:
 Defina no Coolify:
 
 ```bash
-NEXT_PUBLIC_SITE_URL=https://seu-dominio.com.br
+NEXT_PUBLIC_SITE_URL=https://<dominio-de-staging>
+SITE_STAGE=staging
+SITE_INDEXING_ENABLED=false
+INSTITUTIONAL_METRICS_CONFIRMED=false
 SITE_PORT=3006
 GOOGLE_PLACE_NAME=Golden Contadores
 GOOGLE_REVIEWS_TARGET_COUNT=24
@@ -105,6 +118,8 @@ GOOGLE_BUSINESS_REFRESH_TOKEN=seu-refresh-token
 O sync roda uma vez a cada 24h dentro do container worker.
 
 Se o sync falhar, o worker registra o erro e tenta novamente após 10 minutos, evitando loop agressivo de restart.
+
+O formulário de contato é demonstrativo e não envia, salva ou registra dados. Em produção, a ação de envio permanece desativada enquanto não houver uma integração real aprovada. Não inclua credenciais Google em variáveis `NEXT_PUBLIC_*`; os segredos pertencem apenas ao ambiente do worker de avaliações.
 
 ### Refresh token expirado ou revogado
 

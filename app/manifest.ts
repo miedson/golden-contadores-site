@@ -8,12 +8,12 @@ export default function manifest(): MetadataRoute.Manifest {
       "Contabilidade estratégica, planejamento tributário e suporte consultivo para empresas.",
     start_url: "/",
     display: "standalone",
-    background_color: "#f7f8fc",
-    theme_color: "#183a8f",
+    background_color: "#FBFAF6",
+    theme_color: "#041D42",
     lang: "pt-BR",
     icons: [
       {
-        src: "/icon.svg",
+        src: "/logo_only_dourado.svg",
         sizes: "any",
         type: "image/svg+xml"
       }

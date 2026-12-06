@@ -1,0 +1,199 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { institutionalLinks, institutionalSocialLinks } from "@/components/site-data";
+import { requestContactDialog } from "@/components/contact/contact-flow";
+import { SiteIcon, SocialIcon } from "@/components/icons/SiteIcon";
+
+const navigationLinks = [
+  { href: "#inicio", label: "Início" },
+  { href: "#sobre", label: "Sobre a Golden" },
+  { href: "#solucoes", label: "Soluções" },
+  { href: "#especialidades", label: "Odontologia" },
+  { href: "#contato", label: "Contato" }
+];
+
+function SocialLinks({ mobile = false, open = false }: { mobile?: boolean; open?: boolean }) {
+  return (
+    <div className={mobile ? "golden-mobile-socials" : "golden-header-socials"}>
+      {mobile ? <span className="golden-mobile-socials-label">Redes sociais</span> : null}
+      <div className="golden-social-links">
+        {institutionalSocialLinks.map((social) => (
+          <a
+            key={social.name}
+            href={social.href}
+            target="_blank"
+            rel="noreferrer noopener"
+            aria-label={`${social.name} da Golden Contadores (abre em nova aba)`}
+            tabIndex={mobile ? (open ? 0 : -1) : undefined}
+          >
+            <SocialIcon name={social.name} />
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function SiteNavigation() {
+  const [open, setOpen] = useState(false);
+  const [activeHref, setActiveHref] = useState<string | null>("#inicio");
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
+  useEffect(() => {
+    const header = buttonRef.current?.closest<HTMLElement>(".golden-header");
+    if (!header) return;
+
+    const root = document.documentElement;
+    const updateAnchorOffset = () => {
+      const headerBottom = header.getBoundingClientRect().bottom;
+      root.style.setProperty("--golden-anchor-offset", `${Math.ceil(headerBottom + 16)}px`);
+    };
+
+    updateAnchorOffset();
+    const observer = "ResizeObserver" in window ? new ResizeObserver(updateAnchorOffset) : null;
+    observer?.observe(header);
+    window.addEventListener("resize", updateAnchorOffset);
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", updateAnchorOffset);
+      root.style.removeProperty("--golden-anchor-offset");
+    };
+  }, []);
+
+  useEffect(() => {
+    let frame = 0;
+    const updateActiveSection = () => {
+      if (frame) return;
+
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        const headerBottom = buttonRef.current
+          ?.closest<HTMLElement>(".golden-header")
+          ?.getBoundingClientRect().bottom ?? 78;
+        const activationLine = headerBottom + 20;
+        const positions: { href: string; top: number }[] = [];
+        for (const item of navigationLinks) {
+          const section = document.getElementById(item.href.slice(1));
+          if (!section) continue;
+          positions.push({ href: item.href, top: section.getBoundingClientRect().top });
+        }
+
+        positions.sort((first, second) => first.top - second.top);
+        const passedSections = positions.filter((section) => section.top <= activationLine);
+        let currentHref = passedSections.length
+          ? passedSections[passedSections.length - 1].href
+          : positions[0]?.href ?? navigationLinks[0].href;
+
+        const pageBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+        if (pageBottom) currentHref = navigationLinks[navigationLinks.length - 1].href;
+
+        setActiveHref((current) => current === currentHref ? current : currentHref);
+      });
+    };
+
+    updateActiveSection();
+    window.addEventListener("scroll", updateActiveSection, { passive: true });
+    window.addEventListener("resize", updateActiveSection);
+    window.addEventListener("pageshow", updateActiveSection);
+    window.addEventListener("hashchange", updateActiveSection);
+    window.addEventListener("popstate", updateActiveSection);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", updateActiveSection);
+      window.removeEventListener("resize", updateActiveSection);
+      window.removeEventListener("pageshow", updateActiveSection);
+      window.removeEventListener("hashchange", updateActiveSection);
+      window.removeEventListener("popstate", updateActiveSection);
+    };
+  }, []);
+
+  const openContact = () => requestContactDialog({ origin: "header", reasonId: "topic:prospective-client" });
+
+  return (
+    <div className="golden-menu">
+      <nav className="golden-nav-links" aria-label="Navegação principal">
+        {navigationLinks.map((item) => (
+          <a
+            key={item.href}
+            href={item.href}
+            data-label={item.label}
+            aria-current={activeHref === item.href ? "location" : undefined}
+          >
+            <span>{item.label}</span>
+          </a>
+        ))}
+      </nav>
+      <SocialLinks />
+      <button className="golden-nav-cta golden-nav-contact" type="button" onClick={openContact}>
+        Seja nosso cliente <SiteIcon name="arrow-up-right" className="golden-icon-arrow" />
+      </button>
+
+      <button
+        ref={buttonRef}
+        className={"golden-menu-toggle" + (open ? " is-open" : "")}
+        type="button"
+        aria-expanded={open}
+        aria-controls="golden-mobile-navigation"
+        aria-label={open ? "Fechar menu" : "Abrir menu"}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span /><span />
+      </button>
+      <nav
+        id="golden-mobile-navigation"
+        className="golden-mobile-nav"
+        aria-label="Navegação móvel"
+        aria-hidden={!open}
+        data-open={open ? "true" : "false"}
+      >
+        {navigationLinks.map((item) => (
+          <a
+            key={item.href}
+            href={item.href}
+            aria-current={activeHref === item.href ? "location" : undefined}
+            tabIndex={open ? 0 : -1}
+            onClick={() => setOpen(false)}
+          >
+            {item.label}
+          </a>
+        ))}
+        <button
+          className="golden-mobile-contact"
+          type="button"
+          tabIndex={open ? 0 : -1}
+          onClick={() => {
+            setOpen(false);
+            openContact();
+          }}
+        >
+          Seja nosso cliente <SiteIcon name="arrow-right" className="golden-icon-arrow" />
+        </button>
+        <a
+          href={institutionalLinks.whatsapp}
+          target="_blank"
+          rel="noreferrer noopener"
+          tabIndex={open ? 0 : -1}
+          onClick={() => setOpen(false)}
+        >
+          Falar pelo WhatsApp <SiteIcon name="arrow-up-right" className="golden-icon-arrow" />
+        </a>
+        <SocialLinks mobile open={open} />
+      </nav>
+    </div>
+  );
+}

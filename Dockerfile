@@ -9,6 +9,14 @@ RUN pnpm install --frozen-lockfile
 
 FROM base AS builder
 WORKDIR /app
+ARG NEXT_PUBLIC_SITE_URL=https://goldencontadores.com.br
+ARG SITE_STAGE=staging
+ARG SITE_INDEXING_ENABLED=false
+ARG INSTITUTIONAL_METRICS_CONFIRMED=false
+ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL} \
+    SITE_STAGE=${SITE_STAGE} \
+    SITE_INDEXING_ENABLED=${SITE_INDEXING_ENABLED} \
+    INSTITUTIONAL_METRICS_CONFIRMED=${INSTITUTIONAL_METRICS_CONFIRMED}
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN pnpm build
@@ -37,7 +45,6 @@ ENV GOOGLE_REVIEWS_FILE_PATH=/app/runtime-data/google-reviews.json
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/public ./public
-COPY --from=builder --chown=node:node /app/data ./data
 COPY --from=builder --chown=node:node /app/scripts ./scripts
 COPY --from=builder --chown=node:node /app/google-reviews.ts ./google-reviews.ts
 RUN mkdir -p /app/runtime-data && chown -R node:node /app

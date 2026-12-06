@@ -1,27 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-export type GoogleReview = {
-  authorName: string;
-  authorUrl: string;
-  profilePhotoUrl: string;
-  rating: number;
-  relativePublishTimeDescription: string;
-  text: string;
-  translatedText?: string;
-  publishTime?: string;
-  languageCode?: string;
-};
-
-export type GoogleReviewsPayload = {
-  source?: string;
-  placeName?: string;
-  rating: number;
-  userRatingsTotal: number;
-  fetchedAt?: string;
-  reviews: GoogleReview[];
-};
-
 export type PublicGoogleReview = {
   id: string;
   authorName: string;
@@ -36,31 +15,15 @@ export type PublicGoogleReviewsSnapshot = {
   reviews: PublicGoogleReview[];
 };
 
-type SyncStatus = {
-  status?: "running" | "success" | "failed";
-  fetchedAt?: string;
-  message?: string;
-};
-
 const projectRoot = process.cwd();
 const runtimeFilePath = path.resolve(
+  /* turbopackIgnore: true */
   projectRoot,
   process.env.GOOGLE_REVIEWS_FILE_PATH || "data/google-reviews.json"
 );
-const syncStatusFilePath = path.resolve(
-  path.dirname(runtimeFilePath),
-  process.env.GOOGLE_REVIEWS_SYNC_STATUS_FILE_PATH || "google-reviews.sync-status.json"
-);
-const seedFilePath = path.resolve(projectRoot, "data/google-reviews.seed.json");
 const MAX_GOOGLE_CONTENT_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
-const fallbackPayload: GoogleReviewsPayload = {
-  rating: 0,
-  userRatingsTotal: 0,
-  reviews: []
-};
-
-function readJsonFile<T = GoogleReviewsPayload | SyncStatus>(filePath: string) {
+function readJsonFile<T>(filePath: string) {
   if (!existsSync(filePath)) {
     return null;
   }
@@ -70,22 +33,6 @@ function readJsonFile<T = GoogleReviewsPayload | SyncStatus>(filePath: string) {
   } catch {
     return null;
   }
-}
-
-function isValidGoogleReviewsPayload(payload: GoogleReviewsPayload | null): payload is GoogleReviewsPayload {
-  if (!payload || payload.source !== "google-business-profile-api") {
-    return false;
-  }
-
-  if (!payload.placeName || !payload.fetchedAt) {
-    return false;
-  }
-
-  if (!Array.isArray(payload.reviews) || payload.reviews.length === 0) {
-    return false;
-  }
-
-  return true;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -112,7 +59,6 @@ function validIndividualRating(value: unknown): number | null {
 
 /**
  * Returns only a fresh, public subset of the worker snapshot.
- * Unlike getGoogleReviews(), this never falls back to the versioned demo seed.
  */
 export async function getFreshGoogleReviewsSnapshot(): Promise<PublicGoogleReviewsSnapshot | null> {
   const payload = readJsonFile<Record<string, unknown>>(runtimeFilePath);
@@ -166,20 +112,4 @@ export async function getFreshGoogleReviewsSnapshot(): Promise<PublicGoogleRevie
   }
 
   return { rating, userRatingsTotal, reviews };
-}
-
-export async function getGoogleReviews() {
-  const runtimePayload = readJsonFile<GoogleReviewsPayload>(runtimeFilePath);
-
-  if (isValidGoogleReviewsPayload(runtimePayload)) {
-    return runtimePayload;
-  }
-
-  const syncStatus = readJsonFile<SyncStatus>(syncStatusFilePath);
-
-  if (syncStatus?.status === "failed" || syncStatus?.status === "running" || !syncStatus) {
-    return readJsonFile<GoogleReviewsPayload>(seedFilePath) ?? fallbackPayload;
-  }
-
-  return readJsonFile<GoogleReviewsPayload>(seedFilePath) ?? fallbackPayload;
 }

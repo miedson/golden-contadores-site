@@ -1,128 +1,106 @@
-# Golden Contadores — Design preferences
+# Golden Contadores — design e comportamento institucional
 
-## Approved direction
+## Direção aprovada
 
-- Use Golden Modern as the base for visual evolution. Keep the original homepage and other proposals intact until selected.
-- Preserve the approved Hero exactly: its official gold symbol, starting size and position, proportions, orbital composition, and animation timing stay unchanged.
-- Keep the Hero symbol and the compact header symbol as independent representations of the same brand. Do not move or clone the Hero composition into the header.
-- Keep the page light, editorial, contemporary, and professional. Use the institutional blue more consistently and balance gold as the brand accent.
-- Use moderate geometry: 12px controls, 16px cards, and 20px photos as reusable starting tokens.
-- Preserve real Google review data as a primary credibility signal. Do not invent ratings, counts, or commercial promises.
-- When consecutive sections use different surface colors, assess a subtle full-width color transition that fits the existing spacing. Use it only when it supports the visual narrative; keep intentional high-contrast changes for approved moments.
+- A rota `/` apresenta o site institucional definitivo. Mantenha uma única experiência principal, sem páginas ou seletores de layouts alternativos.
+- Preserve a composição aprovada, os conteúdos, a tipografia, as cores, os ativos oficiais, o comportamento responsivo e as animações. Faça mudanças visuais somente quando houver um pedido explícito.
+- Mantenha a página clara, editorial, contemporânea e profissional, com azul institucional e dourado como acento.
+- Use como referências geométricas 12px para controles, 16px para cartões e 20px para fotografias.
+- Defina cores, superfícies, bordas, fontes, espaçamentos e raios como tokens semânticos. Garanta contraste legível em textos e controles.
+- Avaliações só são prova social quando vêm de um snapshot recente e validado do Google. Não invente depoimentos, notas, quantidades ou promessas comerciais.
 
-## Official identity and assets
+## Identidade e ativos oficiais
 
-- Institutional colors: blue `#041D42`, gray `#808A8E`, white `#FFFFFF`, deep gold `#69481D`, and light gold `#FFF8E5`.
-- The reusable metallic symbol gradient comes from `public/logo_only_dourado.svg`: `#A8844F`, `#D8BE8A`, `#A9844B`, and `#E7D2A3` at the original 0%, 35%, 65%, and 100% stops. Keep the SVG's shape and gradient intact.
-- `public/logo_only_dourado.svg` and `public/logo_only_white.svg` are vector symbol assets. `public/logo.svg` is the same symbol in black. The enhanced circular seal SVGs contain embedded PNGs, not a horizontal wordmark.
-- ONOMA is the primary brand typeface and Montserrat is the secondary typeface. The redesign bundles the OFL-licensed Montserrat Latin variable font locally for the header signature only. No ONOMA font or official horizontal text-signature artwork is available; keep the company name as accessible HTML text and do not describe it as an exact ONOMA wordmark or alter the Hero symbol to compensate.
-- Define brand colors, surfaces, borders, type fallbacks, and radii as semantic CSS tokens. Keep body text at accessible contrast; use the official gray for supporting surfaces and darken it for small text when needed.
+- Cores institucionais: azul `#041D42`, cinza `#808A8E`, branco `#FFFFFF`, dourado profundo `#69481D` e dourado claro `#FFF8E5`.
+- O degradê metálico do símbolo segue os pontos originais do vetor: `#A8844F`, `#D8BE8A`, `#A9844B` e `#E7D2A3`, nas posições 0%, 35%, 65% e 100%. Não altere sua forma ou seus pontos de cor.
+- `public/logo_only_dourado.svg` e `public/logo_only_white.svg` são os símbolos vetoriais. `public/logo.svg` contém o símbolo preto. Os selos circulares aprimorados embutem imagens rasterizadas e não são assinaturas horizontais.
+- ONOMA é a fonte principal da marca e Montserrat é a secundária. O repositório contém a fonte variável Montserrat licenciada localmente. Não há fonte ONOMA nem arte oficial vetorial horizontal disponível; mantenha o nome da empresa como texto HTML acessível.
+- Preserve a fotografia real da equipe e a proporção da imagem. A versão WebP local corresponde à fotografia fornecida e deve ser enquadrada sem alterar pessoas, rostos ou conteúdo.
 
-## Header — approved composition
+## Cabeçalho e Hero
 
-- The rounded floating header uses a near-opaque off-white surface, a fine border, a light shadow, and restrained blur so page text stays quiet behind navigation.
-- At the top on desktop and tablet, the text signature begins at the left edge of a fixed-width brand area with no visible reserved gap. As the Hero leaves the viewport, the 48px vector symbol fades and scales from 0.92 to 1 while the text moves 58px into its final position. A single IntersectionObserver uses 0.42/0.58 visibility thresholds to avoid repeated toggles; CSS transitions keep both parts interruptible and the navigation in place.
-- On mobile, show the compact symbol and text together at all times, with a 40px image box and a 44px text offset. Keep the menu target at least 44px and preserve a stable header height.
-- Keep the Hero composition in normal document flow. The orbital group is not reduced, cloned, overlaid, or transported. The existing three SVG ellipse tracks keep their approved geometry, phases, and 21–33 second cycles; pause them only while the Hero visual is outside the viewport.
-- Preserve the approved 360ms visual continuity, responsive sizes, and header surface. Do not restore physical travel of the Hero mark into the header.
+- O cabeçalho flutuante usa superfície clara quase opaca, borda fina, sombra leve e desfoque contido.
+- No desktop e tablet, o símbolo vetorial de 48px aparece quando o Hero sai da área visível. Ele passa de escala 0,92 a 1 enquanto o nome se desloca 58px para sua posição final. Um único IntersectionObserver usa limites 0,42/0,58 para evitar alternâncias repetidas. As transições CSS permanecem interruptíveis e a navegação não se move.
+- No celular, mantenha símbolo e nome visíveis juntos, caixa do símbolo de 40px e deslocamento do nome de 44px. O botão de menu tem alvo de pelo menos 44px e o cabeçalho conserva altura estável.
+- A composição do Hero fica no fluxo normal do documento. Não reduza, clone, sobreponha ou transporte o conjunto orbital para o cabeçalho. Preserve a geometria aprovada dos três caminhos SVG, as fases e os ciclos de 21 a 33 segundos; pause-os somente quando o visual do Hero estiver fora da tela.
+- Preserve os 360ms de continuidade visual, os tamanhos responsivos e o acabamento do cabeçalho. Não faça o símbolo do Hero viajar fisicamente até o cabeçalho.
+- A mensagem institucional é “Cuidando da contabilidade com excelência, transparência e proximidade, todos os dias.” O título visual percorre continuamente “com excelência.”, “com transparência.”, “com proximidade.” e “todos os dias.” nessa ordem.
+- Mantenha a frase inicial completa no HTML renderizado no servidor e a mensagem integral acessível semanticamente. O trecho visual alternado fica oculto para tecnologias assistivas e não usa `aria-live`.
+- Preserve velocidades de digitação e apagamento de 85ms e 45ms por caractere, pausa de 2.200ms, intervalo de 220ms, largura reservada para “com transparência.” e o cursor aprovado. Pause a digitação quando o Hero sair da tela ou a aba ficar inativa; retome automaticamente. Sob movimento reduzido, mostre a primeira frase completa, sem digitação nem piscar do cursor, e pare as órbitas.
+- Os indicadores atuais são `+250`, `98%`, `24h` e `100%`; permanecem provisórios até confirmação da Golden. Em staging, identifique-os visualmente como provisórios. Em produção, oculte-os até que `INSTITUTIONAL_METRICS_CONFIRMED=true`.
+- Preserve a linha editorial dos indicadores sobre o fundo `#FBFAF6`: uma regra dourada sutil, quatro colunas alinhadas à esquerda no desktop e grade 2×2 em telas menores. Não adicione cartões, divisores verticais ou título acima.
+- Preserve a contagem única na entrada em tela, duração aproximada de 1.400ms, atrasos de 80/100/120ms, entrada de 8px em 300ms, largura estável dos números e conteúdo final sem JavaScript. Não anime os indicadores continuamente.
+- A navegação usa texto de 14px no desktop amplo e 13px no desktop médio. O estado padrão é neutro; hover em dispositivos compatíveis usa dourado e elevação de 1px. Marque a seção ativa com azul, largura estável e `aria-current="location"`. No CTA, mova somente a seta diagonal. Preserve o menu móvel atual e seu alvo de 44px.
 
-## Golden Modern — approved Header and Hero
+## Ordem e conteúdo das seções
 
-- The Header and Hero composition is approved: preserve the signature, menu, floating behavior, brand transition, symbol, orbital geometry, typography, colors, dimensions, spacing, buttons, subtitle, and integrated editorial indicators.
-- The institutional message is “Cuidando da contabilidade com excelência, transparência e proximidade, todos os dias.” The visual title cycles indefinitely through “com excelência.”, “com transparência.”, “com proximidade.”, and “todos os dias.” in that order. Keep the initial phrase complete in server-rendered HTML, the full message available semantically, and the changing visual line hidden from assistive technology without `aria-live`.
-- Preserve the typing and erase speeds (85ms and 45ms per character), 2,200ms phrase hold, 220ms gap, reserved width for “com transparência.”, and the approved cursor. Pause typing when the Hero leaves the viewport or the tab becomes inactive; resume automatically. The three orbital tracks continue at their approved phases and 21–33 second cycles, pausing only while outside the viewport. Do not add a Hero pause control. Under reduced motion, show the first full phrase without typing or cursor blink and stop the orbital animation.
-- Keep the four current indicators in an editorial surface that continues the Hero's `#fbfaf6` background: one fine, low-contrast gold rule, four left-aligned desktop columns, and a two-by-two grid on narrower screens. Use institutional blue for values, deep gold for prefixes and suffixes, tabular numerals, and legible neutral descriptions. Do not add a card, vertical dividers, or a title above the row.
-- Preserve the one-time count and stagger on viewport entry (about 1,400ms, 80/100/120ms stagger), the 8px rise and 300ms entrance, stable number widths, reduced-motion behavior, and final values in no-JavaScript output. Do not add continuous motion to the indicators.
-- Keep the current indicators (+250, 98%, 24h, 100%) provisional and unverified. Golden must confirm every value before publication; if confirmation is unavailable, remove the indicators from the published site. Do not add other commercial claims.
-- Remove Google review presentation from the Hero only. Keep the Google integration, synchronized data, cache, worker, and dedicated reviews section intact.
-- Keep modern navigation text at 14px on wide desktop and 13px on medium desktop, neutral by default, gold on hover with a 1px rise on hover-capable pointers. Track the active section with blue text and a stable reserved text width; expose it as `aria-current="location"`. Move only the diagonal arrow in the header CTA on hover. Keep the current mobile menu and its 44px touch target.
+Mantenha a narrativa nesta ordem: Hero e indicadores, Atendimento e Tecnologia, Sobre a Golden, Avaliações, Soluções, especialização em Odontologia, Contato e rodapé.
 
-The Header and Hero visuals are consolidated and must not receive further visual changes without an explicit request.
+### Atendimento e Tecnologia
 
-## Golden Modern — atendimento e tecnologia
+- Fica logo após o Hero e os indicadores, antes de Sobre a Golden. Use o título editorial “CONECTADOS COM VOCÊ”, o texto “Mais facilidade. / Mais perto de você.” e a frase de apoio aprovada.
+- Mantenha a composição compacta e clara com grade Bento assimétrica: cartão do aplicativo azul ocupando duas linhas, WhatsApp em verde suave `#E9F0E9` e área do cliente em `#F0EBDF`.
+- URLs aprovadas: App Store `https://apps.apple.com/br/app/golden-contadores/id6762212886`, Google Play `https://play.google.com/store/apps/details?id=br.com.nibo.customer.golden.app&hl=pt_BR`, área do cliente `https://passport.nibo.com.br/Account/Login` e WhatsApp `https://wa.me/5598981790800`. A área do cliente aponta diretamente para o login.
+- Mantenha as URLs institucionais em `components/site-data.ts`. Use os selos locais oficiais das lojas sem alterar arte, proporção ou área de respiro.
+- A mensagem de WhatsApp é uma representação conceitual. Não acrescente status, horário, avatar, equipe, tempo de resposta ou recursos da plataforma que não foram confirmados. O sistema Controle Fiscal interno não é um produto para clientes.
+- Faça a entrada única de título, cartões e telefone com opacidade e transformação. Respeite movimento reduzido e mantenha conteúdo visível sem JavaScript.
 
-- Place Atendimento e Tecnologia immediately after the Hero and its institutional indicators, before Sobre a Golden. Keep the narrative order: identity, service channels, people, reputation, solutions.
-- Use the editorial heading “CONECTADOS COM VOCÊ”, “Mais facilidade. / Mais perto de você.” and the approved supporting sentence. Keep the section compact and white, with a soft transition from the Hero's `#fbfaf6` surface.
-- Use an asymmetric Bento Grid: the `#041D42` app card spans two rows; WhatsApp uses a soft `#E9F0E9`; Área do cliente uses `#F0EBDF`. Keep blue localized to the app card and institutional type.
-- The application links are `https://apps.apple.com/br/app/golden-contadores/id6762212886` and `https://play.google.com/store/apps/details?id=br.com.nibo.customer.golden.app&hl=pt_BR`. The client area is `https://passport.nibo.com.br/Account/Login`; send visitors directly to this URL without OAuth parameters or an embedded login.
-- Reuse the configured WhatsApp channel `https://wa.me/5598981790800`. Keep all official channel URLs in `institutionalLinks` for future Header and Footer reuse.
-- Keep the existing WhatsApp message as a single dark-green bubble (`#145440`) with a small upper-right tail, pale-green sender label, and white copy. Do not add chat status, timestamps, avatars, or extra conversation chrome.
-- Use local store badges from Apple's localized marketing tools and Google's localized Play badge. Preserve the supplied artwork, ratio, clear space, and legibility. The phone uses a public App Store capture with no client names or account data; do not fabricate screens or expose personal or financial information.
-- Keep WhatsApp and client-area graphics conceptual. Do not invent service status, staff, response times, or platform features. Never present the internal Controle Fiscal system as a client product.
-- Animate the heading, cards, and phone once on viewport entry with transform and opacity only. Keep the composition still afterward, respect reduced motion, and leave all content visible without JavaScript.
+### Sobre a Golden
 
-- Keep commercial contact actions global and outside Atendimento e Tecnologia: use the shared contact dialog and WhatsApp channel. Do not add a fixed bottom contact bar or form fields to this section.
+- Use a grade principal: título “SOBRE A GOLDEN” e “Mais que números. / Pessoas que cuidam.” à esquerda no desktop; empilhe o conteúdo em telas estreitas.
+- Preserve os valores simples, sem numeração ou cartões: Proximidade — “Entendemos a realidade da sua empresa.”; Excelência — “Responsabilidade em cada entrega.”; Transparência — “Clareza para decisões mais seguras.”
+- Use ícones de linha nativos, títulos azuis e descrições neutras legíveis. Preserve a fotografia fornecida e seu enquadramento não destrutivo: cerca de 2,4:1 no desktop, 16:9 no tablet e a proporção original próxima de 4:3 no celular, mantendo todos os rostos visíveis.
+- A seção permanece branca. A transição suave do Hero para branco acontece no início de Atendimento e Tecnologia. Não adicione separadores.
+- Anime título, fotografia e valores uma única vez com opacidade e deslocamento de 8px. Respeite movimento reduzido e mantenha o conteúdo disponível sem JavaScript.
 
-## About a Golden — human editorial direction
+### Avaliações
 
-- Use the main site grid. On desktop, place “SOBRE A GOLDEN” and “Mais que números. / Pessoas que cuidam.” at left, with the approved short introduction at right; stack them on narrower screens.
-- Keep the first title line institutional blue and the second deep gold, using the approved type family. Use no typing animation.
-- Keep values simple and unnumbered: Proximidade — “Entendemos a realidade da sua empresa.”; Excelência — “Responsabilidade em cada entrega.”; Transparência — “Clareza para decisões mais seguras.” Use discreet native line icons, stronger blue titles, and legible neutral descriptions without cards or shadows.
-- Preserve the supplied `public/team-golden.jpg` as the treated source photograph (1824×1376). Golden Modern serves a byte-identical `.webp` copy so the media type matches the file and Next.js does not reuse the previous image cache. Preserve the real people and content; do not regenerate, retouch faces, or distort proportions. Frame the group non-destructively at about 2.4:1 on desktop, 16:9 on tablet, and the full near-4:3 source on mobile. Position the crop to keep every face visible and reduce excess ceiling and foreground furniture.
-- Keep Sobre a Golden white after Atendimento e Tecnologia; the Hero-to-white transition belongs at the top of Atendimento e Tecnologia. Do not add a separator or extra section.
-- Keep only one-time, subtle opacity and 8px vertical entrance motion for the heading, photo, and values. Respect reduced motion and keep all content visible without JavaScript.
+- Posicione as avaliações após Sobre a Golden. Mantenha `#avaliacoes` como âncora direta, fora do menu principal. Durante essa seção, preserve como ativa a seção anterior até Soluções.
+- Use a superfície editorial clara aprovada: fundo `#F8F6F0`, cartões brancos, títulos e autores em `#041D42`, destaque em `#69481D`, estrelas em `#B18A45` e bordas `#E6E0D5`.
+- Leia somente um snapshot recente e validado do worker Google. Nunca use dados de demonstração como fallback público. Mantenha atribuição ao Google, ordem original e distinção entre o total do perfil e os comentários retornados.
+- Se o snapshot estiver ausente, inválido ou expirado, mostre um estado vazio elegante. Exemplos sintéticos só podem aparecer em desenvolvimento, claramente identificados como demonstração, sem notas ou quantidades inventadas apresentadas como reais.
+- Não exiba conteúdo vencido ou indisponível. Respeite o limite de armazenamento temporário de 30 dias, renderize textos como texto, valide campos e links, omita autor ou nota ausentes e não busque fotos de avaliadores em hosts externos.
+- O worker solicita até 24 avaliações ordenadas por atualização. A página só apresenta registros retornados pelo snapshot; não fabrique nem reordene avaliações para preencher uma linha.
+- Use duas linhas em movimento oposto somente quando existirem avaliações distintas e largura medida suficiente para um ciclo contínuo sem repetição simultânea. Cópias visuais são inertes e ficam ocultas para tecnologia assistiva. Pause ao passar o cursor, ao focar e quando um detalhe estiver aberto; suspenda fora da tela ou com a aba inativa e retome sem reiniciar o movimento.
+- Preserve velocidades de 132s e 144s, máscara, movimento de entrada, pausas de leitura e ciclos contínuos. Em movimento reduzido e em telas móveis, ofereça conteúdo estático, rolável manualmente e em ordem. O celular usa uma única linha com encaixe de rolagem. Texto longo abre em diálogo acessível sem alterar a altura do cartão.
+- O botão final leva ao endereço atual do Google Maps; não adicione convite para solicitar avaliações.
+- Faça a passagem da superfície branca para a seção quente e de volta para Soluções com degradês suaves dentro dos espaçamentos existentes. Não use faixa azul ou divisor decorativo.
 
-The About composition was visually approved and consolidated in the dedicated worktree checkpoint.
-- Keep the four current indicators in an editorial surface that continues the Hero's `#fbfaf6` background: one fine, low-contrast gold rule, four left-aligned desktop columns, and a two-by-two grid on narrower screens. Use institutional blue for values, deep gold for prefixes and suffixes, tabular numerals, and legible neutral descriptions. Do not add a card, vertical dividers, or a title above the row.
-- Preserve the one-time count and stagger on viewport entry (about 1,400ms, 80/100/120ms stagger), the 8px rise and 300ms entrance, stable number widths, reduced-motion behavior, and final values in no-JavaScript output. Do not add continuous motion to the indicators.
-- Keep the current indicators (+250, 98%, 24h, 100%) provisional and unverified. Golden must confirm every value before publication; if confirmation is unavailable, remove the indicators from the published site. Do not add other commercial claims.
-- Use stronger institutional-blue surfaces only where the content gives them a clear narrative role, including the company, team, customer reputation, dentistry specialization, or commercial calls to action.
-- Remove Google review presentation from the Hero only. Keep the Google integration, synchronized data, cache, worker, and dedicated reviews section intact.
-- Keep modern navigation text at 14px on wide desktop and 13px on medium desktop, neutral by default, gold on hover with a 1px rise on hover-capable pointers. Track the active section with blue text and a stable reserved text width; expose it as `aria-current="location"`. Move only the diagonal arrow in the header CTA on hover. Keep the current mobile menu and its 44px touch target.
+### Soluções e Odontologia
 
-The editorial indicators and bounded title animation are experiments pending visual evaluation. The Hero and header composition remain approved.
+- Mantenha quatro categorias editoriais de navegação: Começar, Crescer, Gerenciar e Regularizar. Preserve os dez serviços e todos os dados compartilhados em `components/solutions/solution-data.ts`.
+- O painel de detalhes tem duas colunas e mostra um serviço expandido por vez. Preserve resumos visíveis e a altura natural do conteúdo; faça uma transição curta ao alternar categorias.
+- Mantenha a especialização em Odontologia logo após Soluções. Ela é parte do atendimento a empresas de vários setores e não deve sugerir que a Golden atende somente clínicas odontológicas.
+- Use o título azul e dourado, composição em duas colunas no desktop, imagem local quadrada, benefícios compactos, CTA contextual e três diferenciais integrados. A fotografia é ilustrativa, não deve ser descrita como clínica cliente da Golden.
+- Os benefícios e descrições comerciais permanecem sujeitos à confirmação da Golden. Não acrescente clientes, credenciais, economia, depoimentos ou garantias de resultado tributário.
+- Use quatro ilustrações SVG locais distintas para Começar, Crescer, Gerenciar e Regularizar. O Hero é a única composição orbital. Anime cada ilustração quando sua categoria for selecionada e desative o movimento sob preferência reduzida.
+- Preserve ícones Lucide locais em `public/icons/lucide/`, com viewBox 24×24, traço nativo de 2px, junções e extremidades arredondadas e cor herdada. Mantenha o aviso ISC junto aos arquivos.
 
-## Golden Modern — evaluations and trust
+### Contato e rodapé
 
-- Position Google reviews immediately after the approved About section. Keep `#avaliacoes` as a direct anchor, but omit it from the primary menu; retain the preceding active menu item while the visitor passes through reviews.
-- The full-width institutional-blue review surface was rejected. Use the approved light editorial direction: `#F8F6F0` section, white cards, `#041D42` titles and author names, `#69481D` editorial emphasis, `#B18A45` stars, and `#E6E0D5` borders. Keep the palette locally scoped.
-- Read only a fresh Google Business Profile worker snapshot. Never substitute the versioned seed for public rating, total count, or review text. Keep Google attribution, source order, original review text, and the distinction between total profile reviews and individual returned reviews. Do not expose credentials or unused payload fields.
-- Keep the local `?data=worst` preview development-only and label every synthetic score, count, and review; never use fixtures as public fallback data.
-- The existing worker requests up to 24 reviews ordered by update time. The mural can only show individual reviews returned in that snapshot; do not manufacture or reshuffle reviews to fill a line.
-- Use two opposite marquee lines only when distinct reviews and measured width can sustain a seamless loop without showing the same review twice at once. Keep visual copies inert and hidden from assistive technology. Pause on hover or focus, suspend outside the viewport and when the tab is hidden, and resume from the current position without resetting the loop.
-- Preserve the existing continuous speeds (132s and 144s), direction, entry motion, masking, focus and reading pauses, and seamless loops. Visual refinement must not turn the desktop mural into a static list or conventional carousel.
-- Under reduced motion and on mobile, provide static, manually scrollable content. Mobile uses one ordered, snap-scrolling line so every returned review remains available. Open long text in an accessible dialog without changing card height.
-- Show no unavailable or expired snapshot data. Keep cached Google content temporary and within Google's 30-day storage limit. Render review strings as text, validate fields and links, omit absent authors and ratings, and do not fetch reviewer photos from external hosts.
-- Keep the existing review integration and update worker separate from page visits. Keep the final Google action linked to the existing Maps URL; do not add a request-review CTA.
-- Blend the white About section into the warm review surface and return to the existing light Solutions surface with subtle transitions inside section spacing. Do not use a full-width blue transition or a separate decorative divider.
+- Use um único diálogo de contato em `components/contact/ContactDialog.tsx` para cabeçalho, Hero, serviços e demais CTAs. Mantenha `components/contact/contact-flow.ts` e os dados dos serviços como fonte comum de contexto e motivos.
+- O formulário é demonstrativo até haver integração real aprovada. Não transmita, salve ou registre dados pessoais. Desative o envio no build de produção e explique claramente a indisponibilidade; nenhuma tela deve confirmar uma solicitação real.
+- Mantenha o aviso de demonstração e não invente URL para política de privacidade. Uma URL confirmada deve existir antes de qualquer captação real.
+- Use somente o número institucional configurado em `components/site-data.ts`; confirme-o antes da publicação oficial. O contato direto por WhatsApp permanece separado do formulário.
+- Cabeçalho e rodapé usam destinos oficiais de redes sociais em links externos acessíveis, abertos com proteção de nova aba. Não incorpore feeds ou outras integrações externas pendentes.
+- A seção final “Grandes parcerias começam com uma conversa” oferece duas ações: diálogo de contato e WhatsApp. Preserve o espaçamento aprovado entre os botões e o rodapé.
+- O fechamento do contato termina na cor de fundo natural da seção. O rodapé começa diretamente em azul institucional sólido `#041D42`, sem degradê, sombra, linha ou faixa entre eles. Preserve os degradês suaves já aprovados entre seções claras.
+- No rodapé, mantenha símbolo branco, links confirmados de redes, contato, navegação, área do cliente e aplicativos. Atualize o ano automaticamente e omita dados legais ou de contato sem destino ou valor confirmado.
 
-## Motion, access, and performance
+## Movimento, acessibilidade e desempenho
 
-- Motion should explain continuity or state. Keep the symbol still, orbit paths subtle, and content readable.
-- Respect keyboard focus and touch targets. Decorative SVG and the moving composition are hidden from assistive technology; the header link names the company.
-- Prefer CSS, SVG, transform, opacity, and browser observers. Do not add animation dependencies, update React state per frame, or animate layout dimensions. The counter may update its four text nodes in one `requestAnimationFrame` loop.
-- Under `prefers-reduced-motion`, stop continuous orbits and remove the header's scale and position transitions while retaining its usable states. Make the surface opaque when reduced transparency is requested.
-- The moving reviews mural pauses on hover/focus and while a detail dialog is open, suspends offscreen or when the tab is hidden, and falls back to static scrollable content under reduced motion and on coarse pointers. Keep a compact pause/resume action in the review toolbar available on hover or keyboard focus for WCAG 2.2.2; it stays visually absent at rest. Do not add permanent playback controls to approved compositions. Keep the approved Hero loops infinite while visible and stop them when hidden, offscreen, or reduced motion requires it.
-- Maintain smooth touch and sticky behavior on mobile. Browser emulation checks layout; confirm touch and safe-area behavior on real hardware before treating mobile motion as final.
+- Use movimento para explicar continuidade ou estado. Mantenha o símbolo estável, órbitas discretas e texto legível.
+- Respeite foco de teclado, alvos de toque, áreas seguras e movimento reduzido. SVGs decorativos e composição móvel ficam ocultos para tecnologias assistivas; o link do cabeçalho identifica a empresa.
+- Prefira CSS, SVG, `transform`, opacidade e observadores do navegador. Não adicione dependências de animação, atualizações de estado React por quadro ou animações de dimensões de layout.
+- Sob `prefers-reduced-motion`, pare órbitas contínuas, remova transições de escala e posição do cabeçalho e preserve os estados funcionais. Sob transparência reduzida, torne a superfície opaca.
+- O mural pausa ao foco e hover, quando o diálogo de detalhe abre, fora da tela ou quando a aba está oculta. Em dispositivos sem movimento e sob movimento reduzido, use apresentação estática. Mantenha ação compacta para pausar e retomar disponível ao hover ou foco, sem controle permanente visível em repouso.
+- Mantenha rolagem e comportamento sticky suaves no celular. Emulação de navegador valida o layout; o comportamento tátil e de área segura deve ser conferido em aparelho físico antes de ser considerado final.
 
-## Golden Modern — refinement system
+## Estrutura e publicação
 
-- Progressive Scroll Reveal is centralized in `app/prototypes/modern/ModernScrollReveal.tsx` and uses `IntersectionObserver` with CSS opacity and a 14px vertical offset over 480ms. Reveal grouped content once, stagger related items by 65ms, and leave server-rendered content visible until JavaScript successfully enables the observer. Apply no exit transition when preparing pending content; animate only its reveal. Hash targets, browser history, visible content, and keyboard focus must reveal their content; reduced motion reveals everything without movement.
-- Keep the Hero and Header out of Scroll Reveal. Their approved first paint, signature, typing loop, and orbit composition remain unchanged. Measure the floating Header's visible bottom edge and share its anchor offset across Golden Modern sections. Keep menu order aligned with section order; reviews stay outside the menu and retain the preceding active section until Solutions.
-- Centralize Golden Modern surface colors and full-width transition gradients in the root CSS tokens. Keep the Hero and indicators on `#FBFAF6`, About and Solutions white, reviews on `#F8F6F0`, and preserve each surface's approved local palette. Use a transition only where adjacent sections change color.
-- Functional and institutional line icons use the local Lucide SVG assets in `public/icons/lucide/`: a shared 24×24 viewBox, native 2px stroke, rounded joins and caps, and inherited color. Keep their ISC notice with the assets. Use dedicated SVG compositions for editorial illustrations. Keep official brand marks and supplied app-store badges in their approved brand forms and proportions.
-- The contact panel uses the official gold symbol SVG and the same accessible HTML signature as the approved Header. The repository has no standalone horizontal vector wordmark; the enhanced seal SVGs embed raster artwork and are not a horizontal logo. Do not distort or present the seal as a wordmark. Keep the modal's decorative geometry separate from the signature and omit fictitious form-step indicators.
-- The solutions showcase uses four editorial category cards, a two-column detail panel, visible service summaries, and one expanded service at a time. Keep each panel at its natural content height; briefly bridge height changes when switching categories to avoid a jarring shift. Keep all ten service records and the shared contact context.
-
-## Golden Modern — solutions and global contact
-
-- Keep the solutions showcase after evaluations, organized into the four journey tabs Começar, Crescer, Gerenciar, and Regularizar. Preserve all ten current services and present dentistry as its own editorial specialization immediately afterward.
-- Use one shared contact dialog from the Header, Hero, solution details, and “Outras soluções.” Keep service IDs and reason options centralized in `app/prototypes/modern/solution-data.ts`; retain the request origin for a future integration.
-- The current form is a local demonstration only: it does not send, persist, or log personal data, and its submit action stays disabled in production until a real integration is ready. Keep the explicit demonstration notice and do not represent it as a delivered lead.
-- Use a single configurable institutional WhatsApp number from `institutionalContact` in `components/site-data.ts`; the current number is `+55 98 98179-0800` and must be confirmed before publication. Keep direct WhatsApp contact independent from the form dialog.
-- The repository has no valid Privacy Policy URL. Keep the notice without an invented link and add a confirmed policy URL before real lead collection or publication of that flow.
-- Header social links use the official Instagram, Facebook, and LinkedIn destinations, with accessible SVG links opening in a protected new tab. Keep them in the desktop Header and expanded mobile menu; do not add a fixed contact bar.
-- Keep the closing contact invitation centered and give visitors two separate paths: the shared contact dialog for a callback request, and the institutional WhatsApp link for direct conversation.
-- Use the institutional blue `#041D42` as the Golden Modern Footer surface, with the white symbol, confirmed social/contact/navigation links, official client and app links, and an automatically updated copyright year. Omit legal or contact details without a confirmed destination or value.
-
-## Golden Modern — dentistry specialization
-
-- Place the dentistry specialization directly after Nossas Soluções. Keep the editorial title blue and deep gold, the two-column desktop composition, a square local photograph, compact benefit list, contextual shared contact action, and three integrated differentiators.
-- Present dentistry as an important specialization within Golden's broader service to businesses across sectors; do not imply that Golden serves only dental businesses. The Golden Modern proposal does not include a separate market coverage section after dentistry.
-- The supplied dentistry image is an illustrative segment image. Preserve its composition and colors, keep it local and square, and never describe it as a Golden client clinic.
-- Keep the benefit statements as proposed service descriptions pending Golden's confirmation before publication. Do not add client counts, credentials, savings, testimonials, or guaranteed tax results.
-- Keep the contact CTA in the shared dialog and preselect the centralized dentistry reason while preserving the user's ability to change it. Keep form validation and demonstration-only behavior.
-- Use four cohesive, local SVG illustrations for Começar, Crescer, Gerenciar, and Regularizar. Favor filled modular geometry and distinct concepts; keep the Hero as the only orbital composition. Animate each illustration once when its category is selected and disable movement under reduced-motion preferences.
-- Keep line icons from the local Lucide SVG family at 24×24 with consistent stroke, caps, joins, and optical alignment. Use users-round for proximity, award for excellence, eye for transparency, user-round for human service, message-circle for conversation, and handshake for partnership; preserve official external brand marks.
-- Reuse the established surface tokens for the reviews-to-solutions transition. Keep Solutions and dentistry white, then dissolve directly from dentistry into the soft closing contact invitation using the existing section spacing.
-- Dissolve the warm review surface into white inside the existing bottom padding with one continuous background gradient; do not stack an opaque layer over the exit gradient or add a separate band.
+- Componentes institucionais ficam em `components/site`, `hero`, `sections`, `contact`, `motion`, `icons`, `solutions` e `ui`. Estilos da página ficam em `app/site.css`; estilos globais básicos ficam em `app/globals.css`.
+- Mantenha o Next.js atual até que uma migração seja planejada e aprovada. Não adicione dependências ou infraestrutura sem necessidade demonstrada.
+- O site consome o snapshot de avaliações local. A sincronização externa continua isolada no worker e não é executada por visitas à página.
+- Para avaliação em staging, configure no build `SITE_STAGE=staging`, `SITE_INDEXING_ENABLED=false` e `INSTITUTIONAL_METRICS_CONFIRMED=false`. A configuração padrão mantém indexação desligada e emite `X-Robots-Tag: noindex, nofollow`.
+- Para produção, habilite indexação somente após confirmar domínio e conteúdo institucional. Mantenha indicadores ocultos até serem verificados.
+- Credenciais Google pertencem somente ao ambiente protegido do worker e nunca a variáveis `NEXT_PUBLIC_*` ou ao código entregue ao navegador.

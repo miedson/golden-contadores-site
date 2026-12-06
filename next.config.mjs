@@ -2,36 +2,18 @@
 const nextConfig = {
   output: "standalone",
   devIndicators: false,
+  async headers() {
+    if (process.env.SITE_INDEXING_ENABLED === "true") return [];
+
+    return [
+      {
+        source: "/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }]
+      }
+    ];
+  },
   experimental: {
     cpus: 1
-  },
-  images: {
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "images.unsplash.com"
-      },
-      {
-        protocol: "https",
-        hostname: "images.pexels.com"
-      },
-      {
-        protocol: "https",
-        hostname: "lh3.googleusercontent.com"
-      },
-      {
-        protocol: "https",
-        hostname: "lh4.googleusercontent.com"
-      },
-      {
-        protocol: "https",
-        hostname: "lh5.googleusercontent.com"
-      },
-      {
-        protocol: "https",
-        hostname: "lh6.googleusercontent.com"
-      }
-    ]
   }
 };
 

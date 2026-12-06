@@ -17,14 +17,11 @@ export const institutionalLinks = {
 export const site = {
   name: "Golden Contadores",
   phone: institutionalContact.whatsappComercialNumber,
-  servicePhone: institutionalContact.whatsappServiceNumber,
   email: "atendimento@goldencontadores.com.br",
-  whatsappHref: institutionalLinks.whatsapp,
-  address: "São Luís - MA",
-  ctaLabel: "Falar com um especialista"
+  address: "São Luís - MA"
 };
 
-export const socialLinks = [
+export const institutionalSocialLinks = [
   {
     name: "Instagram",
     href: "https://www.instagram.com/golden.contadores/"
@@ -32,23 +29,11 @@ export const socialLinks = [
   {
     name: "Facebook",
     href: "https://www.facebook.com/golden.contadores/"
-  }
-];
-
-export const modernSocialLinks = [
-  ...socialLinks,
+  },
   {
     name: "LinkedIn",
     href: "https://www.linkedin.com/in/golden-contadores-013246339/"
   }
-];
-
-export const navItems = [
-  { href: "#inicio", label: "Início" },
-  { href: "#solucoes", label: "Soluções" },
-  { href: "#diferenciais", label: "Diferenciais" },
-  { href: "#equipe", label: "Equipe" },
-  { href: "#contato", label: "Contato" }
 ];
 
 export const services = [
@@ -128,34 +113,3 @@ export const moreServicesCard = {
   title: "Outras soluções",
   text: "Entre em contato com a Golden e conheça outras soluções contábeis, fiscais e societárias desenhadas para a rotina da sua empresa."
 };
-
-export const stats = [
-  { value: "+250", label: "empresas atendidas" },
-  { value: "98%", label: "retenção de clientes" },
-  { value: "24h", label: "prazo médio de retorno" },
-  { value: "100%", label: "foco em conformidade" }
-];
-
-export const sectors = [
-  "Comércio e varejo",
-  "Serviços e agências",
-  "Saúde e clínicas",
-  "Tecnologia e infoprodutos",
-  "Construção e engenharia",
-  "Transportes e logística"
-];
-
-export const pillars = [
-  {
-    title: "Leitura real da operação",
-    text: "Entendemos a rotina da empresa para organizar o que impacta caixa, tributos, folha e tomada de decisão."
-  },
-  {
-    title: "Ritmo de atendimento próximo",
-    text: "Acompanhamento frequente, retorno ágil e menos ruído entre empresário, financeiro e contabilidade."
-  },
-  {
-    title: "Base para crescer com controle",
-    text: "Processos, indicadores e disciplina operacional para a empresa evoluir sem perder clareza."
-  }
-];
