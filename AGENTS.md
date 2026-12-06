@@ -25,3 +25,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - The intended direction is static HTTP delivery with the reviews worker kept independent. Treat serving a sanitized public reviews snapshot, daily updates without rebuilding the site, and the related cache and fallback design as goals to validate, not implemented architecture.
 - Preserve the established commercial guidance for dentistry and service to companies across all sectors. Carry forward security fixes already made on `main` when planning future migration work.
 - Before building or changing UI, read `DESIGN.md`.
+
+## Generated validation output
+
+- Do not version generated test, audit, or visual-validation artifacts. Store them in ignored output directories; keep only intentional reference fixtures required by tests under version control.

@@ -26,6 +26,11 @@ Thumbs.db
 # coverage
 coverage
 
+# generated test, audit, and visual-validation output
+/artifacts/*
+!/artifacts/reference-fixtures/
+!/artifacts/reference-fixtures/**
+
 # typescript
 *.tsbuildinfo
 runtime-data

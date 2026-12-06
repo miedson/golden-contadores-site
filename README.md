@@ -75,7 +75,7 @@ O Compose envia essas opções para o build Docker e para o processo em execuç�
 
 Com `SITE_INDEXING_ENABLED=false`, o HTML recebe `noindex`, as respostas HTTP incluem `X-Robots-Tag: noindex, nofollow`, `robots.txt` bloqueia a indexação e o sitemap não lista URLs. A opção padrão também é `false`.
 
-Para uma futura publicação oficial, use `SITE_STAGE=production` e habilite `SITE_INDEXING_ENABLED=true` somente após configurar o domínio oficial. Os indicadores são omitidos em produção enquanto `INSTITUTIONAL_METRICS_CONFIRMED` não for `true`; no staging, aparecem identificados como provisórios.
+Para uma futura publicação oficial, use `SITE_STAGE=production` e habilite `SITE_INDEXING_ENABLED=true` somente após configurar o domínio oficial. Os indicadores são omitidos em produção enquanto `INSTITUTIONAL_METRICS_CONFIRMED` não for `true`. No staging, aparecem sem aviso de status na interface; confirme os valores internamente antes da publicação oficial.
 
 ## Deploy com Coolify
 

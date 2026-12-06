@@ -10,7 +10,7 @@ const indicators = [
 ];
 const staggerDelays = [0, 80, 180, 300] as const;
 
-export function InstitutionalMetrics({ provisional }: { provisional: boolean }) {
+export function InstitutionalMetrics() {
   const panelRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -105,11 +105,6 @@ export function InstitutionalMetrics({ provisional }: { provisional: boolean }) 
           </div>
         ))}
       </div>
-      {provisional ? (
-        <p className="golden-indicators-note">
-          Indicadores provisórios para avaliação interna. Confirmar com a Golden antes da publicação.
-        </p>
-      ) : null}
     </div>
   );
 }

@@ -83,7 +83,7 @@ export function HomePage({
         {showMetrics ? (
           <section className="golden-indicators-section" aria-label="Indicadores da Golden">
             <div className="golden-section">
-              <InstitutionalMetrics provisional={!metricsConfirmed} />
+              <InstitutionalMetrics />
             </div>
           </section>
         ) : null}
