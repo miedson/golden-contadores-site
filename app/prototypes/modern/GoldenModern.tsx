@@ -44,7 +44,7 @@ export function GoldenModern({
           </p>
           <div className="modern-hero-actions">
             <ModernContactTrigger className="proposal-button modern-contact-trigger" request={{ origin: "hero" }}>
-              Falar com um especialista <ModernIcon name="arrow-up-right" className="modern-icon-arrow" />
+              Vamos conversar <ModernIcon name="arrow-up-right" className="modern-icon-arrow" />
             </ModernContactTrigger>
             <a className="text-link" href="#solucoes">Explorar soluções <ModernIcon name="arrow-down" className="modern-icon-arrow" /></a>
           </div>
@@ -67,6 +67,7 @@ export function GoldenModern({
           appStore: institutionalLinks.appStore,
           googlePlay: institutionalLinks.googlePlay,
           whatsapp: institutionalLinks.whatsapp,
+          whatsappService: institutionalLinks.whatsappService,
           customerArea: institutionalLinks.customerArea
         }}
       />
@@ -114,10 +115,10 @@ export function GoldenModern({
       <ModernSolutions />
       <ModernDentistry />
 
-      <section className="proposal-section modern-contact modern-contact--closing" id="contato" aria-labelledby="modern-contact-title">
+      <section className="proposal-section modern-contact modern-contact--closing" id="contato" aria-labelledby="modern-contact-closing-title">
         <div className="modern-contact-copy" data-scroll-reveal>
           <Eyebrow>Vamos conversar</Eyebrow>
-          <h2 id="modern-contact-title">
+          <h2 id="modern-contact-closing-title">
             <span>Grandes parcerias começam</span>
             <em>com uma conversa.</em>
           </h2>
@@ -129,7 +130,7 @@ export function GoldenModern({
               className="modern-contact-primary"
               request={{ origin: "contact-section" }}
             >
-              Falar com um especialista
+              Dê o próximo passo
               <ModernIcon name="arrow-up-right" className="modern-icon-arrow" />
             </ModernContactTrigger>
           </div>

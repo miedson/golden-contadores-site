@@ -1,11 +1,13 @@
 export const institutionalContact = {
-  whatsappNumber: "+55 98 98179-0800"
+  whatsappComercialNumber: "+55 98 98179-0800",
+  whatsappServiceNumber: "559833047228"
 };
 
-const whatsappDigits = institutionalContact.whatsappNumber.replace(/\D/g, "");
+const whatsappDigits = (whatsappNumber: string) => whatsappNumber.replace(/\D/g, "");
 
 export const institutionalLinks = {
-  whatsapp: `https://wa.me/${whatsappDigits}`,
+  whatsapp: `https://wa.me/${whatsappDigits(institutionalContact.whatsappComercialNumber)}`,
+  whatsappService: `https://wa.me/${whatsappDigits(institutionalContact.whatsappServiceNumber)}`,
   appStore: "https://apps.apple.com/br/app/golden-contadores/id6762212886",
   googlePlay: "https://play.google.com/store/apps/details?id=br.com.nibo.customer.golden.app&hl=pt_BR",
   customerArea: "https://passport.nibo.com.br/Account/Login",
@@ -14,7 +16,8 @@ export const institutionalLinks = {
 
 export const site = {
   name: "Golden Contadores",
-  phone: institutionalContact.whatsappNumber,
+  phone: institutionalContact.whatsappComercialNumber,
+  servicePhone: institutionalContact.whatsappServiceNumber,
   email: "atendimento@goldencontadores.com.br",
   whatsappHref: institutionalLinks.whatsapp,
   address: "São Luís - MA",

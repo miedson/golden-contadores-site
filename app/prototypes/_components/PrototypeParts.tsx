@@ -20,7 +20,6 @@ import { ProposalMenu } from "./ProposalMenu";
 import { ReviewWall } from "./ReviewWall";
 import { ModernContactTrigger } from "../modern/ModernContactTrigger";
 import { ModernSocialIcon } from "../modern/ModernIcon";
-import { ModernMotionControl } from "../modern/ModernMotionControl";
 
 const navLinks = [
   { href: "#inicio", label: "Início" },
@@ -138,7 +137,6 @@ export function BrandFooter({ variant }: { variant: PrototypeSlug }) {
               </a>
           ))}
         </div>
-          {variant === "modern" ? <ModernMotionControl /> : null}
         <Link href="/prototypes">Central de propostas</Link>
       </div>
     </footer>

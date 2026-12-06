@@ -52,7 +52,7 @@ export function ModernDentistry() {
                   reasonId: "topic:health-accounting",
                 }}
               >
-                Falar com um especialista
+                Quero cuidar da minha clínica
                 <ModernIcon
                   name="arrow-up-right"
                   className="modern-icon-arrow"

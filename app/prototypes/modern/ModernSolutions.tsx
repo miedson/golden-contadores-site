@@ -42,6 +42,9 @@ function CategoryIllustration({
 export function ModernSolutions() {
   const [activeCategory, setActiveCategory] =
     useState<ModernSolutionCategory["id"]>("start");
+  const activeCategoryDetails = modernSolutionCategories.find(
+    (category) => category.id === activeCategory,
+  ) ?? modernSolutionCategories[0];
   const [expandedServiceId, setExpandedServiceId] = useState<string | null>(
     null,
   );
@@ -282,11 +285,12 @@ export function ModernSolutions() {
                             onClick={() =>
                               requestModernContact({
                                 origin: "solution",
+                                categoryId: category.id,
                                 serviceId: service.id,
                               })
                             }
                           >
-                            Saiba mais sobre esta solução{" "}
+                            Conversar sobre {service.title}{" "}
                             <ModernIcon
                               name="arrow-right"
                               className="modern-icon-arrow"
@@ -304,17 +308,21 @@ export function ModernSolutions() {
 
         <div className="modern-solutions-other" data-scroll-reveal>
           <p>
-            <strong>Não encontrou o que procura?</strong>
-            <span>Temos outras soluções para sua empresa.</span>
+            <strong>Qual é o próximo passo da sua empresa?</strong>
+            <span>Conte o que você precisa neste momento e converse com nossa equipe.</span>
           </p>
           <button
             className="modern-solutions-other-action"
             type="button"
             onClick={() =>
-              requestModernContact({ origin: "other", reasonId: "topic:other" })
+              requestModernContact({
+                origin: "solution",
+                categoryId: activeCategoryDetails.id,
+                reasonId: activeCategoryDetails.contactReasonId,
+              })
             }
           >
-            Conversar com a equipe{" "}
+            {activeCategoryDetails.contactCta}{" "}
             <ModernIcon name="arrow-right" className="modern-icon-arrow" />
           </button>
         </div>

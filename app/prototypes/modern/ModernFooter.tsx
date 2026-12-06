@@ -9,9 +9,9 @@ import { ModernIcon, ModernSocialIcon } from "./ModernIcon";
 const footerNavigation = [
   { href: "#inicio", label: "Início" },
   { href: "#sobre", label: "Sobre a Golden" },
+  { href: "#avaliacoes", label: "Avaliações" },
   { href: "#solucoes", label: "Nossas soluções" },
   { href: "#especialidades", label: "Especialização em odontologia" },
-  { href: "#avaliacoes", label: "Avaliações" },
 ];
 
 export function ModernFooter() {

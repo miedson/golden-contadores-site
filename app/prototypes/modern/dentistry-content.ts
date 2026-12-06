@@ -2,7 +2,7 @@ import type { ModernIconName } from "./ModernIcon";
 
 export const dentistryContent = {
   anchor: "especialidades",
-  eyebrow: "ESPECIALIZAÇÃO EM ODONTOLOGIA",
+  eyebrow: "ESPECIALIZAÇÃO EM CLÍNICAS ODONTOLÓGICAS",
   title: ["Você cuida de sorrisos.", "Nós cuidamos do seu negócio."],
   introduction:
     "Contabilidade especializada para dentistas e clínicas odontológicas, com estratégias alinhadas à realidade de quem atua na área da saúde.",

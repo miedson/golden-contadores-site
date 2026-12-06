@@ -5,6 +5,7 @@ type ModernTechnologyLinks = {
   appStore: string;
   googlePlay: string;
   whatsapp: string;
+  whatsappService: string;
   customerArea: string;
 };
 
@@ -91,7 +92,7 @@ export function ModernTechnology({ links }: { links: ModernTechnologyLinks }) {
               </div>
               <h3 id="modern-tech-whatsapp-title">Atendimento próximo, de verdade.</h3>
               <p>Converse diretamente com nossa equipe pelo WhatsApp e tenha um atendimento mais próximo da realidade da sua empresa.</p>
-              <a className="modern-tech-text-link" href={links.whatsapp} target="_blank" rel="noreferrer noopener">
+              <a className="modern-tech-text-link" href={links.whatsappService} target="_blank" rel="noreferrer noopener">
                 Conversar pelo WhatsApp <ModernIcon name="arrow-up-right" className="modern-icon-arrow" />
               </a>
             </div>

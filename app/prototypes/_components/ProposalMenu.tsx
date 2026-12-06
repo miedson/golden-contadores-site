@@ -7,9 +7,9 @@ import { ModernIcon, ModernSocialIcon } from "../modern/ModernIcon";
 
 const links = [
   { href: "#inicio", label: "Início" },
-  { href: "#solucoes", label: "Soluções" },
   { href: "#sobre", label: "Sobre a Golden" },
-  { href: "#avaliacoes", label: "Avaliações" },
+  { href: "#solucoes", label: "Soluções" },
+  { href: "#especialidades", label: "Odontologia" },
   { href: "#contato", label: "Contato" }
 ];
 
@@ -61,13 +61,42 @@ export function ProposalMenu({
   useEffect(() => {
     if (!activeTracking) return;
 
+    const header = buttonRef.current?.closest<HTMLElement>(".proposal-header--modern");
+    if (!header) return;
+
+    const root = document.documentElement;
+    const updateAnchorOffset = () => {
+      const headerBottom = header.getBoundingClientRect().bottom;
+      root.style.setProperty("--modern-anchor-offset", `${Math.ceil(headerBottom + 16)}px`);
+    };
+
+    updateAnchorOffset();
+    const observer = "ResizeObserver" in window
+      ? new ResizeObserver(updateAnchorOffset)
+      : null;
+    observer?.observe(header);
+    window.addEventListener("resize", updateAnchorOffset);
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", updateAnchorOffset);
+      root.style.removeProperty("--modern-anchor-offset");
+    };
+  }, [activeTracking]);
+
+  useEffect(() => {
+    if (!activeTracking) return;
+
     let frame = 0;
     const updateActiveSection = () => {
       if (frame) return;
 
       frame = window.requestAnimationFrame(() => {
         frame = 0;
-        const activationLine = Math.min(190, Math.max(112, window.innerHeight * 0.22));
+        const headerBottom = buttonRef.current
+          ?.closest<HTMLElement>(".proposal-header--modern")
+          ?.getBoundingClientRect().bottom ?? 78;
+        const activationLine = headerBottom + 20;
         const positions: { href: string; top: number }[] = [];
         for (const item of links) {
           const section = document.getElementById(item.href.slice(1));
@@ -79,19 +108,10 @@ export function ProposalMenu({
         }
 
         positions.sort((first, second) => first.top - second.top);
-        const technology = document.getElementById("atendimento-tecnologia");
-        const aboutTop = positions.find((section) => section.href === "#sobre")?.top;
-        const technologyIsActive = Boolean(
-          technology &&
-            technology.getBoundingClientRect().top <= activationLine &&
-            (aboutTop === undefined || aboutTop > activationLine)
-        );
         const passedSections = positions.filter((section) => section.top <= activationLine);
-        let currentHref = technologyIsActive
-          ? null
-          : passedSections.length
-            ? passedSections[passedSections.length - 1].href
-            : positions[0]?.href ?? links[0].href;
+        let currentHref = passedSections.length
+          ? passedSections[passedSections.length - 1].href
+          : positions[0]?.href ?? links[0].href;
 
         const pageBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
         if (pageBottom) currentHref = links[links.length - 1].href;
@@ -136,9 +156,9 @@ export function ProposalMenu({
         <button
           className="proposal-nav-cta proposal-nav-contact"
           type="button"
-          onClick={() => requestModernContact({ origin: "header" })}
+          onClick={() => requestModernContact({ origin: "header", reasonId: "topic:prospective-client" })}
         >
-          Falar com um especialista{activeTracking ? <ModernIcon name="arrow-up-right" className="modern-icon-arrow" /> : <span aria-hidden="true">↗</span>}
+          Seja nosso cliente <ModernIcon name="arrow-up-right" className="modern-icon-arrow" />
         </button>
       ) : (
         <a className="proposal-nav-cta" href={whatsappHref} target="_blank" rel="noreferrer noopener">
@@ -181,10 +201,10 @@ export function ProposalMenu({
             tabIndex={open ? 0 : -1}
             onClick={() => {
               setOpen(false);
-              requestModernContact({ origin: "header" });
+              requestModernContact({ origin: "header", reasonId: "topic:prospective-client" });
             }}
           >
-            Falar com um especialista {activeTracking ? <ModernIcon name="arrow-right" className="modern-icon-arrow" /> : <span aria-hidden="true">→</span>}
+            Seja nosso cliente <ModernIcon name="arrow-right" className="modern-icon-arrow" />
           </button>
         ) : null}
         <a href={whatsappHref} target="_blank" rel="noreferrer noopener" tabIndex={open ? 0 : -1} onClick={() => setOpen(false)}>

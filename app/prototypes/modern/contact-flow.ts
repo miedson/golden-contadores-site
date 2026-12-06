@@ -1,10 +1,17 @@
-import { isModernServiceId, type ModernServiceId } from "./solution-data";
+import {
+  isModernContactReasonId,
+  isModernServiceId,
+  isModernSolutionCategoryId,
+  type ModernServiceId,
+  type ModernSolutionCategoryId,
+} from "./solution-data";
 
 export type ModernContactOrigin = "header" | "hero" | "solution" | "other" | "contact-section" | "dentistry";
 
 export type ModernContactOpenRequest = {
   origin: ModernContactOrigin;
   serviceId?: ModernServiceId;
+  categoryId?: ModernSolutionCategoryId;
   reasonId?: string;
 };
 
@@ -16,6 +23,7 @@ export type ModernContactPayload = {
   notes: string;
   origin: ModernContactOrigin;
   serviceId?: ModernServiceId;
+  categoryId?: ModernSolutionCategoryId;
 };
 
 export const MODERN_CONTACT_OPEN_EVENT = "golden:modern-contact-open";
@@ -28,7 +36,12 @@ export function requestModernContact(request: ModernContactOpenRequest) {
     ...(request.serviceId && isModernServiceId(request.serviceId)
       ? { serviceId: request.serviceId }
       : {}),
-    ...(request.reasonId ? { reasonId: request.reasonId } : {})
+    ...(request.categoryId && isModernSolutionCategoryId(request.categoryId)
+      ? { categoryId: request.categoryId }
+      : {}),
+    ...(request.reasonId && isModernContactReasonId(request.reasonId)
+      ? { reasonId: request.reasonId }
+      : {})
   };
 
   window.dispatchEvent(new CustomEvent<ModernContactOpenRequest>(MODERN_CONTACT_OPEN_EVENT, {

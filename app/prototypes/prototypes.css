@@ -7,6 +7,7 @@
 }
 
 :root {
+  --modern-anchor-offset: 92px;
   --proto-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --proto-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --proto-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -4660,7 +4661,7 @@ html:has(.proto-page) {
   background-color: var(--reviews-bg, #041d42);
   background-image: var(--reviews-surface-transition);
   background-repeat: no-repeat;
-  scroll-margin-top: 92px;
+  scroll-margin-top: var(--modern-anchor-offset, 92px);
 }
 
 .reviews-modern-inner {
@@ -4819,8 +4820,9 @@ html:has(.proto-page) {
 }
 
 .reviews-modern-mural-toolbar {
+  position: relative;
   display: flex;
-  min-height: 0;
+  min-height: 30px;
   align-items: center;
   justify-content: flex-end;
   margin: 0 max(32px, calc((100% - 1240px) / 2)) 10px;
@@ -4833,6 +4835,40 @@ html:has(.proto-page) {
   font-weight: 560;
   letter-spacing: 0.11em;
   text-transform: uppercase;
+}
+
+.reviews-modern-motion-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--reviews-border);
+  border-radius: 8px;
+  color: var(--reviews-text);
+  background: var(--reviews-surface);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0;
+  transform: translateY(-2px);
+  pointer-events: none;
+  transition: opacity 160ms ease, transform 160ms var(--proto-ease-out);
+  cursor: pointer;
+}
+
+.reviews-modern-mural:hover .reviews-modern-motion-toggle,
+.reviews-modern-motion-toggle:focus-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.reviews-modern-motion-toggle:focus-visible {
+  outline: 2px solid var(--reviews-accent);
+  outline-offset: 3px;
 }
 
 .reviews-modern-desktop-lines,
@@ -4862,8 +4898,6 @@ html:has(.proto-page) {
 
 .reviews-modern[data-can-move="false"] .reviews-modern-desktop-lines .reviews-modern-line-clip {
   overflow-x: auto;
-  -webkit-mask-image: none;
-  mask-image: none;
 }
 
 .reviews-modern-track {
@@ -5323,7 +5357,6 @@ html:has(.proto-page) {
   }
 
   .reviews-modern-mural-toolbar {
-    min-height: 0;
     margin: 0 20px 10px;
   }
 
@@ -5345,8 +5378,6 @@ html:has(.proto-page) {
     padding: 0 20px 8px;
     scroll-padding-inline: 20px;
     scroll-snap-type: x mandatory;
-    -webkit-mask-image: none;
-    mask-image: none;
   }
 
   .reviews-modern-mobile-line .reviews-modern-track {
@@ -5425,8 +5456,6 @@ html:has(.proto-page) {
 
   .reviews-modern-desktop-lines .reviews-modern-line-clip {
     overflow-x: auto;
-    -webkit-mask-image: none;
-    mask-image: none;
   }
 }
 
@@ -5439,7 +5468,7 @@ html:has(.proto-page) {
   background-color: var(--modern-surface-white);
   background-image: var(--modern-transition-hero-to-white);
   background-repeat: no-repeat;
-  scroll-margin-top: 92px;
+  scroll-margin-top: var(--modern-anchor-offset, 92px);
 }
 
 .modern-technology-heading {
@@ -5708,26 +5737,47 @@ html:has(.proto-page) {
 }
 
 .modern-tech-message {
+  position: relative;
+  isolation: isolate;
   justify-self: end;
   width: min(100%, 192px);
+  margin-right: 8px;
   padding: 15px 14px 16px;
-  border: 1px solid rgb(4 29 66 / 5%);
-  border-radius: 14px 14px 4px 14px;
-  background: #ffffff;
+  border: 0;
+  border-radius: 16px 4px 16px 16px;
+  color: #ffffff;
+  background: #145440;
   box-shadow: 0 12px 28px rgb(27 45 33 / 7%);
   transform: rotate(1deg);
 }
 
+.modern-tech-message::before {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  right: -7px;
+  width: 14px;
+  height: 16px;
+  background: #145440;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+  content: "";
+  pointer-events: none;
+}
+
 .modern-tech-message span {
-  color: #536b5b;
+  position: relative;
+  z-index: 1;
+  color: #d2e8db;
   font-size: 10px;
   font-weight: 650;
   letter-spacing: 0.02em;
 }
 
 .modern-tech-message p {
+  position: relative;
+  z-index: 1;
   margin: 7px 0 0;
-  color: #3d4944;
+  color: #ffffff;
   font-size: 12px;
   line-height: 1.5;
 }
@@ -5847,6 +5897,16 @@ html:has(.proto-page) {
     min-height: 284px;
     grid-template-columns: minmax(0, 1.3fr) minmax(100px, 0.7fr);
     align-content: center;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 960px) {
+  .modern-tech-whatsapp {
+    grid-template-columns: minmax(0, 1fr) minmax(120px, 0.55fr);
+  }
+
+  .modern-tech-whatsapp .modern-tech-text-link {
+    white-space: nowrap;
   }
 }
 
@@ -6188,7 +6248,7 @@ html:has(.proto-page) {
   padding: 108px 0 92px;
   color: var(--brand-blue);
   background: var(--modern-surface-white);
-  scroll-margin-top: 104px;
+  scroll-margin-top: var(--modern-anchor-offset, 92px);
 }
 .modern-solutions-inner {
   width: min(1240px, calc(100% - 64px));
@@ -6776,6 +6836,9 @@ html:has(.proto-page) {
 .reviews-modern[data-detail-open="true"] .reviews-modern-track {
   animation-play-state: paused !important;
 }
+.reviews-modern[data-pointer-paused="true"] .reviews-modern-track {
+  animation-play-state: paused !important;
+}
 @media (hover: hover) and (pointer: fine) {
   .reviews-modern-line:hover .reviews-modern-track { animation-play-state: paused !important; }
 }
@@ -6783,13 +6846,13 @@ html:has(.proto-page) {
 /* One-time scroll reveal enhancement: without JavaScript, content stays visible. */
 html[data-scroll-reveal-ready="true"] [data-scroll-reveal-state] {
   transition:
-    opacity 720ms var(--proto-ease-out),
-    transform 720ms var(--proto-ease-out);
+    opacity 480ms var(--proto-ease-out),
+    transform 480ms var(--proto-ease-out);
   transition-delay: var(--scroll-reveal-delay, 0ms);
 }
 html[data-scroll-reveal-ready="true"] [data-scroll-reveal-state="pending"] {
   opacity: 0;
-  transform: translateY(24px);
+  transform: translateY(14px);
   transition: none;
 }
 html[data-scroll-reveal-ready="true"] [data-scroll-reveal-state="visible"] {
@@ -6822,23 +6885,8 @@ html[data-motion-paused="true"] .reviews-modern-track {
 .proposal-footer--modern .proposal-footer-bottom > div a svg { width: 17px; height: 17px; }
 .proposal-footer--modern .proposal-footer-bottom > div .proposal-social-outline { fill: none; stroke: currentColor; stroke-width: 1.7; }
 .proposal-footer--modern .proposal-footer-bottom > div .proposal-social-icon-dot { fill: currentColor; stroke: none; }
-.modern-motion-preference {
-  min-height: 38px;
-  padding: 0 12px;
-  border: 1px solid rgba(245, 245, 241, .2);
-  border-radius: 999px;
-  color: rgba(245, 245, 241, .82);
-  background: transparent;
-  font: inherit;
-  font-size: 11px;
-  line-height: 1.2;
-  cursor: pointer;
-  transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease;
-}
-.modern-motion-preference:focus-visible { outline: 2px solid var(--brand-gold-metal-2); outline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) {
-  .proposal-footer--modern .proposal-footer-bottom > div a:hover,
-  .modern-motion-preference:hover {
+  .proposal-footer--modern .proposal-footer-bottom > div a:hover {
     border-color: rgba(216, 190, 138, .58);
     color: #fff8e5;
   }
@@ -6854,7 +6902,7 @@ html[data-motion-paused="true"] .reviews-modern-track {
     transform: none !important;
     transition: none !important;
   }
-  .reviews-modern-line-clip { mask-image: none !important; -webkit-mask-image: none !important; }
+  .reviews-modern-motion-toggle { transition: none; }
   .modern-solutions-panels { transition: none !important; }
   .modern-icon-arrow { transition: none !important; }
 }
@@ -6963,7 +7011,7 @@ html[data-motion-paused="true"] .reviews-modern-track {
   padding: 90px 0 78px;
   color: var(--brand-blue);
   background: var(--modern-surface-white);
-  scroll-margin-top: 104px;
+  scroll-margin-top: var(--modern-anchor-offset, 92px);
 }
 .modern-dentistry-inner {
   width: min(1240px, calc(100% - 64px));
@@ -6976,8 +7024,8 @@ html[data-motion-paused="true"] .reviews-modern-track {
   gap: clamp(48px, 4vw, 64px);
 }
 .modern-dentistry-copy { min-width: 0; }
-.modern-dentistry-eyebrow {
-  margin-bottom: 19px;
+.modern-dentistry .modern-dentistry-eyebrow {
+  margin: 0 0 26px;
   color: var(--modern-gold-text);
   font-size: 11px;
   font-weight: 700;
@@ -6985,7 +7033,7 @@ html[data-motion-paused="true"] .reviews-modern-track {
 }
 .modern-dentistry-title {
   display: grid;
-  gap: 4px;
+  gap: 6px;
   color: var(--brand-blue);
   font-size: clamp(42px, 3.8vw, 56px);
   font-weight: 600;
@@ -6999,17 +7047,17 @@ html[data-motion-paused="true"] .reviews-modern-track {
   font-style: normal;
   font-weight: 500;
 }
-.modern-dentistry-introduction {
+.modern-dentistry .modern-dentistry-introduction {
   max-width: 56ch;
-  margin-top: 21px;
+  margin-top: 22px;
   color: var(--brand-text-muted);
   font-size: 15px;
   line-height: 1.72;
 }
-.modern-dentistry-benefits {
+.modern-dentistry .modern-dentistry-benefits {
   display: grid;
-  gap: 13px;
-  margin: 28px 0 0;
+  gap: 14px;
+  margin: 26px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -7050,10 +7098,10 @@ html[data-motion-paused="true"] .reviews-modern-track {
   object-fit: cover;
   object-position: center;
 }
-.modern-dentistry-differentiators {
+.modern-dentistry .modern-dentistry-differentiators {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  margin: 62px 0 0;
+  margin: 68px 0 0;
   padding: 0;
   border-top: 1px solid var(--brand-border);
   list-style: none;
@@ -7062,8 +7110,8 @@ html[data-motion-paused="true"] .reviews-modern-track {
   min-width: 0;
   display: flex;
   align-items: flex-start;
-  gap: 15px;
-  padding: 23px 24px 0;
+  gap: 16px;
+  padding: 24px 24px 0;
   border-right: 1px solid rgba(4, 29, 66, .09);
 }
 .modern-dentistry-differentiators > li:first-child { padding-left: 0; }
@@ -7088,7 +7136,7 @@ html[data-motion-paused="true"] .reviews-modern-track {
   .modern-dentistry-copy { max-width: 720px; }
   .modern-dentistry-photo { width: min(100%, 680px); }
   .modern-dentistry-title { max-width: 18ch; }
-  .modern-dentistry-differentiators { margin-top: 48px; }
+  .modern-dentistry .modern-dentistry-differentiators { margin-top: 56px; }
 }
 @media (max-width: 760px) {
   .modern-solution-art-wrap { min-height: 258px; border-radius: 17px; }
@@ -7096,21 +7144,21 @@ html[data-motion-paused="true"] .reviews-modern-track {
   .modern-dentistry { padding: 72px 0 62px; }
   .modern-dentistry-inner { width: calc(100% - 40px); }
   .modern-dentistry-main { gap: 29px; }
-  .modern-dentistry-eyebrow { margin-bottom: 15px; font-size: 10px; }
+  .modern-dentistry .modern-dentistry-eyebrow { margin-bottom: 24px; font-size: 10px; }
   .modern-dentistry-title { max-width: 16ch; font-size: clamp(38px, 9.1vw, 52px); }
-  .modern-dentistry-introduction { margin-top: 17px; font-size: 14px; }
-  .modern-dentistry-benefits { gap: 12px; margin-top: 23px; }
+  .modern-dentistry .modern-dentistry-introduction { margin-top: 20px; font-size: 14px; }
+  .modern-dentistry .modern-dentistry-benefits { gap: 14px; margin-top: 25px; }
   .modern-dentistry-benefits li { align-items: flex-start; gap: 10px; font-size: 12px; }
   .modern-dentistry-benefits .modern-icon { margin-top: 1px; }
-  .modern-dentistry-action { margin-top: 25px; }
+  .modern-dentistry-action { margin-top: 28px; }
   .modern-dentistry-cta { width: 100%; }
   .modern-dentistry-photo { width: 100%; border-radius: 18px; }
-  .modern-dentistry-differentiators { grid-template-columns: minmax(0, 1fr); margin-top: 41px; }
+  .modern-dentistry .modern-dentistry-differentiators { grid-template-columns: minmax(0, 1fr); margin-top: 48px; }
   .modern-dentistry-differentiators > li,
   .modern-dentistry-differentiators > li:first-child,
   .modern-dentistry-differentiators > li:last-child {
     min-height: 88px;
-    padding: 19px 0;
+    padding: 20px 0;
     border-right: 0;
     border-bottom: 1px solid rgba(4, 29, 66, .09);
   }
@@ -7139,7 +7187,7 @@ html[data-motion-paused="true"] .reviews-modern-track {
   gap: 27px;
   padding: 82px 32px 88px;
   background: var(--modern-transition-white-to-soft);
-  scroll-margin-top: 104px;
+  scroll-margin-top: var(--modern-anchor-offset, 92px);
   text-align: center;
 }
 .modern-contact--closing .modern-contact-copy {
@@ -7379,4 +7427,129 @@ html[data-motion-paused="true"] .reviews-modern-track {
   .modern-footer-navigation a,
   .modern-footer-client-link,
   .modern-footer-bottom a { transition: none; }
+}
+
+.proposal--modern section[id] {
+  scroll-margin-block-start: var(--modern-anchor-offset, 92px);
+}
+
+/* Golden Modern — shared vertical rhythm and section transitions */
+:root {
+  --modern-section-gap: 112px;
+  --modern-section-gap-half: 56px;
+  --modern-reviews-overlap: 64px;
+  --modern-transition-hero-hold: 24px;
+  --modern-transition-review-top-step-1: 14px;
+  --modern-transition-review-top-step-2: 41px;
+  --modern-transition-review-top-step-3: 76px;
+  --modern-transition-review-bottom-step-1: 7px;
+  --modern-transition-review-bottom-step-2: 21px;
+  --modern-transition-review-bottom-step-3: 38px;
+  --modern-transition-white-to-soft: linear-gradient(
+    180deg,
+    #ffffff 0,
+    #fbfbf9 var(--modern-section-gap-half),
+    var(--modern-surface-soft) var(--modern-section-gap)
+  );
+  --modern-transition-hero-to-white: linear-gradient(
+    180deg,
+    var(--modern-surface-hero) 0,
+    var(--modern-surface-hero) var(--modern-transition-hero-hold),
+    #ffffff var(--modern-section-gap)
+  );
+  --modern-transition-review-surface: linear-gradient(
+    180deg,
+    var(--modern-surface-white) 0,
+    var(--modern-surface-white) var(--modern-transition-review-top-step-1),
+    #fdfcf9 var(--modern-transition-review-top-step-2),
+    #fbf9f4 var(--modern-transition-review-top-step-3),
+    var(--modern-surface-warm) var(--modern-section-gap),
+    var(--modern-surface-warm) calc(100% - var(--modern-section-gap-half)),
+    #fbf9f4 calc(100% - var(--modern-transition-review-bottom-step-3)),
+    #fdfcf9 calc(100% - var(--modern-transition-review-bottom-step-2)),
+    var(--modern-surface-white) calc(100% - var(--modern-transition-review-bottom-step-1)),
+    var(--modern-surface-white) 100%
+  );
+}
+
+.modern-technology {
+  padding-top: var(--modern-section-gap);
+  padding-bottom: var(--modern-section-gap-half);
+}
+
+.modern-about-section {
+  padding-top: var(--modern-section-gap-half);
+  padding-bottom: var(--modern-section-gap-half);
+}
+
+.reviews-modern {
+  padding-top: calc(var(--modern-section-gap-half) + var(--modern-reviews-overlap));
+  padding-bottom: var(--modern-section-gap-half);
+}
+
+.reviews-modern[data-has-reviews="false"] {
+  padding-bottom: var(--modern-section-gap-half);
+}
+
+.modern-solutions,
+.modern-dentistry {
+  padding-block: var(--modern-section-gap-half);
+}
+
+.modern-contact--closing {
+  padding-block: var(--modern-section-gap-half) 0;
+}
+
+.modern-footer {
+  padding-top: var(--modern-section-gap);
+  background-image: linear-gradient(
+    180deg,
+    var(--modern-surface-soft) 0,
+    #041d42 var(--modern-section-gap)
+  );
+}
+
+@media (min-width: 981px) and (max-width: 1360px) {
+  :root {
+    --modern-section-gap: 96px;
+    --modern-section-gap-half: 48px;
+    --modern-reviews-overlap: 64px;
+    --modern-transition-hero-hold: 20px;
+    --modern-transition-review-top-step-1: 12px;
+    --modern-transition-review-top-step-2: 36px;
+    --modern-transition-review-top-step-3: 65px;
+    --modern-transition-review-bottom-step-1: 6px;
+    --modern-transition-review-bottom-step-2: 18px;
+    --modern-transition-review-bottom-step-3: 33px;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 980px) {
+  :root {
+    --modern-section-gap: 72px;
+    --modern-section-gap-half: 36px;
+    --modern-reviews-overlap: 64px;
+    --modern-transition-hero-hold: 16px;
+    --modern-transition-review-top-step-1: 9px;
+    --modern-transition-review-top-step-2: 27px;
+    --modern-transition-review-top-step-3: 49px;
+    --modern-transition-review-bottom-step-1: 4px;
+    --modern-transition-review-bottom-step-2: 14px;
+    --modern-transition-review-bottom-step-3: 24px;
+  }
+}
+
+@media (max-width: 760px) {
+  :root {
+    --modern-section-gap: 56px;
+    --modern-section-gap-half: 28px;
+    --modern-reviews-overlap: 44px;
+    --modern-transition-hero-hold: 12px;
+    --modern-transition-review-top-step-1: 7px;
+    --modern-transition-review-top-step-2: 21px;
+    --modern-transition-review-top-step-3: 38px;
+    --modern-transition-review-bottom-step-1: 3px;
+    --modern-transition-review-bottom-step-2: 10px;
+    --modern-transition-review-bottom-step-3: 19px;
+  }
 }

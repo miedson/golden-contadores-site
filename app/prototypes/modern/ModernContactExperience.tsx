@@ -12,7 +12,8 @@ import {
 import {
   contactServiceReasons,
   generalContactReasons,
-  isModernServiceId
+  isModernServiceId,
+  type ModernSolutionCategoryId
 } from "./solution-data";
 import { ModernIcon } from "./ModernIcon";
 
@@ -184,6 +185,7 @@ export function ModernContactExperience() {
   const isSubmittingRef = useRef(false);
   const [isOpen, setIsOpen] = useState(false);
   const [origin, setOrigin] = useState<ModernContactOrigin>("header");
+  const [categoryId, setCategoryId] = useState<ModernSolutionCategoryId | undefined>();
   const [fields, setFields] = useState<ContactFields>(emptyFields);
   const [errors, setErrors] = useState<ContactErrors>({});
   const [submission, setSubmission] = useState<SubmissionState>("idle");
@@ -197,6 +199,7 @@ export function ModernContactExperience() {
       ? document.activeElement
       : null;
     setOrigin(request.origin);
+    setCategoryId(request.categoryId);
     const reasonId = request.reasonId ?? (request.serviceId ? `service:${request.serviceId}` : "");
     setFields({ ...emptyFields, reasonId });
     setErrors({});
@@ -255,6 +258,7 @@ export function ModernContactExperience() {
   function handleDialogClose() {
     setIsOpen(false);
     setFields(emptyFields);
+    setCategoryId(undefined);
     setErrors({});
     setSubmission("idle");
     isSubmittingRef.current = false;
@@ -321,6 +325,7 @@ export function ModernContactExperience() {
       reasonId: fields.reasonId,
       notes: fields.notes.trim(),
       origin,
+      ...(categoryId ? { categoryId } : {}),
       ...(serviceId && isModernServiceId(serviceId) ? { serviceId } : {})
     };
 

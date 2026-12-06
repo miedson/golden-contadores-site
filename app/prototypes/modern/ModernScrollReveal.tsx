@@ -17,7 +17,7 @@ export function ModernScrollReveal() {
           .forEach((item, index) => {
             item.style.setProperty(
               "--scroll-reveal-delay",
-              `${Math.min(index, 4) * 90}ms`,
+              `${Math.min(index, 4) * 65}ms`,
             );
             elements.add(item);
           });
@@ -28,8 +28,10 @@ export function ModernScrollReveal() {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const revealed = new WeakSet<HTMLElement>();
     let observer: IntersectionObserver | null = null;
+    let navigationFrame = 0;
 
     const show = (element: HTMLElement) => {
+      if (revealed.has(element)) return;
       element.dataset.scrollRevealState = "visible";
       revealed.add(element);
       observer?.unobserve(element);
@@ -66,17 +68,38 @@ export function ModernScrollReveal() {
       return bounds.top < window.innerHeight && bounds.bottom > 0;
     };
 
+    const revealVisible = () => {
+      elements.forEach((element) => {
+        if (intersectsNow(element)) show(element);
+      });
+    };
+
+    const reconcileNavigation = () => {
+      if (navigationFrame) window.cancelAnimationFrame(navigationFrame);
+      navigationFrame = window.requestAnimationFrame(() => {
+        navigationFrame = 0;
+        revealAnchor();
+        revealVisible();
+      });
+    };
+
     observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) show(entry.target as HTMLElement);
         }
       },
-      { threshold: 0.08, rootMargin: "0px 0px -7% 0px" },
+      { threshold: 0, rootMargin: "0px 0px -3% 0px" },
     );
 
     const prepare = () => {
       revealAnchor();
+      if (reducedMotion.matches) {
+        elements.forEach(show);
+        root.dataset.scrollRevealReady = "true";
+        return;
+      }
+
       const focused = document.activeElement;
 
       for (const element of elements) {
@@ -90,13 +113,8 @@ export function ModernScrollReveal() {
           continue;
         }
 
-        if (reducedMotion.matches) {
-          delete element.dataset.scrollRevealState;
-          observer?.observe(element);
-        } else {
-          element.dataset.scrollRevealState = "pending";
-          observer?.observe(element);
-        }
+        element.dataset.scrollRevealState = "pending";
+        observer?.observe(element);
       }
 
       root.dataset.scrollRevealReady = "true";
@@ -104,9 +122,7 @@ export function ModernScrollReveal() {
 
     const handleMotionChange = () => {
       if (reducedMotion.matches) {
-        for (const element of elements) {
-          if (!revealed.has(element)) delete element.dataset.scrollRevealState;
-        }
+        elements.forEach(show);
         return;
       }
       prepare();
@@ -123,13 +139,18 @@ export function ModernScrollReveal() {
     prepare();
     reducedMotion.addEventListener("change", handleMotionChange);
     document.addEventListener("focusin", handleFocus);
-    window.addEventListener("hashchange", revealAnchor);
+    window.addEventListener("hashchange", reconcileNavigation);
+    window.addEventListener("popstate", reconcileNavigation);
+    window.addEventListener("pageshow", reconcileNavigation);
 
     return () => {
       observer?.disconnect();
+      if (navigationFrame) window.cancelAnimationFrame(navigationFrame);
       reducedMotion.removeEventListener("change", handleMotionChange);
       document.removeEventListener("focusin", handleFocus);
-      window.removeEventListener("hashchange", revealAnchor);
+      window.removeEventListener("hashchange", reconcileNavigation);
+      window.removeEventListener("popstate", reconcileNavigation);
+      window.removeEventListener("pageshow", reconcileNavigation);
       if (root.dataset.scrollRevealReady === "true")
         delete root.dataset.scrollRevealReady;
       for (const element of elements) {

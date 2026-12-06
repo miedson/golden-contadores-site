@@ -8,7 +8,8 @@ import {
   useState,
   type CSSProperties,
   type FocusEvent,
-  type MouseEvent
+  type MouseEvent,
+  type PointerEvent as ReactPointerEvent
 } from "react";
 import type { PublicGoogleReview, PublicGoogleReviewsSnapshot } from "@/lib/google-reviews";
 import { ModernIcon } from "./ModernIcon";
@@ -164,6 +165,8 @@ export function ModernReviews({
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [canMove, setCanMove] = useState(false);
   const [siteMotionPaused, setSiteMotionPaused] = useState(false);
+  const [pointerPaused, setPointerPaused] = useState(false);
+  const [manuallyPaused, setManuallyPaused] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [selectedReview, setSelectedReview] = useState<ReviewItem | null>(null);
 
@@ -191,6 +194,7 @@ export function ModernReviews({
     documentVisible &&
     !prefersReducedMotion &&
     !siteMotionPaused &&
+    !manuallyPaused &&
     !detailOpen;
 
   useEffect(() => {
@@ -235,7 +239,9 @@ export function ModernReviews({
     }
 
     const updateCapacity = () => {
-      const isDesktop = window.matchMedia("(min-width: 761px)").matches;
+      const isDesktop = window.matchMedia(
+        "(min-width: 761px) and (hover: hover) and (pointer: fine)",
+      ).matches;
       const enoughDistinctReviews = reviews.length >= 14 && twoDesktopRows;
       const desktopRowsHaveRoom = desktopClips.current
         .filter((clip): clip is HTMLDivElement => Boolean(clip))
@@ -302,6 +308,14 @@ export function ModernReviews({
     }
   }
 
+  function pauseOnMouseEnter(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.pointerType === "mouse") setPointerPaused(true);
+  }
+
+  function resumeOnMouseLeave(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.pointerType === "mouse") setPointerPaused(false);
+  }
+
   function closeOnBackdrop(event: MouseEvent<HTMLDialogElement>) {
     if (event.target === event.currentTarget) closeReview();
   }
@@ -333,7 +347,9 @@ export function ModernReviews({
       data-in-view={inView ? "true" : "false"}
       data-auto-moving={autoMoving ? "true" : "false"}
       data-can-move={canMove ? "true" : "false"}
+      data-pointer-paused={pointerPaused ? "true" : "false"}
       data-detail-open={detailOpen ? "true" : "false"}
+      data-manually-paused={manuallyPaused ? "true" : "false"}
       data-has-reviews={reviews.length ? "true" : "false"}
       data-palette="light"
     >
@@ -373,16 +389,25 @@ export function ModernReviews({
           ) : null}
         </header>
 
-        {isDemo ? (
-          <p className="reviews-demo-notice">
-            Prévia de layout · nota, total e comentários fictícios. Nenhum dado desta demonstração representa avaliações reais.
-          </p>
-        ) : null}
-
         {reviews.length ? (
           <div className="reviews-modern-mural" data-scroll-reveal>
             <div className="reviews-modern-mural-toolbar">
               <span>{isDemo ? "Demonstração do mural" : "Avaliações publicadas no Google"}</span>
+              {canMove ? (
+                <button
+                  className="reviews-modern-motion-toggle"
+                  type="button"
+                  aria-pressed={manuallyPaused}
+                  aria-label={
+                    manuallyPaused
+                      ? "Retomar o movimento das avaliações"
+                      : "Pausar o movimento das avaliações"
+                  }
+                  onClick={() => setManuallyPaused((paused) => !paused)}
+                >
+                  {manuallyPaused ? "Retomar movimento" : "Pausar movimento"}
+                </button>
+              ) : null}
             </div>
 
             <div className="reviews-modern-desktop-lines">
@@ -391,6 +416,8 @@ export function ModernReviews({
                   className="reviews-modern-line"
                   data-direction={index === 0 ? "left" : "right"}
                   key={"desktop-row-" + index}
+                  onPointerEnter={pauseOnMouseEnter}
+                  onPointerLeave={resumeOnMouseLeave}
                 >
                   <div
                     className="reviews-modern-line-clip"
