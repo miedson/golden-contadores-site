@@ -41,7 +41,18 @@
   --modern-surface-soft: #f0f2f5;
   --modern-transition-hero-to-white: linear-gradient(180deg, #fbfaf6 0, #fbfaf6 24px, #ffffff 148px);
   --modern-transition-white-to-warm: linear-gradient(180deg, #ffffff 0, #ffffff 18px, #fdfcf9 56px, #fbf9f4 102px, #f8f6f0 150px);
-  --modern-transition-warm-to-white-edge: linear-gradient(180deg, transparent calc(100% - 128px), var(--modern-surface-warm) calc(100% - 96px), var(--modern-surface-white) 100%);
+  --modern-transition-review-surface: linear-gradient(
+    180deg,
+    var(--modern-surface-white) 0,
+    var(--modern-surface-white) 18px,
+    #fdfcf9 56px,
+    #fbf9f4 102px,
+    var(--modern-surface-warm) 150px,
+    var(--modern-surface-warm) calc(100% - 150px),
+    #fbf9f4 calc(100% - 102px),
+    #fdfcf9 calc(100% - 56px),
+    var(--modern-surface-white) 100%
+  );
   --modern-transition-white-to-soft: linear-gradient(180deg, #ffffff 0, #fbfbf9 60px, #f0f2f5 172px);
 }
 
@@ -49,6 +60,12 @@
   display: inline-block;
   flex: 0 0 auto;
   vertical-align: middle;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  -webkit-mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: contain;
 }
 .modern-icon-arrow { transition: transform 180ms var(--proto-ease-out); }
 .modern-tech-text-link .modern-icon-arrow { color: #69481d; }
@@ -1534,7 +1551,6 @@ html:has(.proto-page) {
 .modern-hero .proposal-eyebrow,
 .modern-about .proposal-eyebrow,
 .modern-services .proposal-eyebrow,
-.modern-sectors .proposal-eyebrow,
 .modern-contact .proposal-eyebrow {
   color: var(--modern-gold-text);
 }
@@ -1637,7 +1653,6 @@ html:has(.proto-page) {
 
 .modern-hero h1 em,
 .modern-services h2 em,
-.modern-sectors h2 em,
 .modern-contact h2 em {
   color: var(--modern-gold-text);
   font-weight: 500;
@@ -2051,7 +2066,6 @@ html:has(.proto-page) {
 }
 
 .modern-services h2,
-.modern-sectors h2,
 .modern-contact h2 {
   max-width: 13ch;
   font-size: clamp(38px, 4.8vw, 64px);
@@ -2106,36 +2120,6 @@ html:has(.proto-page) {
 .modern-service-footer span {
   color: var(--gold);
   font-size: 19px;
-}
-
-.modern-sectors {
-  padding: 92px 0;
-  background: var(--modern-transition-white-to-soft);
-}
-
-.modern-sectors-inner {
-  display: grid;
-  grid-template-columns: 0.9fr 1.1fr;
-  gap: 56px;
-  align-items: start;
-}
-
-.sector-list--modern {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 28px;
-  padding-top: 10px;
-}
-
-.sector-list--modern li {
-  min-height: 62px;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--brand-border);
-  color: var(--brand-blue);
-}
-
-.sector-list--modern li span {
-  color: var(--brand-gold-deep);
 }
 
 .reviews-modern {
@@ -3736,7 +3720,6 @@ html:has(.proto-page) {
   }
 
   .sig-sectors-inner,
-  .modern-sectors-inner,
   .experience-sectors-inner {
     gap: 36px;
   }
@@ -4161,20 +4144,17 @@ html:has(.proto-page) {
   }
 
   .sig-sectors,
-  .modern-sectors,
   .experience-sectors {
     padding: 70px 0;
   }
 
   .sig-sectors-inner,
-  .modern-sectors-inner,
   .experience-sectors-inner {
     grid-template-columns: minmax(0, 1fr);
     gap: 28px;
   }
 
   .sig-sectors h2,
-  .modern-sectors h2,
   .experience-sectors h2 {
     max-width: none;
     font-size: clamp(37px, 9vw, 54px);
@@ -4489,13 +4469,11 @@ html:has(.proto-page) {
   }
 
   .sector-list--signature,
-  .sector-list--modern,
   .sector-list--experience {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .sector-list--signature li,
-  .sector-list--modern li,
   .sector-list--experience li {
     min-height: 52px;
     padding: 14px 0;
@@ -4669,8 +4647,7 @@ html:has(.proto-page) {
   --reviews-demo-bg: #ffffff;
   --reviews-scrollbar: rgb(4 29 66 / 30%);
   --reviews-edge-mask: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
-  --reviews-surface-transition-top: var(--modern-transition-white-to-warm);
-  --reviews-surface-transition-bottom: var(--modern-transition-warm-to-white-edge);
+  --reviews-surface-transition: var(--modern-transition-review-surface);
 }
 
 .reviews-modern {
@@ -4681,7 +4658,7 @@ html:has(.proto-page) {
   padding: 136px 0 112px;
   color: var(--reviews-text);
   background-color: var(--reviews-bg, #041d42);
-  background-image: var(--reviews-surface-transition-top), var(--reviews-surface-transition-bottom);
+  background-image: var(--reviews-surface-transition);
   background-repeat: no-repeat;
   scroll-margin-top: 92px;
 }
@@ -6296,18 +6273,6 @@ html:has(.proto-page) {
   font-size: 12px;
   line-height: 1.4;
 }
-.modern-solutions-tab-indicator {
-  position: absolute;
-  right: 17px;
-  bottom: 0;
-  left: 17px;
-  height: 2px;
-  background: var(--brand-gold-metal-2);
-  opacity: 0;
-  transform: scaleX(.35);
-  transform-origin: left center;
-  transition: opacity 180ms ease, transform 220ms var(--proto-ease-out);
-}
 .modern-solutions-tab[aria-selected="true"] {
   border-color: var(--brand-blue);
   color: #fff;
@@ -6316,7 +6281,10 @@ html:has(.proto-page) {
 .modern-solutions-tab[aria-selected="true"] .modern-solutions-tab-number,
 .modern-solutions-tab[aria-selected="true"] .modern-solutions-tab-description { color: rgba(255, 255, 255, .78); }
 .modern-solutions-tab[aria-selected="true"] .modern-solution-tab-icon { color: var(--brand-gold-metal-2); }
-.modern-solutions-tab[aria-selected="true"] .modern-solutions-tab-indicator { opacity: 1; transform: scaleX(1); }
+.modern-solutions-tab:focus-visible {
+  outline: 2px solid var(--brand-gold-metal-2);
+  outline-offset: 3px;
+}
 .modern-solutions-panels {
   padding-top: 28px;
   transition: height 260ms var(--proto-ease-out);
@@ -6507,6 +6475,7 @@ html:has(.proto-page) {
 .modern-solution-service-toggle:focus-visible,
 .modern-solution-service-link:focus-visible,
 .modern-solutions-other-action:focus-visible { outline: 2px solid var(--brand-gold-deep); outline-offset: 3px; }
+.modern-solutions-tab:focus-visible { outline-color: var(--brand-gold-metal-2); }
 @media (hover: hover) and (pointer: fine) {
   .modern-solutions-tab:not([aria-selected="true"]):hover { border-color: rgba(4, 29, 66, .22); background-color: #fcfbf8; transform: translateY(-2px); }
   .modern-solutions-tab[aria-selected="true"]:hover { transform: translateY(-2px); }
@@ -6543,7 +6512,6 @@ html:has(.proto-page) {
   .modern-solution-tab-icon { width: 20px; height: 20px; }
   .modern-solutions-tab-label { font-size: 15px; }
   .modern-solutions-tab-description { font-size: 11px; }
-  .modern-solutions-tab-indicator { right: 12px; left: 12px; }
   .modern-solutions-panels { padding-top: 22px; }
   .modern-solution-panel { grid-template-columns: minmax(0, 1fr); gap: 14px; padding-bottom: 18px; }
   .modern-solution-art-wrap { min-height: 190px; border-radius: 16px; }
@@ -7003,9 +6971,9 @@ html[data-motion-paused="true"] .reviews-modern-track {
 }
 .modern-dentistry-main {
   display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr);
+  grid-template-columns: minmax(0, .92fr) minmax(0, 1fr);
   align-items: center;
-  gap: clamp(42px, 6vw, 76px);
+  gap: clamp(48px, 4vw, 64px);
 }
 .modern-dentistry-copy { min-width: 0; }
 .modern-dentistry-eyebrow {
@@ -7019,7 +6987,7 @@ html[data-motion-paused="true"] .reviews-modern-track {
   display: grid;
   gap: 4px;
   color: var(--brand-blue);
-  font-size: clamp(42px, 4.6vw, 66px);
+  font-size: clamp(42px, 3.8vw, 56px);
   font-weight: 600;
   line-height: 1;
   letter-spacing: -.067em;
@@ -7115,74 +7083,12 @@ html[data-motion-paused="true"] .reviews-modern-track {
   line-height: 1.6;
 }
 
-/* Golden Modern — broad service coverage */
-.modern-sectors {
-  padding: 68px 0 74px;
-  background: var(--modern-transition-white-to-soft);
-}
-.modern-sectors-inner {
-  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
-  align-items: center;
-  gap: clamp(40px, 6vw, 76px);
-}
-.modern-sectors-heading .proposal-eyebrow {
-  max-width: 42ch;
-  margin-bottom: 17px;
-  color: var(--modern-gold-text);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .14em;
-  line-height: 1.6;
-}
-.modern-sectors h2 {
-  max-width: 13ch;
-  font-size: clamp(36px, 4.2vw, 54px);
-  line-height: 1.02;
-}
-.modern-sectors-description {
-  max-width: 37ch;
-  margin-top: 16px;
-  color: var(--brand-text-muted);
-  font-size: 13px;
-  line-height: 1.65;
-}
-.modern-sector-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.modern-sector-list li {
-  min-width: 0;
-  min-height: 66px;
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  padding: 14px 16px;
-  border: 1px solid rgba(4, 29, 66, .09);
-  border-radius: 14px;
-  color: var(--brand-blue);
-  background: rgba(255, 255, 255, .7);
-  font-size: 12px;
-  font-weight: 620;
-  line-height: 1.4;
-  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms var(--proto-ease-out);
-}
-.modern-sector-list .modern-icon { flex: 0 0 auto; color: var(--brand-gold-deep); }
-@media (hover: hover) and (pointer: fine) {
-  .modern-sector-list li:hover { border-color: rgba(4, 29, 66, .17); background: rgba(255, 255, 255, .92); transform: translateY(-1px); }
-}
 @media (max-width: 980px) {
   .modern-dentistry-main { grid-template-columns: minmax(0, 1fr); gap: 36px; }
   .modern-dentistry-copy { max-width: 720px; }
   .modern-dentistry-photo { width: min(100%, 680px); }
   .modern-dentistry-title { max-width: 18ch; }
   .modern-dentistry-differentiators { margin-top: 48px; }
-  .modern-sectors-inner { grid-template-columns: minmax(0, 1fr); gap: 30px; }
-  .modern-sectors-heading { max-width: 720px; }
-  .modern-sectors h2 { max-width: none; }
 }
 @media (max-width: 760px) {
   .modern-solution-art-wrap { min-height: 258px; border-radius: 17px; }
@@ -7209,19 +7115,9 @@ html[data-motion-paused="true"] .reviews-modern-track {
     border-bottom: 1px solid rgba(4, 29, 66, .09);
   }
   .modern-dentistry-differentiators > li:last-child { border-bottom: 0; }
-  .modern-sectors { padding: 58px 0 64px; }
-  .modern-sectors-inner { width: calc(100% - 40px); gap: 24px; }
-  .modern-sectors-heading .proposal-eyebrow { margin-bottom: 12px; }
-  .modern-sectors h2 { font-size: clamp(36px, 8.5vw, 48px); }
-  .modern-sectors-description { margin-top: 12px; font-size: 12px; }
-  .modern-sector-list { gap: 8px; }
-  .modern-sector-list li { min-height: 62px; gap: 9px; padding: 11px 10px; border-radius: 12px; font-size: 11px; }
-  .modern-sector-list .modern-icon { width: 18px; height: 18px; }
 }
-@media (max-width: 390px) {
-  .modern-dentistry-inner,
-  .modern-sectors-inner { width: calc(100% - 32px); }
-  .modern-sector-list { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 340px) {
+  .modern-dentistry-inner { width: calc(100% - 32px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .modern-solution-panel[data-selected="true"] .solution-art-piece,
@@ -7234,5 +7130,253 @@ html[data-motion-paused="true"] .reviews-modern-track {
     transform: none !important;
     stroke-dashoffset: 0 !important;
   }
-  .modern-sector-list li { transition: none; }
+}
+
+/* Golden Modern — centered closing invitation */
+.modern-contact--closing {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 27px;
+  padding: 82px 32px 88px;
+  background: var(--modern-transition-white-to-soft);
+  scroll-margin-top: 104px;
+  text-align: center;
+}
+.modern-contact--closing .modern-contact-copy {
+  width: min(100%, 820px);
+}
+.modern-contact--closing .proposal-eyebrow {
+  margin-bottom: 16px;
+  color: var(--modern-gold-text);
+  justify-content: center;
+}
+.modern-contact--closing h2 {
+  display: grid;
+  gap: 3px;
+  max-width: none;
+  margin-inline: auto;
+  color: var(--brand-blue);
+  font-size: clamp(40px, 4.6vw, 62px);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -.065em;
+}
+.modern-contact--closing h2 em {
+  color: var(--modern-gold-text);
+  font-style: normal;
+  font-weight: 500;
+}
+.modern-contact--closing .modern-contact-copy > p:not(.proposal-eyebrow) {
+  max-width: 52ch;
+  margin: 17px auto 0;
+  font-size: 14px;
+}
+.modern-contact-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.modern-contact-actions > div { display: flex; }
+.modern-contact-primary,
+.modern-contact-secondary {
+  min-height: 50px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  padding: 0 19px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 180ms var(--proto-ease-out), color 180ms var(--proto-ease-out), border-color 180ms var(--proto-ease-out), transform 180ms var(--proto-ease-out);
+}
+.modern-contact-primary {
+  color: #fff;
+  background: var(--brand-blue);
+}
+.modern-contact-secondary {
+  border-color: rgba(4, 29, 66, .15);
+  color: var(--brand-blue);
+  background: rgba(255, 255, 255, .7);
+}
+.modern-contact-secondary img { width: 19px; height: 19px; object-fit: contain; }
+.modern-contact-primary .modern-icon-arrow { color: var(--brand-gold-metal-2); }
+.modern-contact-primary:focus-visible,
+.modern-contact-secondary:focus-visible {
+  outline: 2px solid var(--brand-gold-deep);
+  outline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .modern-contact-primary:hover { background: #0b2c59; transform: translateY(-1px); }
+  .modern-contact-secondary:hover { border-color: rgba(4, 29, 66, .28); background: #fff; }
+}
+@media (max-width: 760px) {
+  .modern-contact--closing { gap: 23px; padding: 66px 20px 72px; }
+  .modern-contact--closing h2 { font-size: clamp(36px, 8.8vw, 50px); }
+  .modern-contact--closing .modern-contact-copy > p:not(.proposal-eyebrow) { margin-top: 14px; font-size: 13px; }
+  .modern-contact-actions { width: min(100%, 420px); flex-direction: column; align-items: stretch; }
+  .modern-contact-actions > div { width: 100%; }
+  .modern-contact-primary,
+  .modern-contact-secondary { width: 100%; min-height: 49px; }
+}
+
+/* Golden Modern — institutional footer */
+.modern-footer {
+  padding: 54px max(32px, calc((100% - 1240px) / 2)) 20px;
+  color: #fff;
+  background: #041d42;
+}
+.modern-footer-inner { width: min(1240px, 100%); margin-inline: auto; }
+.modern-footer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, .9fr) minmax(0, 1.3fr) minmax(0, 1.15fr);
+  gap: clamp(26px, 3.5vw, 52px);
+}
+.modern-footer-grid > * { min-width: 0; }
+.modern-footer h2 {
+  margin: 3px 0 19px;
+  color: #d8be8a;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+.modern-footer-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #fff;
+  text-decoration: none;
+}
+.modern-footer-logo img { width: 46px; height: 46px; object-fit: contain; }
+.modern-footer-logo > span { display: grid; gap: 1px; }
+.modern-footer-logo strong { font-size: 21px; font-weight: 600; letter-spacing: .16em; line-height: 1.1; }
+.modern-footer-logo small { color: #d8be8a; font-size: 9px; letter-spacing: .34em; line-height: 1.3; }
+.modern-footer-brand > p {
+  max-width: 29ch;
+  margin-top: 17px;
+  color: #d0d8e1;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.modern-footer-socials,
+.modern-footer-navigation ul,
+.modern-footer-contact ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.modern-footer-socials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 20px;
+}
+.modern-footer-socials a {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, .2);
+  border-radius: 50%;
+  color: #f5f6f8;
+  transition: color 180ms ease, border-color 180ms ease, background-color 180ms ease;
+}
+.modern-footer-socials svg { width: 17px; height: 17px; fill: currentColor; }
+.modern-footer-socials .proposal-social-outline { fill: none; stroke: currentColor; stroke-width: 1.7; }
+.modern-footer-socials .proposal-social-icon-dot { fill: currentColor; stroke: none; }
+.modern-footer-navigation ul { gap: 11px; }
+.modern-footer-navigation a,
+.modern-footer-client-link {
+  color: #e0e6ed;
+  font-size: 12px;
+  line-height: 1.5;
+  text-decoration: none;
+  transition: color 180ms ease;
+}
+.modern-footer-contact ul { gap: 15px; }
+.modern-footer-contact li > a,
+.modern-footer-location {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  color: #d8be8a;
+  text-decoration: none;
+}
+.modern-footer-contact li > a > img,
+.modern-footer-contact .modern-icon { flex: 0 0 auto; margin-top: 1px; }
+.modern-footer-contact li > a > span,
+.modern-footer-location > span { min-width: 0; display: grid; gap: 3px; }
+.modern-footer-contact strong { color: #f6f7f9; font-size: 12px; font-weight: 620; }
+.modern-footer-contact small { color: #c8d1dc; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.modern-footer-client-link { display: inline-flex; align-items: center; gap: 7px; margin: -2px 0 17px; }
+.modern-footer-client-link .modern-icon { color: #d8be8a; }
+.modern-footer-store-links { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+.modern-footer-store-links a { min-height: 35px; display: inline-flex; align-items: center; }
+.modern-footer-store-links img { width: auto; height: auto; max-width: 112px; max-height: 35px; object-fit: contain; }
+.modern-footer-bottom {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 42px;
+  padding-top: 15px;
+  border-top: 1px solid rgba(255, 255, 255, .15);
+  color: #c3ccd6;
+  font-size: 11px;
+}
+.modern-footer-bottom p { margin: 0; }
+.modern-footer-bottom a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #e2d0a7;
+  text-decoration: none;
+}
+.modern-footer a:focus-visible {
+  outline: 2px solid #e7d2a3;
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .modern-footer-socials a:hover { border-color: #d8be8a; color: #fff; background: rgba(255, 255, 255, .06); }
+  .modern-footer-navigation a:hover,
+  .modern-footer-client-link:hover,
+  .modern-footer-bottom a:hover { color: #e7d2a3; }
+}
+@media (max-width: 980px) {
+  .modern-footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 42px; }
+}
+@media (max-width: 760px) {
+  .modern-footer { padding: 46px 20px 26px; }
+  .modern-footer-grid { grid-template-columns: minmax(0, 1fr); gap: 29px; }
+  .modern-footer h2 { margin-bottom: 13px; }
+  .modern-footer-navigation ul { gap: 9px; }
+  .modern-footer-contact ul { gap: 13px; }
+  .modern-footer-bottom {
+    min-height: 62px;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 32px;
+    padding: 16px 74px 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modern-contact-primary,
+  .modern-contact-secondary,
+  .modern-footer-socials a,
+  .modern-footer-navigation a,
+  .modern-footer-client-link,
+  .modern-footer-bottom a { transition: none; }
 }

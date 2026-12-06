@@ -52,7 +52,7 @@ export function ModernDentistry() {
                   reasonId: "topic:health-accounting",
                 }}
               >
-                Converse com um especialista
+                Falar com um especialista
                 <ModernIcon
                   name="arrow-up-right"
                   className="modern-icon-arrow"

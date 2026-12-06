@@ -185,10 +185,6 @@ export function ModernSolutions() {
               <span className="modern-solutions-tab-description">
                 {category.tabDescription}
               </span>
-              <span
-                className="modern-solutions-tab-indicator"
-                aria-hidden="true"
-              />
             </button>
           ))}
         </div>

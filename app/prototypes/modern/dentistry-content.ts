@@ -5,7 +5,7 @@ export const dentistryContent = {
   eyebrow: "ESPECIALIZAÇÃO EM ODONTOLOGIA",
   title: ["Você cuida de sorrisos.", "Nós cuidamos do seu negócio."],
   introduction:
-    "Contabilidade especializada para dentistas e clínicas odontológicas. Mais tranquilidade para cuidar dos seus pacientes e mais clareza para desenvolver seu negócio.",
+    "Contabilidade especializada para dentistas e clínicas odontológicas, com estratégias alinhadas à realidade de quem atua na área da saúde.",
   image: {
     src: "/images/odontologia-clinica-ilustrativa.webp",
     alt: "Ambiente odontológico ilustrativo, com cadeira clínica e acabamentos em madeira e tons claros.",

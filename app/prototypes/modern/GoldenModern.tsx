@@ -1,6 +1,5 @@
+import Image from "next/image";
 import {
-  BrandFooter,
-  ContactDetails,
   Eyebrow,
   ProposalNav,
   TeamImage
@@ -13,9 +12,9 @@ import { ModernReviews } from "./ModernReviews";
 import { ModernTechnology } from "./ModernTechnology";
 import { ModernSolutions } from "./ModernSolutions";
 import { ModernDentistry } from "./ModernDentistry";
-import { ModernSegments } from "./ModernSegments";
 import { ModernContactExperience } from "./ModernContactExperience";
 import { ModernContactTrigger } from "./ModernContactTrigger";
+import { ModernFooter } from "./ModernFooter";
 import { ModernIcon } from "./ModernIcon";
 import { ModernScrollReveal } from "./ModernScrollReveal";
 import { institutionalLinks } from "@/components/site-data";
@@ -88,7 +87,7 @@ export function GoldenModern({
 
           <ul className="modern-about-values" data-scroll-reveal-stagger aria-label="Valores institucionais da Golden">
             <li className="modern-about-value" data-scroll-reveal-item>
-              <ModernIcon className="modern-about-value-icon" name="handshake" size={24} />
+              <ModernIcon className="modern-about-value-icon" name="users-round" size={24} />
               <h3>Proximidade</h3>
               <p>Entendemos a realidade da sua empresa.</p>
             </li>
@@ -114,18 +113,41 @@ export function GoldenModern({
 
       <ModernSolutions />
       <ModernDentistry />
-      <ModernSegments />
 
-      <section className="proposal-section modern-contact" id="contato" aria-labelledby="modern-contact-title">
+      <section className="proposal-section modern-contact modern-contact--closing" id="contato" aria-labelledby="modern-contact-title">
         <div className="modern-contact-copy" data-scroll-reveal>
-          <Eyebrow>Vamos começar</Eyebrow>
-          <h2 id="modern-contact-title">Organização para hoje.<br /><em>Clareza para o próximo passo.</em></h2>
-          <p>Conte à Golden o que a sua empresa precisa organizar.</p>
+          <Eyebrow>Vamos conversar</Eyebrow>
+          <h2 id="modern-contact-title">
+            <span>Grandes parcerias começam</span>
+            <em>com uma conversa.</em>
+          </h2>
+          <p>Estamos prontos para conhecer sua empresa e entender como podemos ajudar.</p>
         </div>
-        <div data-scroll-reveal><ContactDetails variant="modern" /></div>
+        <div className="modern-contact-actions" data-scroll-reveal-stagger>
+          <div data-scroll-reveal-item>
+            <ModernContactTrigger
+              className="modern-contact-primary"
+              request={{ origin: "contact-section" }}
+            >
+              Falar com um especialista
+              <ModernIcon name="arrow-up-right" className="modern-icon-arrow" />
+            </ModernContactTrigger>
+          </div>
+          <a
+            className="modern-contact-secondary"
+            href={institutionalLinks.whatsapp}
+            target="_blank"
+            rel="noreferrer noopener"
+            aria-label="Conversar com a Golden pelo WhatsApp (abre em nova aba)"
+            data-scroll-reveal-item
+          >
+            <Image src="/brand/whatsapp-mark.svg" alt="" width={20} height={20} />
+            Conversar pelo WhatsApp
+          </a>
+        </div>
       </section>
 
-      <BrandFooter variant="modern" />
+      <ModernFooter />
     </main>
     <ModernContactExperience />
     </>
