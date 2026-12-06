@@ -41,6 +41,27 @@ export function SiteNavigation() {
   const buttonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
+    const header = buttonRef.current?.closest<HTMLElement>(".golden-header");
+    const hero = document.querySelector<HTMLElement>(".golden-hero");
+    if (!header || !hero || !("IntersectionObserver" in window)) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry) return;
+        if (entry.intersectionRatio <= 0.42) {
+          header.dataset.brandState = "header";
+        } else if (entry.intersectionRatio >= 0.58) {
+          header.dataset.brandState = "hero";
+        }
+      },
+      { threshold: [0.42, 0.58] },
+    );
+
+    observer.observe(hero);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
