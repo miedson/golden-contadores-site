@@ -13,6 +13,7 @@ type GoogleBusinessReview = {
   };
   reviewer?: {
     displayName?: string;
+    isAnonymous?: boolean;
     profilePhotoUrl?: string;
   };
   starRating?: string;
@@ -446,7 +447,10 @@ function mapReview(review: GoogleBusinessReview): StoredReview {
   return {
     authorName: review.reviewer?.displayName?.trim() || "",
     authorUrl: "",
-    profilePhotoUrl: review.reviewer?.profilePhotoUrl?.trim() || "",
+    profilePhotoUrl:
+      review.reviewer?.isAnonymous === true
+        ? ""
+        : review.reviewer?.profilePhotoUrl?.trim() || "",
     rating: parseGoogleBusinessRating(review.starRating) ?? 0,
     relativePublishTimeDescription: toRelativePublishTimeDescription(publishTime),
     text: normalizedText.text,

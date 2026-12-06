@@ -4,6 +4,7 @@ import path from "node:path";
 export type PublicGoogleReview = {
   id: string;
   authorName: string;
+  profilePhotoUrl?: string;
   rating: number | null;
   relativePublishTimeDescription: string;
   text: string;
@@ -60,6 +61,29 @@ function validIndividualRating(value: unknown): number | null {
 /**
  * Returns only a fresh, public subset of the worker snapshot.
  */
+function validGoogleProfilePhotoUrl(value: unknown): string | undefined {
+  if (typeof value !== "string" || !value.trim()) return undefined;
+
+  try {
+    const url = new URL(value);
+    const isGoogleUserContentHost = url.hostname.toLowerCase().endsWith(".googleusercontent.com");
+
+    if (
+      url.protocol !== "https:" ||
+      url.port ||
+      url.username ||
+      url.password ||
+      !isGoogleUserContentHost
+    ) {
+      return undefined;
+    }
+
+    return url.toString();
+  } catch {
+    return undefined;
+  }
+}
+
 export async function getFreshGoogleReviewsSnapshot(): Promise<PublicGoogleReviewsSnapshot | null> {
   const payload = readJsonFile<Record<string, unknown>>(runtimeFilePath);
 
@@ -91,6 +115,7 @@ export async function getFreshGoogleReviewsSnapshot(): Promise<PublicGoogleRevie
         ? value.relativePublishTimeDescription
         : "";
     const rating = validIndividualRating(value.rating);
+    const profilePhotoUrl = authorName ? validGoogleProfilePhotoUrl(value.profilePhotoUrl) : undefined;
 
     if (!text.trim() && !authorName && rating === null && !relativePublishTimeDescription) {
       return [];
@@ -101,7 +126,8 @@ export async function getFreshGoogleReviewsSnapshot(): Promise<PublicGoogleRevie
       authorName,
       rating,
       relativePublishTimeDescription,
-      text
+      text,
+      ...(profilePhotoUrl ? { profilePhotoUrl } : {})
     }];
   });
 

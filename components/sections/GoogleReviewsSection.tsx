@@ -87,6 +87,36 @@ function GoogleAttribution() {
   );
 }
 
+function AuthorAvatar({ authorName, photoUrl }: { authorName: string; photoUrl?: string }) {
+  const [photoUnavailable, setPhotoUnavailable] = useState(false);
+  const initials = authorName
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((namePart) => Array.from(namePart)[0]?.toLocaleUpperCase("pt-BR") ?? "")
+    .join("");
+
+  return (
+    <span className="reviews-golden-card-avatar" aria-hidden="true">
+      <span>{initials}</span>
+      {photoUrl && !photoUnavailable ? (
+        <Image
+          className="reviews-golden-card-avatar-image"
+          src={photoUrl}
+          alt=""
+          width={40}
+          height={40}
+          unoptimized
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setPhotoUnavailable(true)}
+        />
+      ) : null}
+    </span>
+  );
+}
+
 function ReviewCard({
   review,
   onReadMore
@@ -126,7 +156,10 @@ function ReviewCard({
       {hasFooter ? (
         <footer className="reviews-golden-card-footer">
           {review.authorName ? (
-            <span className="reviews-golden-card-author">{review.authorName}</span>
+            <div className="reviews-golden-card-author-line">
+              <AuthorAvatar authorName={review.authorName} photoUrl={review.profilePhotoUrl} />
+              <span className="reviews-golden-card-author">{review.authorName}</span>
+            </div>
           ) : null}
           {review.relativePublishTimeDescription ? (
             <span className="reviews-golden-card-date">{review.relativePublishTimeDescription}</span>

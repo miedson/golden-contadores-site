@@ -3535,7 +3535,7 @@ padding-top: var(--golden-section-gap-half);
 padding-block: var(--golden-section-gap-half);
 }
 .golden-contact--closing {
-  padding-block: var(--golden-section-gap-half) 0;
+  padding-block: var(--golden-section-gap-half) max(var(--golden-section-gap), 88px);
 }
 .golden-footer {
 padding-top: var(--golden-section-gap);
@@ -3587,7 +3587,7 @@ padding-top: var(--golden-section-gap);
 }
 @media (max-width: 760px) {
 .golden-contact--closing {
-padding-bottom: 72px;
+padding-bottom: max(var(--golden-section-gap), 88px);
 }
 
 }
@@ -4124,7 +4124,38 @@ padding-bottom: 72px;
   padding-top: 2px;
 }
 
+.reviews-golden-card-author-line {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+.reviews-golden-card-avatar {
+  position: relative;
+  display: inline-grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  color: var(--reviews-highlight, #69481d);
+  background: #f3ead7;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: .025em;
+}
+.reviews-golden-card-avatar-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
 .reviews-golden-card-author {
+  min-width: 0;
+  overflow: hidden;
   color: var(--reviews-text);
   font-size: 13px;
   font-weight: 610;
