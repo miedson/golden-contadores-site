@@ -1,0 +1,134 @@
+# Formulário de contato HTTP
+
+## Estado de ativação
+
+O modal do site envia solicitações a `POST /api/contact`. A captação pública continua bloqueada: `CONTACT_FORM_ENABLED` é `false` por padrão, `CONTACT_NOTIFICATION` ainda não tem handler operacional e `CONTACT_PRIVACY_NOTICE_APPROVED` permanece `false` no código. Alterar apenas a variável no Coolify não libera o formulário.
+
+`GET /api/contact/config` informa somente se o canal pode ser usado e, quando todas as condições forem atendidas, devolve a site key pública do Turnstile. Não consulta PostgreSQL. Se a flag, configuração, handler ou aprovação de privacidade estiverem indisponíveis, o modal oferece o WhatsApp e o site continua disponível. O endpoint de submissão não grava contatos quando bloqueado.
+
+## Contrato
+
+`POST /api/contact` aceita `Content-Type: application/json` e corpo de até 16 KiB. O endpoint exige um `Origin` HTTPS presente em `CONTACT_ALLOWED_ORIGINS`; quando `Sec-Fetch-Site` é enviado, só aceita `same-origin` ou `same-site`. Não há CORS para outros sites.
+
+O corpo contém somente:
+
+- `name` — obrigatório, até 120 caracteres;
+- `whatsapp` — obrigatório, DDD e número brasileiro; normalizado para E.164;
+- `email` — opcional, até 160 caracteres; mantém a caixa da parte local e normaliza o domínio;
+- `reasonId` — obrigatório e validado contra o catálogo oficial;
+- `serviceId` — opcional; quando enviado, precisa corresponder a um assunto de serviço;
+- `notes` — opcional, até 600 caracteres; texto puro com quebras de linha;
+- `origin` — valor do catálogo interno de origens;
+- `turnstileToken` — obrigatório para uma solicitação nova;
+- `honeypot` — campo técnico vazio, ignorado após validação.
+
+A chave de intenção vai no header `Idempotency-Key` e deve ser UUID v4. O navegador gera uma chave por intenção, mantém a mesma chave durante retentativas e a troca quando os dados mudam. Ela e os dados do formulário existem somente em memória no navegador; não são gravados em `localStorage`.
+
+Campos desconhecidos, status, UUIDs internos, dados de tarefa, tentativas, destinatários e configuração de provedores são rejeitados. Não existem endpoints públicos de leitura ou administração de contatos e fila.
+
+| HTTP | Código | Comportamento |
+| --- | --- | --- |
+| `201` | `CONTACT_RECEIVED` | Nova transação confirmada |
+| `200` | `CONTACT_RECEIVED` | Repetição da mesma intenção já confirmada |
+| `400` | `INVALID_REQUEST`, `UNEXPECTED_FIELDS`, `INVALID_IDEMPOTENCY_KEY` | JSON, estrutura ou chave inválidos |
+| `403` | `CONTACT_ORIGIN_REJECTED`, `CONTACT_REJECTED`, `CHALLENGE_REQUIRED`, `CHALLENGE_REJECTED` | Origem, honeypot ou desafio rejeitado |
+| `409` | `IDEMPOTENCY_CONFLICT` | Mesma chave vinculada a conteúdo diferente |
+| `413` | `PAYLOAD_TOO_LARGE` | Corpo acima do limite |
+| `415` | `UNSUPPORTED_MEDIA_TYPE` | Tipo de conteúdo não aceito |
+| `422` | `INVALID_CONTACT_FIELDS` | Dados não passam pelo schema Zod |
+| `429` | `RATE_LIMITED` | Limite persistente atingido; inclui `Retry-After` |
+| `503` | `CONTACT_UNAVAILABLE`, `CONTACT_SUBMISSION_IN_PROGRESS` | Funcionalidade ou dependência temporariamente indisponível |
+
+Todas as respostas são `no-store`, não retornam dados pessoais nem identificadores internos e não incluem detalhes do Prisma, SQL ou infraestrutura.
+
+## Fluxo e garantias
+
+1. O servidor verifica flag, configuração operacional e aprovação de privacidade. Com uma dessas condições falsa, não faz chamada ao Turnstile nem ao PostgreSQL.
+2. Valida `Origin`, metadados de fetch, identidade de rede confiável e limite de tentativas.
+3. Faz leitura limitada do stream, valida JSON e rejeita propriedades extras. `Content-Length` é apenas uma verificação antecipada; o stream é contado até o teto de 16 KiB mesmo quando o header não existe.
+4. Normaliza e valida os campos com Zod. O fingerprint HMAC usa apenas a representação canônica normalizada, sem token, timestamp ou headers.
+5. Reserva a chave no PostgreSQL por 30 segundos. Uma repetição confirmada com conteúdo equivalente retorna `200` antes de chamar Siteverify, inclusive quando o token original já foi usado. Conteúdo diferente gera `409`; uma reserva concorrente em andamento retorna `503` com `Retry-After`.
+6. Para uma nova solicitação, valida o token com o Siteverify oficial, hostname derivado de uma origem permitida, action `contact_request` e timestamp dentro da validade de cinco minutos. A chamada tem timeout de cinco segundos.
+7. Uma transação PostgreSQL aplica o limite de novas solicitações e grava `ContactRequest`, `Job` `CONTACT_NOTIFICATION`, o estado idempotente confirmado e `pg_notify`. O sinal é emitido na transação e só é entregue depois do commit. Não há chamada a provedor de e-mail nesta etapa.
+8. O HTTP só responde sucesso depois do commit. A repetição idempotente não cria tarefa nem emite outra notificação. Falha durante a gravação reverte contato, job e estado confirmado juntos.
+
+Os registros de idempotência armazenam HMAC e chave UUID, sem copiar os campos pessoais. Expiram após sete dias; uma chave antiga pode representar uma nova solicitação depois desse período. A remoção oportunística é limitada a cem registros por submissão. A garantia de repetição cobre essa janela de sete dias.
+
+Ao girar `CONTACT_IDEMPOTENCY_SECRET`, coloque a chave anterior em `CONTACT_IDEMPOTENCY_PREVIOUS_SECRET` no mesmo deploy. Desabilite temporariamente a flag durante a troca, mantenha a chave anterior por sete dias depois de retirar a versão antiga e depois remova a variável anterior. A API compara o fingerprint com as duas chaves sem retornar nenhum deles. Segredos devem ter pelo menos 32 bytes aleatórios, codificados em Base64; gere-os com `openssl rand -base64 32`, armazene-os como secrets distintos em staging e produção e não os inclua em imagens, build args ou bundles.
+
+## Turnstile
+
+Foi escolhida a configuração Managed. O JavaScript oficial é carregado apenas quando o modal é aberto; o script é reutilizado e o widget é removido ao desmontar o componente. A site key só é enviada pela rota de configuração runtime quando a função estiver habilitada; a secret key nunca é pública. O navegador não decide se um token é válido.
+
+Na documentação consultada em 7 de dezembro de 2026, o plano Free do Turnstile informa até 20 widgets e desafios ilimitados, com limite de dez hostnames por widget. A configuração usa widgets e segredos separados por ambiente. Turnstile reduz automação, mas não é rate limiter nem substitui o rate limit PostgreSQL.
+
+Referências oficiais:
+
+- [Planos e limites](https://developers.cloudflare.com/turnstile/plans/)
+- [Validação server-side e Siteverify](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)
+- [Renderização client-side](https://developers.cloudflare.com/turnstile/get-started/client-side-rendering/)
+- [Chaves de teste](https://developers.cloudflare.com/turnstile/troubleshooting/testing/)
+- [Content Security Policy](https://developers.cloudflare.com/turnstile/reference/content-security-policy/)
+- [Integração mobile e domínios de conexão](https://developers.cloudflare.com/turnstile/get-started/mobile-implementation/)
+
+Tokens expiram em 300 segundos e são de uso único. O código rejeita hostname/action incompatíveis e respostas com timestamp ausente, expirado ou muito no futuro. Siteverify recebe uma chave determinística de idempotência em retentativas do mesmo token. Falha, timeout, bloqueador ou resposta inesperada fecha a submissão; não há fallback que desligue o desafio. O modal preserva os campos e oferece nova tentativa ou WhatsApp.
+
+A CSP permite `https://challenges.cloudflare.com` em `script-src`, `frame-src` e `connect-src`, conforme os recursos de script, iframe e comunicação usados pelo widget. Não foi adicionado `unsafe-eval` nem wildcard.
+
+## Rate limit, rede e privacidade
+
+O backend mantém buckets fixos de dez minutos no PostgreSQL, compartilhados por todas as instâncias:
+
+- até 20 tentativas por identidade de rede, incluindo JSON ou validação inválidos;
+- até cinco novos contatos por identidade de rede; a cota é consumida na mesma transação do contato e job e reverte se a transação falhar;
+- replays idempotentes passam pelo limite de tentativas, mas não consomem a cota de novos contatos.
+
+IPv4 é limitado por endereço; IPv6 é agrupado em prefixo `/64`. O endereço bruto é usado somente em memória para derivar HMAC com `CONTACT_RATE_LIMIT_SECRET`; o PostgreSQL armazena o HMAC de finalidade específica, o escopo, a janela e o contador. Buckets expiram 20 minutos após o início da janela. A limpeza oportunística apaga no máximo cem linhas expiradas por execução. Esses identificadores HMAC são pseudônimos e devem continuar sendo tratados como dados pessoais.
+
+O código confia somente em `CF-Connecting-IP`. Ignora `X-Forwarded-For` e `X-Real-IP`; sem um endereço Cloudflare válido retorna `503`. Essa confiança só é correta se a origem Traefik não puder ser alcançada diretamente por visitantes. No Cloudflare/Coolify:
+
+1. restrinja as portas públicas da origem aos endereços oficiais da Cloudflare (ou a uma rede privada aprovada);
+2. impeça acesso direto ao IP/hostname do Traefik que permita enviar `CF-Connecting-IP` arbitrário;
+3. preserve o `CF-Connecting-IP` original no encaminhamento para o Next.js e teste esse caminho em staging;
+4. não mapeie `X-Forwarded-For` nem `X-Real-IP` para uma identidade de cliente confiável sem uma cadeia de proxies explicitamente configurada.
+
+Enquanto essa topologia não estiver confirmada, a proteção de origem de rede não deve ser considerada resistente a spoofing. Não foi configurada uma regra WAF ou rate limit administrativo; a implementação não depende de recursos pagos ou de controles avançados da Cloudflare.
+
+O formulário coleta nome e WhatsApp obrigatórios, além de e-mail e mensagem opcionais, para que a Golden responda à solicitação. Também guarda assunto, serviço e origem. Turnstile recebe dados técnicos necessários para validar o desafio. A operação de abuso usa pseudônimos HMAC de IP e fingerprints HMAC dos dados normalizados. Não foram definidos prazo de retenção de contatos/jobs, base legal, canal de direitos dos titulares nem política pública aprovada. A análise e aprovação desses pontos continuam pendentes; nenhuma captação pública deve ser ativada antes disso. Não foi adicionado checkbox de consentimento.
+
+## Configuração e implantação
+
+Configure somente no runtime do serviço web no Coolify:
+
+| Variável | Uso |
+| --- | --- |
+| `CONTACT_FORM_ENABLED` | `false` ou ausente por padrão; ativação solicitada pelo responsável |
+| `CONTACT_TURNSTILE_SITE_KEY` | Pública; entregue ao navegador somente por `/api/contact/config` |
+| `CONTACT_TURNSTILE_SECRET_KEY` | Secret key usada somente pelo Siteverify no web |
+| `CONTACT_ALLOWED_ORIGINS` | Origens HTTPS exatas, separadas por vírgula e sem caminhos |
+| `CONTACT_RATE_LIMIT_SECRET` | HMAC para buckets de rede; 32 bytes aleatórios ou mais |
+| `CONTACT_IDEMPOTENCY_SECRET` | HMAC do fingerprint e chave de Siteverify; 32 bytes ou mais |
+| `CONTACT_IDEMPOTENCY_PREVIOUS_SECRET` | Opcional durante rotação, mantido por sete dias |
+
+Não configure essas variáveis nos serviços worker, sincronizador ou migrations, nem como `NEXT_PUBLIC_*`, Docker build args ou secrets de imagem. O Compose só entrega esses valores ao container web. `DATABASE_URL`, `WORKER_DATABASE_URL` e `MIGRATION_DATABASE_URL` continuam exclusivos de seus respectivos processos.
+
+Ordem administrativa recomendada para staging:
+
+1. crie um widget Turnstile Managed no painel Cloudflare, autorize o hostname HTTPS de staging e guarde as chaves no secret manager de staging;
+2. confirme a rede Cloudflare → Traefik → web e bloqueie acesso direto à origem;
+3. aplique a migration aditiva com `website_migrator` no banco isolado de staging; nunca use `prisma db push`;
+4. execute `scripts/sql/03-production-permissions-after-migrations.sql` e revise `04-production-permissions-after-check.sql` e `05-production-isolation-audit.sql` no mesmo banco;
+5. implante a aplicação mantendo `CONTACT_FORM_ENABLED=false`; valide o CSP e a rota de configuração sem aceitar captação;
+6. mantenha a flag falsa até a Etapa 06 entregar o handler real de notificação e o responsável aprovar a política, finalidades, base legal, retenção, transparência e atendimento a titulares.
+
+Repita a configuração com banco, widget e segredos próprios para produção. Não altere a conta Cloudflare ou o ambiente Coolify como parte desta implementação.
+
+## Falhas e diagnósticos
+
+PostgreSQL, Turnstile ou configuração ausente resultam em `503` sem quebrar a página institucional. O worker desligado não afeta a renderização do site; enquanto não há handler, a própria flag de capacidade mantém a coleta fechada. Mensagens e campos pessoais nunca entram nos logs. Os logs do endpoint contêm evento estável, request ID, status HTTP e duração.
+
+No dia 7 de dezembro de 2026, a lista oficial do Node.js identifica `v24.23.0` (30 de novembro) como release não marcado como security. O advisory oficial de 9 de dezembro informa que versões corrigidas das linhas 22, 24 e 26 serão publicadas nessa data ou logo depois, para vulnerabilidade de severidade máxima HIGH. Como o patch corrigido ainda não estava disponível, as imagens Node `24.23.0` permanecem alinhadas; atualize todas as targets para o patch LTS corrigido assim que publicado.
+
+- [Node.js 24.23.0](https://nodejs.org/en/blog/release/v24.23.0)
+- [Aviso de segurança previsto para 9 de dezembro de 2026](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)
+- [Lista oficial de releases](https://nodejs.org/dist/index.json)

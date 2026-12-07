@@ -41,7 +41,7 @@ SELECT
 FROM pg_class AS c
 JOIN pg_namespace AS n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public'
-  AND c.relname IN ('contact_requests', 'jobs', '_prisma_migrations')
+  AND c.relname IN ('contact_requests', 'jobs', 'contact_request_submissions', 'contact_rate_limit_buckets', '_prisma_migrations')
 ORDER BY c.relname;
 
 SELECT
@@ -52,7 +52,7 @@ SELECT
   is_grantable
 FROM information_schema.column_privileges
 WHERE table_schema = 'public'
-  AND table_name IN ('contact_requests', 'jobs')
+  AND table_name IN ('contact_requests', 'jobs', 'contact_request_submissions', 'contact_rate_limit_buckets')
   AND grantee IN ('PUBLIC', 'website_web', 'website_worker')
 ORDER BY grantee, column_name, privilege_type;
 
@@ -62,6 +62,10 @@ SELECT
   has_table_privilege(role_name, 'public.jobs', 'INSERT') AS jobs_insert,
   has_table_privilege(role_name, 'public.jobs', 'UPDATE') AS jobs_update,
   has_table_privilege(role_name, 'public.jobs', 'DELETE') AS jobs_delete,
+  has_table_privilege(role_name, 'public.contact_request_submissions', 'SELECT') AS submission_table_select,
+  has_table_privilege(role_name, 'public.contact_request_submissions', 'DELETE') AS submission_table_delete,
+  has_table_privilege(role_name, 'public.contact_rate_limit_buckets', 'SELECT') AS rate_limit_select,
+  has_table_privilege(role_name, 'public.contact_rate_limit_buckets', 'DELETE') AS rate_limit_delete,
   has_table_privilege(role_name, 'public.contact_requests', 'SELECT') AS contacts_select
 FROM unnest(ARRAY['website_migrator', 'website_web', 'website_worker']) AS role_name
 ORDER BY role_name;
@@ -73,7 +77,12 @@ SELECT
   has_column_privilege(role_name, 'public.jobs', 'status', 'UPDATE') AS can_update_status,
   has_column_privilege(role_name, 'public.jobs', 'attempts', 'UPDATE') AS can_update_attempts,
   has_column_privilege(role_name, 'public.jobs', 'locked_until', 'UPDATE') AS can_update_lease,
-  has_column_privilege(role_name, 'public.jobs', 'idempotency_key', 'UPDATE') AS can_update_idempotency
+  has_column_privilege(role_name, 'public.jobs', 'idempotency_key', 'UPDATE') AS can_update_idempotency,
+  has_column_privilege(role_name, 'public.contact_request_submissions', 'fingerprint', 'SELECT') AS can_read_submission_fingerprint,
+  has_column_privilege(role_name, 'public.contact_request_submissions', 'expires_at', 'SELECT') AS can_read_submission_expiry,
+  has_column_privilege(role_name, 'public.contact_request_submissions', 'contact_request_id', 'SELECT') AS can_read_submission_contact_id,
+  has_column_privilege(role_name, 'public.contact_request_submissions', 'status', 'UPDATE') AS can_update_submission_status,
+  has_column_privilege(role_name, 'public.contact_rate_limit_buckets', 'hit_count', 'UPDATE') AS can_update_rate_limit
 FROM unnest(ARRAY['website_web', 'website_worker']) AS role_name
 ORDER BY role_name;
 

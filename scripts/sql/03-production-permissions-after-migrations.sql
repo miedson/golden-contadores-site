@@ -41,4 +41,35 @@ GRANT UPDATE (status, attempts, run_at, locked_at, locked_until, locked_by, lock
               last_error_code, last_error_message, updated_at, completed_at, failed_at)
   ON TABLE public.jobs TO website_worker;
 
-GRANT USAGE ON TYPE public.job_type, public.job_status TO website_web, website_worker;
+REVOKE ALL ON TABLE public.contact_request_submissions
+  FROM PUBLIC, website_web, website_worker;
+REVOKE SELECT (idempotency_key, fingerprint, status, claim_token, lease_expires_at, contact_request_id, created_at, expires_at, updated_at),
+       INSERT (idempotency_key, fingerprint, status, claim_token, lease_expires_at, contact_request_id, created_at, expires_at, updated_at),
+       UPDATE (idempotency_key, fingerprint, status, claim_token, lease_expires_at, contact_request_id, created_at, expires_at, updated_at)
+  ON TABLE public.contact_request_submissions
+  FROM PUBLIC, website_web, website_worker;
+GRANT SELECT (idempotency_key, fingerprint, status, claim_token, lease_expires_at, expires_at)
+  ON TABLE public.contact_request_submissions TO website_web;
+GRANT INSERT (idempotency_key, fingerprint, status, claim_token, lease_expires_at, expires_at)
+  ON TABLE public.contact_request_submissions TO website_web;
+GRANT UPDATE (fingerprint, status, claim_token, lease_expires_at, contact_request_id, created_at, expires_at, updated_at)
+  ON TABLE public.contact_request_submissions TO website_web;
+GRANT DELETE ON TABLE public.contact_request_submissions TO website_web;
+
+REVOKE ALL ON TABLE public.contact_rate_limit_buckets
+  FROM PUBLIC, website_web, website_worker;
+REVOKE SELECT (scope, subject_hash, window_start, hit_count, expires_at),
+       INSERT (scope, subject_hash, window_start, hit_count, expires_at),
+       UPDATE (scope, subject_hash, window_start, hit_count, expires_at)
+  ON TABLE public.contact_rate_limit_buckets
+  FROM PUBLIC, website_web, website_worker;
+GRANT SELECT (scope, subject_hash, window_start, hit_count, expires_at)
+  ON TABLE public.contact_rate_limit_buckets TO website_web;
+GRANT INSERT (scope, subject_hash, window_start, hit_count, expires_at)
+  ON TABLE public.contact_rate_limit_buckets TO website_web;
+GRANT UPDATE (hit_count)
+  ON TABLE public.contact_rate_limit_buckets TO website_web;
+GRANT DELETE ON TABLE public.contact_rate_limit_buckets TO website_web;
+
+GRANT USAGE ON TYPE public.job_type, public.job_status, public.contact_submission_status TO website_web;
+GRANT USAGE ON TYPE public.job_type, public.job_status TO website_worker;

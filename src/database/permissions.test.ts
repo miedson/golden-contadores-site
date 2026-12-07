@@ -1,5 +1,6 @@
 import "dotenv/config";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client";
@@ -23,8 +24,20 @@ const worker = new PrismaClient({
 const web = getPrismaClient();
 const probeTable = "__golden_permission_probe";
 const probeRole = "__golden_permission_probe_role";
+let permissionProbeContactId: string | undefined;
+let permissionProbeSubmissionKey: string | undefined;
+let permissionProbeRateHash: string | undefined;
 
 after(async () => {
+  if (permissionProbeSubmissionKey) {
+    await admin.$executeRaw`DELETE FROM public.contact_request_submissions WHERE idempotency_key = ${permissionProbeSubmissionKey}::uuid`;
+  }
+  if (permissionProbeContactId) {
+    await admin.$executeRaw`DELETE FROM public.contact_requests WHERE id = ${permissionProbeContactId}::uuid`;
+  }
+  if (permissionProbeRateHash) {
+    await admin.$executeRaw`DELETE FROM public.contact_rate_limit_buckets WHERE subject_hash = ${permissionProbeRateHash}`;
+  }
   await admin.$executeRawUnsafe(`DROP TABLE IF EXISTS public.${probeTable}`);
   await admin.$executeRawUnsafe(`DROP ROLE IF EXISTS ${probeRole}`);
   await Promise.all([
@@ -72,6 +85,69 @@ test("web can create contact outbox rows but cannot process or mutate jobs", asy
   await web.$queryRaw`SELECT id FROM public.contact_requests LIMIT 1`;
   await assert.rejects(web.$queryRaw`SELECT name FROM public.contact_requests LIMIT 1`);
   await web.$queryRaw`SELECT id, status, payload FROM public.jobs LIMIT 1`;
+  await web.$queryRaw`SELECT idempotency_key, fingerprint, status, lease_expires_at FROM public.contact_request_submissions LIMIT 1`;
+  await assert.rejects(web.$queryRaw`SELECT contact_request_id FROM public.contact_request_submissions LIMIT 1`);
+  await web.$queryRaw`SELECT scope, subject_hash, window_start, hit_count, expires_at FROM public.contact_rate_limit_buckets LIMIT 1`;
+
+  const probeContact = await admin.$queryRaw<Array<{ id: string }>>`
+    INSERT INTO public.contact_requests (name, whatsapp, subject, source)
+    VALUES ('Contato Sintético de Permissão', '+5598981234567', 'Assunto sintético', 'other')
+    RETURNING id::text AS id
+  `;
+  permissionProbeContactId = probeContact[0]!.id;
+  permissionProbeSubmissionKey = randomUUID();
+  const probeClaim = randomUUID();
+  await web.$executeRaw`
+    INSERT INTO public.contact_request_submissions
+      (idempotency_key, fingerprint, status, claim_token, lease_expires_at)
+    VALUES (${permissionProbeSubmissionKey}::uuid, ${"a".repeat(64)}, 'VERIFYING', ${probeClaim}::uuid, clock_timestamp() + INTERVAL '1 minute')
+  `;
+  await web.$executeRaw`
+    UPDATE public.contact_request_submissions
+    SET status = 'COMMITTED', claim_token = NULL, lease_expires_at = NULL,
+        contact_request_id = ${permissionProbeContactId}::uuid
+    WHERE idempotency_key = ${permissionProbeSubmissionKey}::uuid AND claim_token = ${probeClaim}::uuid
+  `;
+  const deletedCommittedSubmission = await web.$queryRaw<Array<{ idempotencyKey: string }>>`
+    DELETE FROM public.contact_request_submissions
+    WHERE idempotency_key = ${permissionProbeSubmissionKey}::uuid
+    RETURNING idempotency_key::text AS "idempotencyKey"
+  `;
+  assert.deepEqual(deletedCommittedSubmission, []);
+
+  const expiredSubmissionKey = randomUUID();
+  await web.$executeRaw`
+    INSERT INTO public.contact_request_submissions
+      (idempotency_key, fingerprint, status, claim_token, lease_expires_at, expires_at)
+    VALUES (
+      ${expiredSubmissionKey}::uuid,
+      ${"c".repeat(64)},
+      'VERIFYING',
+      ${randomUUID()}::uuid,
+      clock_timestamp() + INTERVAL '1 minute',
+      clock_timestamp() - INTERVAL '1 second'
+    )
+  `;
+  const deletedExpiredSubmission = await web.$queryRaw<Array<{ idempotencyKey: string }>>`
+    DELETE FROM public.contact_request_submissions
+    WHERE idempotency_key = ${expiredSubmissionKey}::uuid
+    RETURNING idempotency_key::text AS "idempotencyKey"
+  `;
+  assert.deepEqual(deletedExpiredSubmission.map(({ idempotencyKey }) => idempotencyKey), [expiredSubmissionKey]);
+
+  permissionProbeRateHash = "b".repeat(64);
+  await web.$executeRaw`
+    INSERT INTO public.contact_rate_limit_buckets (scope, subject_hash, window_start, hit_count, expires_at)
+    VALUES ('attempt', ${permissionProbeRateHash}, date_bin('10 minutes', clock_timestamp(), TIMESTAMPTZ 'epoch'), 1,
+      date_bin('10 minutes', clock_timestamp(), TIMESTAMPTZ 'epoch') + INTERVAL '20 minutes')
+    ON CONFLICT DO NOTHING
+  `;
+  const deletedLiveBucket = await web.$queryRaw<Array<{ subjectHash: string }>>`
+    DELETE FROM public.contact_rate_limit_buckets
+    WHERE subject_hash = ${permissionProbeRateHash}
+    RETURNING subject_hash AS "subjectHash"
+  `;
+  assert.deepEqual(deletedLiveBucket, []);
   await assert.rejects(web.$executeRawUnsafe(`CREATE TABLE public.${probeTable} (id integer)`));
   await assert.rejects(web.$executeRaw`ALTER TABLE public.contact_requests ADD COLUMN permission_probe integer`);
   await assert.rejects(web.$executeRaw`DROP TABLE public.contact_requests`);
@@ -99,6 +175,15 @@ test("web can create contact outbox rows but cannot process or mutate jobs", asy
     jobs_select_payload: boolean;
     jobs_table_delete: boolean;
     migration_table_read: boolean;
+    submission_table_select: boolean;
+    submission_fingerprint_select: boolean;
+    submission_expiry_select: boolean;
+    submission_contact_id_select: boolean;
+    submission_status_update: boolean;
+    submission_delete: boolean;
+    rate_table_select: boolean;
+    rate_hit_count_update: boolean;
+    rate_delete: boolean;
   }>>`
     SELECT
       has_database_privilege('website_web', current_database(), 'CONNECT') AS connect,
@@ -114,7 +199,16 @@ test("web can create contact outbox rows but cannot process or mutate jobs", asy
       has_column_privilege('website_web', 'public.jobs', 'attempts', 'UPDATE') AS jobs_update_attempts,
       has_column_privilege('website_web', 'public.jobs', 'payload', 'SELECT') AS jobs_select_payload,
       has_table_privilege('website_web', 'public.jobs', 'DELETE') AS jobs_table_delete,
-      has_table_privilege('website_web', 'public._prisma_migrations', 'SELECT') AS migration_table_read
+      has_table_privilege('website_web', 'public._prisma_migrations', 'SELECT') AS migration_table_read,
+      has_table_privilege('website_web', 'public.contact_request_submissions', 'SELECT') AS submission_table_select,
+      has_column_privilege('website_web', 'public.contact_request_submissions', 'fingerprint', 'SELECT') AS submission_fingerprint_select,
+      has_column_privilege('website_web', 'public.contact_request_submissions', 'expires_at', 'SELECT') AS submission_expiry_select,
+      has_column_privilege('website_web', 'public.contact_request_submissions', 'contact_request_id', 'SELECT') AS submission_contact_id_select,
+      has_column_privilege('website_web', 'public.contact_request_submissions', 'status', 'UPDATE') AS submission_status_update,
+      has_table_privilege('website_web', 'public.contact_request_submissions', 'DELETE') AS submission_delete,
+      has_table_privilege('website_web', 'public.contact_rate_limit_buckets', 'SELECT') AS rate_table_select,
+      has_column_privilege('website_web', 'public.contact_rate_limit_buckets', 'hit_count', 'UPDATE') AS rate_hit_count_update,
+      has_table_privilege('website_web', 'public.contact_rate_limit_buckets', 'DELETE') AS rate_delete
   `;
   assert.deepEqual(capabilities, {
     connect: true,
@@ -130,7 +224,16 @@ test("web can create contact outbox rows but cannot process or mutate jobs", asy
     jobs_update_attempts: false,
     jobs_select_payload: true,
     jobs_table_delete: false,
-    migration_table_read: false
+    migration_table_read: false,
+    submission_table_select: false,
+    submission_fingerprint_select: true,
+    submission_expiry_select: true,
+    submission_contact_id_select: false,
+    submission_status_update: true,
+    submission_delete: true,
+    rate_table_select: false,
+    rate_hit_count_update: true,
+    rate_delete: true
   });
 });
 
@@ -141,6 +244,8 @@ test("worker can process jobs but cannot read contacts or administer the databas
   await worker.$executeRaw`UPDATE public.jobs SET attempts = attempts WHERE false`;
   await worker.$executeRaw`UPDATE public.jobs SET locked_until = locked_until WHERE false`;
   await assert.rejects(worker.$queryRaw`SELECT name FROM public.contact_requests LIMIT 1`);
+  await assert.rejects(worker.$queryRaw`SELECT idempotency_key FROM public.contact_request_submissions LIMIT 1`);
+  await assert.rejects(worker.$queryRaw`SELECT subject_hash FROM public.contact_rate_limit_buckets LIMIT 1`);
   await assert.rejects(worker.$executeRaw`UPDATE public.jobs SET idempotency_key = idempotency_key WHERE false`);
   await assert.rejects(worker.$executeRaw`DELETE FROM public.jobs`);
   await assert.rejects(worker.$queryRaw`SELECT * FROM public._prisma_migrations LIMIT 1`);
@@ -159,6 +264,8 @@ test("worker can process jobs but cannot read contacts or administer the databas
     jobs_update_attempts: boolean;
     jobs_update_key: boolean;
     migration_select: boolean;
+    submissions_select: boolean;
+    rate_limits_select: boolean;
   }>>`
     SELECT
       has_database_privilege('website_worker', current_database(), 'CONNECT') AS connect,
@@ -171,7 +278,9 @@ test("worker can process jobs but cannot read contacts or administer the databas
       has_table_privilege('website_worker', 'public.jobs', 'DELETE') AS jobs_delete,
       has_column_privilege('website_worker', 'public.jobs', 'attempts', 'UPDATE') AS jobs_update_attempts,
       has_column_privilege('website_worker', 'public.jobs', 'idempotency_key', 'UPDATE') AS jobs_update_key,
-      has_table_privilege('website_worker', 'public._prisma_migrations', 'SELECT') AS migration_select
+      has_table_privilege('website_worker', 'public._prisma_migrations', 'SELECT') AS migration_select,
+      has_table_privilege('website_worker', 'public.contact_request_submissions', 'SELECT') AS submissions_select,
+      has_table_privilege('website_worker', 'public.contact_rate_limit_buckets', 'SELECT') AS rate_limits_select
   `;
   assert.deepEqual(capabilities, {
     connect: true,
@@ -184,6 +293,8 @@ test("worker can process jobs but cannot read contacts or administer the databas
     jobs_delete: false,
     jobs_update_attempts: true,
     jobs_update_key: false,
-    migration_select: false
+    migration_select: false,
+    submissions_select: false,
+    rate_limits_select: false
   });
 });

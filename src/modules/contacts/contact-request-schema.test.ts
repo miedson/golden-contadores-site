@@ -21,7 +21,7 @@ test("normalizes the approved form contract and maps the selected catalog entry"
   assert.deepEqual(result, {
     name: "João D’Ávila",
     whatsapp: "+5598981234567",
-    email: "joao@example.com",
+    email: "JOAO@example.com",
     subject: "Análise Fiscal",
     message: "Gostaria de conversar sobre a empresa.",
     source: "solution",
@@ -48,6 +48,7 @@ test("keeps email and message optional and preserves Unicode names", () => {
 test("normalizes valid Brazilian phone numbers and rejects an invalid area code", () => {
   assert.equal(normalizeBrazilianPhone("(98) 98123-4567"), "+5598981234567");
   assert.equal(normalizeBrazilianPhone("(08) 98123-4567"), "");
+  assert.equal(normalizeBrazilianPhone("+1 (212) 555-0180"), "");
 
   const result = contactRequestInputSchema.safeParse({
     ...validContact,

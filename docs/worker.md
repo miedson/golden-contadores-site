@@ -12,9 +12,11 @@
 
 ## Transactional Outbox
 
-`createContactRequest` valida e normaliza a entrada, inicia uma transação Prisma, insere `contact_requests`, insere `jobs` com apenas a referência UUID do contato e chama `pg_notify` com payload vazio. O commit torna os dois registros visíveis e só então o PostgreSQL entrega a notificação. Falha em qualquer gravação reverte ambas.
+`createContactRequest` valida e normaliza a entrada, inicia uma transação Prisma, consome a cota de novas submissões, insere `contact_requests`, insere `jobs` com apenas a referência UUID do contato, confirma o registro idempotente e chama `pg_notify` com payload vazio. O commit torna os registros visíveis e só então o PostgreSQL entrega a notificação. Falha em qualquer gravação reverte a transação.
 
-Não há chamada externa nessa transação. O formulário continua demonstrativo e não chama essa operação publicamente. A Etapa 05 deverá acrescentar idempotência de submissão do contato antes de ativar um endpoint.
+`POST /api/contact` adapta o formulário ao módulo de contatos e usa uma reserva persistente antes do Siteverify. O fingerprint HMAC vincula a chave UUID aos dados normalizados; um replay confirmado retorna o recibo mínimo sem revalidar um token Turnstile já usado. `contact_request_submissions` mantém a deduplicação por sete dias e a limpeza apaga até cem registros expirados por execução. A rota não chama provedores de e-mail.
+
+A captação segue bloqueada: a flag `CONTACT_FORM_ENABLED` começa `false`, `CONTACT_NOTIFICATION` não tem handler operacional e a aprovação de privacidade permanece desligada no código. A rota de configuração não consulta PostgreSQL; o site e seu healthcheck continuam disponíveis se banco, worker ou Turnstile estiverem fora do ar. Contrato, limites, proxy confiável, Turnstile, deploy e pendências de privacidade estão em [docs/contact-intake.md](contact-intake.md).
 
 ## Modelo e estados
 
@@ -95,7 +97,7 @@ Os scripts SQL são deliberadamente separados das migrations:
 4. Execute `scripts/sql/03-production-permissions-after-migrations.sql` conectado como `website_migrator`.
 5. Revise `scripts/sql/04-production-permissions-after-check.sql` e `scripts/sql/05-production-isolation-audit.sql` como administrador.
 
-`website_web` insere as colunas necessárias em contato e tarefa e lê os identificadores/estado mínimo para deduplicação. Não atualiza, reserva, conclui nem exclui tarefas. `website_worker` conecta, lê a tabela de tarefas e atualiza somente estado operacional, tentativas, agenda, lease e erros; não lê `contact_requests`, não insere ou exclui tarefas, não acessa `_prisma_migrations` e não administra schema/roles. `website_migrator` é owner dos objetos da migration, sem `SUPERUSER`, `CREATEDB`, `CREATEROLE` ou `BYPASSRLS`.
+`website_web` insere as colunas necessárias em contato e tarefa e lê as colunas mínimas para reservar e confirmar a chave idempotente e os buckets de rate limit. Não lê `contact_requests`, não atualiza tarefas e só exclui registros de proteção expirados sob RLS. `website_worker` conecta, lê a tabela de tarefas e atualiza somente estado operacional, tentativas, agenda, lease e erros; não lê `contact_requests` ou as tabelas de proteção contra abuso, não insere ou exclui tarefas, não acessa `_prisma_migrations` e não administra schema/roles. `website_migrator` é owner dos objetos da migration, sem `SUPERUSER`, `CREATEDB`, `CREATEROLE` ou `BYPASSRLS`.
 
 PostgreSQL não tem privilégio `DENY`: confira privilégios herdados de `PUBLIC` e memberships antes de concluir o isolamento. Os scripts não foram executados na infraestrutura de produção.
 
@@ -131,4 +133,4 @@ Não há limpeza automática, retenção aprovada ou reprocessamento administrat
 
 ## Próxima etapa
 
-A Etapa 05 pode conectar a operação transacional ao backend HTTP, com validação, chave de idempotência da submissão, proteção contra abuso, indisponibilidade e UX acessível. A submissão pública continua bloqueada até que o envio real de notificação e os requisitos de privacidade estejam implementados e aprovados.
+A Etapa 05 conectou o formulário ao backend HTTP com idempotência da submissão, Turnstile, rate limit, validação de origem, limites de corpo e estados acessíveis de sucesso/erro. A próxima etapa deve implementar o handler operacional de `CONTACT_NOTIFICATION`, entrega persistente com Brevo e fallback controlado para Resend, templates, reconciliação de resultados indeterminados e idempotência dos efeitos externos. A captação pública só poderá ser liberada após essa entrega e a aprovação dos requisitos de privacidade.

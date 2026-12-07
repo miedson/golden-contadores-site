@@ -2568,6 +2568,46 @@ color: #737d82; background: #e9edef; cursor: not-allowed;
 .golden-contact-privacy {
 max-width: 60ch; color: #69747b; font-size: 10px; line-height: 1.55;
 }
+.golden-contact-unavailable,
+.golden-contact-loading {
+min-height: 500px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 18px 0;
+}
+.golden-contact-unavailable h2,
+.golden-contact-loading h2 {
+max-width: 16ch; margin-top: 11px; color: var(--brand-blue); font-size: clamp(29px, 3.3vw, 38px); font-weight: 590; line-height: 1.08; letter-spacing: -.06em;
+}
+.golden-contact-unavailable > p:not(.golden-contact-kicker),
+.golden-contact-loading > p:not(.golden-contact-kicker) {
+max-width: 43ch; margin-top: 13px; color: var(--brand-text-muted); font-size: 13px; line-height: 1.6;
+}
+.golden-contact-whatsapp-action {
+min-height: 48px; display: inline-flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: 24px; padding: 0 16px; border-radius: 9px; color: #fff; background: var(--brand-blue); font-size: 12px; font-weight: 650; text-decoration: none; transition: background-color 160ms ease, transform 140ms var(--golden-ease-out);
+}
+.golden-contact-whatsapp-action:focus-visible,
+.golden-contact-retry-challenge:focus-visible {
+outline: 2px solid var(--brand-gold-deep); outline-offset: 3px;
+}
+.golden-contact-security {
+display: grid; justify-items: start; gap: 5px; min-width: 0;
+}
+.golden-contact-turnstile {
+width: min(100%, 300px); min-width: 0; min-height: 65px; overflow: hidden;
+}
+.golden-contact-turnstile iframe {
+max-width: 100%;
+}
+.golden-contact-challenge-status {
+max-width: 52ch; color: #69747b; font-size: 10px; line-height: 1.45;
+}
+.golden-contact-retry-challenge {
+min-height: 40px; padding: 0; border: 0; color: var(--brand-blue); background: transparent; font: inherit; font-size: 11px; font-weight: 650; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.golden-contact-honeypot {
+position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; white-space: nowrap !important;
+}
+.golden-contact-visually-hidden {
+position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important;
+}
 .golden-contact-confirmation {
 min-height: 500px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 18px 0;
 }
@@ -2604,6 +2644,9 @@ border-color: rgba(4, 29, 66, .28); color: var(--brand-blue); background: #f8f7f
 }
 .golden-contact-submit:not(:disabled):hover {
 background: #0b2b58;
+}
+.golden-contact-whatsapp-action:hover {
+background: #0b2b58; transform: translateY(-1px);
 }
 
 }
@@ -2665,6 +2708,10 @@ grid-template-columns: minmax(0, 1fr); gap: 13px;
 }
 .golden-contact-confirmation {
 min-height: min(520px, 64dvh);
+}
+.golden-contact-unavailable,
+.golden-contact-loading {
+min-height: min(460px, 58dvh);
 }
 
 }

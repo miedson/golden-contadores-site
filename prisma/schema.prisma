@@ -43,6 +43,13 @@ enum JobStatus {
   @@map("job_status")
 }
 
+enum ContactSubmissionStatus {
+  VERIFYING
+  COMMITTED
+
+  @@map("contact_submission_status")
+}
+
 model ContactRequest {
   id        String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name      String               @db.VarChar(120)
@@ -56,8 +63,37 @@ model ContactRequest {
   createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   jobs      Job[]
+  submission ContactRequestSubmission?
 
   @@map("contact_requests")
+}
+
+model ContactRequestSubmission {
+  idempotencyKey String                   @id @map("idempotency_key") @db.Uuid
+  fingerprint    String                   @db.VarChar(64)
+  status         ContactSubmissionStatus  @default(VERIFYING)
+  claimToken     String?                  @map("claim_token") @db.Uuid
+  leaseExpiresAt DateTime?                @map("lease_expires_at") @db.Timestamptz(6)
+  contactRequestId String?                @unique(map: "contact_request_submissions_contact_request_id_key") @map("contact_request_id") @db.Uuid
+  createdAt      DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt      DateTime                 @default(dbgenerated("CURRENT_TIMESTAMP + INTERVAL '7 days'")) @map("expires_at") @db.Timestamptz(6)
+  updatedAt      DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  contactRequest ContactRequest?          @relation(fields: [contactRequestId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([expiresAt], map: "contact_request_submissions_expiry_idx")
+  @@map("contact_request_submissions")
+}
+
+model ContactRateLimitBucket {
+  scope       String   @db.VarChar(16)
+  subjectHash String   @map("subject_hash") @db.VarChar(64)
+  windowStart DateTime @map("window_start") @db.Timestamptz(6)
+  hitCount    Int      @default(0) @map("hit_count")
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@id([scope, subjectHash, windowStart], map: "contact_rate_limit_buckets_pkey")
+  @@index([expiresAt], map: "contact_rate_limit_buckets_expiry_idx")
+  @@map("contact_rate_limit_buckets")
 }
 
 model Job {

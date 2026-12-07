@@ -10,7 +10,7 @@ Projeto Next.js institucional da Golden Contadores.
 - O backend segue um monólito modular: Next.js usa PostgreSQL via Prisma e Zod; um worker Node.js independente consome tarefas PostgreSQL com `LISTEN/NOTIFY` como sinal e polling de segurança.
 - `ContactRequest` e a tarefa `CONTACT_NOTIFICATION` são gravados na mesma transação outbox, incluindo `pg_notify`. A fila PostgreSQL é a fonte de verdade; o worker não usa Route Handlers ou runtime Next.js.
 - Brevo será o provedor principal de e-mail e Resend o fallback controlado. Bancos, usuários, credenciais e migrações de staging e produção serão isolados.
-- O formulário continua demonstrativo. `CONTACT_NOTIFICATION` permanece sem handler operacional e desabilitado; não ativar submissão pública até envio real e requisitos de privacidade estarem prontos. Não adicionar Redis, RabbitMQ, Kafka, BullMQ, Fastify, integração Zappy ou Instagram.
+- O formulário está integrado a `POST /api/contact`, com validação server-side, idempotência, Turnstile e rate limit PostgreSQL; a captação pública continua bloqueada pela flag `CONTACT_FORM_ENABLED=false`, pelo handler de notificação ausente e pela aprovação de privacidade desligada no código. Não adicionar Redis, RabbitMQ, Kafka, BullMQ, Fastify, integração Zappy ou Instagram.
 - Mantenha os lockfiles do pnpm. Prefira recursos nativos e dependências mínimas; bibliotecas de script usadas somente localmente ficam em dependências de desenvolvimento.
 - Screenshots, métricas, traces e relatórios gerados ficam sob `artifacts/`, ignorado pelo Git.
 
@@ -37,10 +37,14 @@ pnpm db:migrate:dev
 pnpm db:migrate:deploy
 pnpm db:migrate:status
 pnpm test:contacts:validation
+pnpm test:contacts:http
+pnpm test:contacts:integration
+pnpm test:contacts:rate-limit
+pnpm test:database:permissions
 pnpm test:jobs:unit
 ```
 
-Arquitetura, implantação, permissões e operação do worker estão em [docs/worker.md](docs/worker.md).
+Arquitetura, implantação, permissões e operação do worker estão em [docs/worker.md](docs/worker.md). O contrato e a operação do formulário estão em [docs/contact-intake.md](docs/contact-intake.md).
 
 ## Node.js
 
@@ -48,7 +52,7 @@ O projeto fixa Node.js `24.23.0` em `.nvmrc` e usa a imagem oficial `node:24.23.
 
 Prisma 8 ainda está em release candidate; esta etapa fixa a linha estável Prisma ORM 7.10.1. O Prisma 7 para PostgreSQL usa o adapter oficial `@prisma/adapter-pg` com o driver `pg`.
 
-Na data desta implementação, o Node.js anunciou uma nova rodada de correções de segurança para as linhas 22, 24 e 26 em 9 de dezembro de 2026, com severidade máxima HIGH. Atualize a imagem para o patch oficial assim que ele for publicado e antes da próxima implantação de produção. Consulte o [calendário de suporte do Node.js](https://nodejs.org/en/about/previous-releases), o [advisory da rodada de 9 de dezembro](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases) e o [status de versões do Prisma](https://www.prisma.io/docs/orm/release-status).
+Em 7 de dezembro de 2026, `v24.23.0` era o release LTS atual, publicado em 30 de novembro e não marcado como security release na lista oficial. O aviso oficial agenda correções HIGH para 9 de dezembro ou logo depois; o patch corrigido ainda não estava disponível. Atualize todas as imagens afetadas assim que a versão oficial for publicada. A verificação e os links estão em [docs/contact-intake.md](docs/contact-intake.md), junto ao [calendário de suporte do Node.js](https://nodejs.org/en/about/previous-releases) e ao [status do Prisma](https://www.prisma.io/docs/orm/release-status).
 
 ## PostgreSQL, Prisma e contatos
 
@@ -64,9 +68,9 @@ As variáveis ficam separadas por processo:
 - `TEST_DATABASE_ADMIN_URL`, `TEST_MIGRATION_DATABASE_URL` e `TEST_WORKER_DATABASE_URL`: somente para testes locais isolados; nunca configurar no Coolify.
 - Credenciais `GOOGLE_*`: permanecem somente no serviço sincronizador de avaliações.
 
-Nenhuma URL de conexão é `NEXT_PUBLIC_*`, argumento de build ou valor escrito na imagem. A imagem web recebe somente `DATABASE_URL` no ambiente de execução. O módulo de contatos valida e normaliza sua entrada server-side, mas não há endpoint público funcional nem submissão real nesta etapa.
+Nenhuma URL de conexão é `NEXT_PUBLIC_*`, argumento de build ou valor escrito na imagem. A imagem web recebe somente `DATABASE_URL` no ambiente de execução. O endpoint de contatos está implementado, mas a coleta pública permanece fechada até que o handler operacional e a aprovação de privacidade estejam prontos.
 
-O modelo `contact_requests` guarda nome (até 120 caracteres), WhatsApp brasileiro em formato E.164, e-mail opcional (até 160), assunto do catálogo, mensagem opcional (até 600), origem, serviço opcional, estado e timestamps `timestamptz`. O identificador é UUID v4 gerado por PostgreSQL. Há constraints de formato e campos não vazios na migration, sem índice além da chave primária. Os estados iniciais são `new`, `in_progress` e `closed`.
+O modelo `contact_requests` guarda nome (até 120 caracteres), WhatsApp brasileiro em formato E.164, e-mail opcional (até 160), assunto do catálogo, mensagem opcional (até 600), origem, serviço opcional, estado e timestamps `timestamptz`. O identificador é UUID v4 gerado por PostgreSQL. Há constraints de formato e campos não vazios na migration, sem índice além da chave primária. Os estados iniciais são `new`, `in_progress` e `closed`. A nova migration adiciona `contact_request_submissions` para idempotência por sete dias e `contact_rate_limit_buckets` para proteção distribuída contra abuso; veja [docs/contact-intake.md](docs/contact-intake.md).
 
 A tabela `jobs` guarda tarefas persistentes e referencia `contact_requests` por FK. No momento há apenas `CONTACT_NOTIFICATION`, deliberadamente desabilitada até existir envio operacional. Tentativas são representadas por `PENDING` com `run_at` futuro; `PROCESSING` possui lease; `COMPLETED` e `FAILED` são terminais. A política, a operação outbox, LISTEN/NOTIFY e recuperação estão em [docs/worker.md](docs/worker.md).
 
@@ -111,7 +115,7 @@ docker compose --profile development down --volumes
 
 Os scripts em `scripts/sql/` documentam a sequência de inspeção e privilégios para a base de produção existente. Revise os resultados de `01-production-permissions-before.sql` antes de qualquer ajuste. `02-production-permissions-structure.sql` deve ser executado por um administrador autorizado para atributos das roles e pelo owner/admin do banco para ACLs estruturais. Após `prisma migrate deploy`, execute `03-production-permissions-after-migrations.sql` conectado como `website_migrator`, owner dos objetos criados. Use `04-production-permissions-after-check.sql` e `05-production-isolation-audit.sql` para conferir o resultado. O último script mostra `CONNECT` efetivo no cluster e audita schema, tabelas e sequences do banco da sessão; execute sua auditoria de objetos em cada outro banco que as roles consigam acessar.
 
-O processo web recebe `CONNECT`, `USAGE` no schema e permissões de inserção por coluna em `contact_requests` e `jobs`; lê os identificadores, o estado e o payload mínimo necessários à deduplicação. Não reserva, atualiza ou exclui tarefas. O worker recebe `CONNECT`, `USAGE`, leitura de `jobs` e atualização apenas das colunas operacionais. Não lê `contact_requests`, não insere nem exclui tarefas e não acessa `_prisma_migrations`. Nenhum runtime recebe `CREATE`, administração de roles ou acesso administrativo. Não há `ALTER DEFAULT PRIVILEGES` amplo.
+O processo web recebe `CONNECT`, `USAGE` no schema e permissões de inserção por coluna em `contact_requests` e `jobs`; lê o mínimo da chave/fingerprint de idempotência e dos buckets HMAC de rate limit, sem leitura de `contact_requests`. Não reserva, atualiza ou exclui tarefas; pode atualizar/excluir apenas as linhas temporárias permitidas pelas políticas RLS. O worker recebe `CONNECT`, `USAGE`, leitura de `jobs` e atualização apenas das colunas operacionais. Não lê `contact_requests` nem as tabelas de proteção contra abuso, não insere nem exclui tarefas e não acessa `_prisma_migrations`. Nenhum runtime recebe `CREATE`, administração de roles ou acesso administrativo. Não há `ALTER DEFAULT PRIVILEGES` amplo.
 
 Os scripts SQL não foram executados na infraestrutura real. PostgreSQL não possui privilégio de negação: `REVOKE` direto de uma role não elimina acesso herdado de `PUBLIC` ou de outra role. `CONNECT` efetivo em outro banco indica que uma conexão pode ser tentada; a consulta de schema/objetos desse banco determina se há acesso a dados. Uma correção pode exigir revogar `PUBLIC CONNECT` e conceder `CONNECT` explicitamente às roles daquele projeto, além de revisar privilégios de objetos. Isso pode afetar serviços existentes e requer aprovação dos respectivos responsáveis; não aplique revogações em lote.
 
@@ -129,7 +133,7 @@ Backups precisam usar a solução da infraestrutura com acesso restrito e devem 
 
 ### Privacidade antes de ativar o formulário
 
-Antes de qualquer captação real, a Golden precisa revisar a política de privacidade, finalidade e base legal, prazo de retenção, procedimento para solicitações de titulares e controles de proteção contra abuso. Não registrar mensagens, nomes, e-mails ou telefones em logs operacionais. Nenhum prazo foi definido aqui.
+Antes de qualquer captação real, a Golden precisa revisar a política de privacidade, finalidade e base legal, prazo de retenção, procedimento para solicitações de titulares e controles de proteção contra abuso. Não localizei uma política pública no código/documentação deste repositório. Não registrar mensagens, nomes, e-mails ou telefones em logs operacionais. Nenhum prazo foi definido aqui. Consulte [docs/contact-intake.md](docs/contact-intake.md) para os dados técnicos e decisões pendentes.
 
 ## Reviews do Google
 
@@ -232,7 +236,7 @@ O sync roda uma vez a cada 24h dentro do container `golden-contadores-reviews-sy
 
 Se o sync falhar, o sincronizador registra o erro e tenta novamente após 10 minutos, evitando loop agressivo de restart.
 
-O formulário de contato é demonstrativo e não envia, salva ou registra dados. Em produção, a ação de envio permanece desativada enquanto não houver uma integração real aprovada. Não inclua credenciais Google em variáveis `NEXT_PUBLIC_*`; os segredos pertencem apenas ao ambiente do serviço de sincronização.
+O formulário de contato não aceita solicitações enquanto `CONTACT_FORM_ENABLED=false`, o handler `CONTACT_NOTIFICATION` estiver desabilitado ou a aprovação de privacidade estiver pendente. A flag sozinha não ativa a captação; mantenha as variáveis do Turnstile e HMAC somente no runtime web. Consulte [docs/contact-intake.md](docs/contact-intake.md) antes de qualquer configuração administrativa. Não inclua credenciais Google em variáveis `NEXT_PUBLIC_*`; os segredos pertencem apenas ao ambiente do serviço de sincronização.
 
 Para iniciar o worker depois da migration e das permissões:
 

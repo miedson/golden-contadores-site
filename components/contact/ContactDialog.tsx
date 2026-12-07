@@ -5,9 +5,12 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEv
 import { institutionalLinks } from "@/components/site-data";
 import {
   CONTACT_DIALOG_OPEN_EVENT,
-  submitContactRequestDemo,
+  readContactPublicConfiguration,
+  submitContactRequest,
+  ContactSubmissionError,
   type ContactOpenRequest,
-  type ContactOrigin
+  type ContactOrigin,
+  type ContactPublicConfiguration
 } from "./contact-flow";
 import {
   contactServiceReasons,
@@ -31,7 +34,31 @@ type ContactFields = {
 };
 
 type ContactErrors = Partial<Record<keyof ContactFields, string>>;
-type SubmissionState = "idle" | "processing" | "demo" | "unavailable" | "error";
+type SubmissionState = "idle" | "processing" | "success" | "unavailable" | "error";
+type ContactAvailability = "loading" | "available" | "unavailable";
+
+type TurnstileWidgetOptions = {
+  sitekey: string;
+  action: "contact_request";
+  language: "pt-BR";
+  size: "flexible";
+  callback: (token: string) => void;
+  "expired-callback": () => void;
+  "error-callback": () => boolean;
+};
+
+type TurnstileApi = {
+  render: (container: HTMLElement, options: TurnstileWidgetOptions) => string;
+  reset: (widgetId: string) => void;
+  remove: (widgetId: string) => void;
+};
+
+declare global {
+  interface Window {
+    turnstile?: TurnstileApi;
+    __goldenTurnstileLoad?: Promise<TurnstileApi>;
+  }
+}
 
 const emptyFields: ContactFields = {
   name: "",
@@ -49,8 +76,34 @@ const fieldLabels: Record<keyof ContactFields, string> = {
   notes: "Conte um pouco mais"
 };
 
+function loadTurnstileApi(): Promise<TurnstileApi> {
+  if (window.turnstile) return Promise.resolve(window.turnstile);
+  if (window.__goldenTurnstileLoad) return window.__goldenTurnstileLoad;
+
+  window.__goldenTurnstileLoad = new Promise<TurnstileApi>((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.async = true;
+    script.defer = true;
+    script.dataset.goldenTurnstile = "true";
+    script.onload = () => {
+      if (window.turnstile) resolve(window.turnstile);
+      else reject(new Error("Turnstile is unavailable."));
+    };
+    script.onerror = () => reject(new Error("Turnstile could not load."));
+    document.head.appendChild(script);
+  }).catch((error: unknown) => {
+    delete window.__goldenTurnstileLoad;
+    document.querySelector("script[data-golden-turnstile='true']")?.remove();
+    throw error;
+  });
+
+  return window.__goldenTurnstileLoad;
+}
+
 function formatBrazilianPhone(value: string) {
   const digits = nationalPhoneDigits(value);
+  if (!digits && /^\s*(?:\+|00)/u.test(value)) return value.slice(0, 16);
   if (!digits) return "";
 
   const area = digits.slice(0, 2);
@@ -64,14 +117,12 @@ function formatBrazilianPhone(value: string) {
 
 function validateFields(
   fields: ContactFields,
-  origin: ContactOrigin,
-  categoryId?: SolutionCategoryId
+  origin: ContactOrigin
 ): ContactErrors {
   const errors: ContactErrors = {};
   const result = contactRequestInputSchema.safeParse({
     ...fields,
-    origin,
-    ...(categoryId ? { categoryId } : {})
+    origin
   });
 
   if (result.success) return errors;
@@ -177,45 +228,115 @@ function WhatsAppShortcut({ hidden }: { hidden: boolean }) {
 export function ContactDialog() {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const nameRef = useRef<HTMLInputElement | null>(null);
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
-  const isSubmittingRef = useRef(false);
+  const widgetContainerRef = useRef<HTMLDivElement | null>(null);
+  const widgetApiRef = useRef<TurnstileApi | null>(null);
+  const widgetIdRef = useRef<string | null>(null);
+  const pendingRequestRef = useRef(false);
+  const intentContextRef = useRef<string | null>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const contactConfigurationRef = useRef<ContactPublicConfiguration | null>(null);
+  const contactConfigurationRequestRef = useRef<Promise<ContactPublicConfiguration> | null>(null);
+  const pendingSuccessWhileClosedRef = useRef(false);
+  const fieldsRef = useRef<ContactFields>(emptyFields);
+
   const [isOpen, setIsOpen] = useState(false);
   const [origin, setOrigin] = useState<ContactOrigin>("header");
   const [categoryId, setCategoryId] = useState<SolutionCategoryId | undefined>();
   const [fields, setFields] = useState<ContactFields>(emptyFields);
   const [errors, setErrors] = useState<ContactErrors>({});
   const [submission, setSubmission] = useState<SubmissionState>("idle");
-  const demoEnabled = process.env.NODE_ENV !== "production";
+  const [availability, setAvailability] = useState<ContactAvailability>("loading");
+  const [siteKey, setSiteKey] = useState("");
+  const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileState, setTurnstileState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [turnstileRetry, setTurnstileRetry] = useState(0);
+  const [challengeMessage, setChallengeMessage] = useState("");
+  const [submissionMessage, setSubmissionMessage] = useState("");
+  const [honeypot, setHoneypot] = useState("");
+
+  const setIntentKey = useCallback((key: string | null) => {
+    idempotencyKeyRef.current = key;
+    setIdempotencyKey(key);
+  }, []);
+
+  const loadConfiguration = useCallback(async () => {
+    if (contactConfigurationRef.current) return contactConfigurationRef.current;
+    if (!contactConfigurationRequestRef.current) {
+      contactConfigurationRequestRef.current = readContactPublicConfiguration();
+    }
+    const config = await contactConfigurationRequestRef.current;
+    contactConfigurationRef.current = config;
+    setAvailability(config.available ? "available" : "unavailable");
+    if (config.available) setSiteKey(config.siteKey);
+    return config;
+  }, []);
 
   const openDialog = useCallback((request: ContactOpenRequest) => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
+    if (pendingRequestRef.current) {
+      openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : openerRef.current;
+      window.requestAnimationFrame(() => {
+        if (!dialog.open) dialog.showModal();
+        setIsOpen(true);
+      });
+      return;
+    }
+
+    const reasonId = request.reasonId ?? (request.serviceId ? "service:" + request.serviceId : "");
+    const nextContext = JSON.stringify([
+      request.origin,
+      request.categoryId ?? null,
+      request.serviceId ?? null,
+      reasonId
+    ]);
+    const sameContext = intentContextRef.current === nextContext;
+    const keepPendingSuccess = sameContext && pendingSuccessWhileClosedRef.current;
+    const keepCurrentIntent = (sameContext && submission !== "success") || keepPendingSuccess;
+
     openerRef.current = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
-    setOrigin(request.origin);
-    setCategoryId(request.categoryId);
-    const reasonId = request.reasonId ?? (request.serviceId ? `service:${request.serviceId}` : "");
-    setFields({ ...emptyFields, reasonId });
-    setErrors({});
-    setSubmission("idle");
-    isSubmittingRef.current = false;
+    if (!keepCurrentIntent) {
+      intentContextRef.current = nextContext;
+      setOrigin(request.origin);
+      setCategoryId(request.categoryId);
+      fieldsRef.current = { ...emptyFields, reasonId };
+      setFields(fieldsRef.current);
+      setErrors({});
+      setIntentKey(null);
+      setSubmission("idle");
+      setSubmissionMessage("");
+      setTurnstileToken("");
+      setChallengeMessage("");
+      setHoneypot("");
+      pendingSuccessWhileClosedRef.current = false;
+    }
+    if (contactConfigurationRef.current) {
+      const config = contactConfigurationRef.current;
+      setAvailability(config.available ? "available" : "unavailable");
+      if (config.available) setSiteKey(config.siteKey);
+    } else {
+      setAvailability("loading");
+      void loadConfiguration();
+    }
 
     window.requestAnimationFrame(() => {
       if (!dialog.open) dialog.showModal();
       setIsOpen(true);
-      nameRef.current?.focus({ preventScroll: true });
+      headingRef.current?.focus({ preventScroll: true });
     });
-  }, []);
+  }, [loadConfiguration, setIntentKey, submission]);
 
   useEffect(() => {
     const handleOpen = (event: Event) => {
       const request = (event as CustomEvent<ContactOpenRequest>).detail;
-      if (!request) return;
-      openDialog(request);
+      if (request) openDialog(request);
     };
-
     window.addEventListener(CONTACT_DIALOG_OPEN_EVENT, handleOpen);
     return () => window.removeEventListener(CONTACT_DIALOG_OPEN_EVENT, handleOpen);
   }, [openDialog]);
@@ -229,14 +350,14 @@ export function ContactDialog() {
     const previousPaddingRight = body.style.paddingRight;
     const previousRootOverflow = root.style.overflow;
     const previousScrollbarGutter = root.style.scrollbarGutter;
-    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+    const scrollbarWidth = window.innerWidth - root.clientWidth;
     const computedPadding = Number.parseFloat(window.getComputedStyle(body).paddingRight) || 0;
 
     root.style.scrollbarGutter = "stable";
     root.style.overflow = "hidden";
     body.style.overflow = "hidden";
     if (scrollbarWidth > 0 && !CSS.supports("scrollbar-gutter: stable")) {
-      body.style.paddingRight = `${computedPadding + scrollbarWidth}px`;
+      body.style.paddingRight = String(computedPadding + scrollbarWidth) + "px";
     }
 
     return () => {
@@ -247,18 +368,63 @@ export function ContactDialog() {
     };
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen || availability !== "available" || !siteKey || !widgetContainerRef.current) return;
+    let active = true;
+    setTurnstileState("loading");
+
+    void loadTurnstileApi().then((api) => {
+      if (!active || !widgetContainerRef.current) return;
+      widgetApiRef.current = api;
+      if (!widgetIdRef.current) {
+        widgetIdRef.current = api.render(widgetContainerRef.current, {
+          sitekey: siteKey,
+          action: "contact_request",
+          language: "pt-BR",
+          size: "flexible",
+          callback: (token) => {
+            setTurnstileToken(token);
+            setChallengeMessage("");
+            setTurnstileState("ready");
+          },
+          "expired-callback": () => {
+            setTurnstileToken("");
+            setChallengeMessage("A verificação expirou. Conclua-a novamente para continuar.");
+          },
+          "error-callback": () => {
+            setTurnstileToken("");
+            setTurnstileState("error");
+            setChallengeMessage("Não foi possível carregar a verificação. Tente novamente ou fale com nossa equipe pelo WhatsApp.");
+            return false;
+          }
+        });
+      }
+      setTurnstileState("ready");
+    }).catch(() => {
+      if (!active) return;
+      setTurnstileState("error");
+      setChallengeMessage("Não foi possível carregar a verificação. Tente novamente ou fale com nossa equipe pelo WhatsApp.");
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [availability, isOpen, siteKey, turnstileRetry]);
+
+  useEffect(() => () => {
+    if (widgetApiRef.current && widgetIdRef.current) {
+      widgetApiRef.current.remove(widgetIdRef.current);
+    }
+    widgetIdRef.current = null;
+    widgetApiRef.current = null;
+  }, []);
+
   const closeDialog = useCallback(() => {
     if (dialogRef.current?.open) dialogRef.current.close();
   }, []);
 
   function handleDialogClose() {
     setIsOpen(false);
-    setFields(emptyFields);
-    setCategoryId(undefined);
-    setErrors({});
-    setSubmission("idle");
-    isSubmittingRef.current = false;
-
     const opener = openerRef.current;
     openerRef.current = null;
     window.requestAnimationFrame(() => {
@@ -273,73 +439,147 @@ export function ContactDialog() {
   }
 
   function updateField(field: keyof ContactFields, value: string) {
-    setFields((current) => ({ ...current, [field]: value }));
-    setErrors((current) => current[field] ? { ...current, [field]: undefined } : current);
-    if (submission === "error" || submission === "unavailable") setSubmission("idle");
+    const current = fieldsRef.current;
+    if (current[field] === value) return;
+    const next = { ...current, [field]: value };
+    fieldsRef.current = next;
+    setFields(next);
+    setIntentKey(null);
+    setErrors((previous) => previous[field] ? { ...previous, [field]: undefined } : previous);
+    setSubmissionMessage("");
+    if (submission === "error") setSubmission("idle");
   }
 
   function handlePhoneChange(event: ChangeEvent<HTMLInputElement>) {
     updateField("whatsapp", formatBrazilianPhone(event.currentTarget.value));
   }
 
+  function resetTurnstile() {
+    setTurnstileToken("");
+    setTurnstileState(widgetIdRef.current ? "ready" : "idle");
+    if (widgetApiRef.current && widgetIdRef.current) {
+      try {
+        widgetApiRef.current.reset(widgetIdRef.current);
+      } catch {
+        setTurnstileState("error");
+      }
+    }
+  }
+
   function startAnotherRequest() {
-    setFields({ ...emptyFields, reasonId: fields.reasonId });
+    const next = { ...emptyFields, reasonId: fieldsRef.current.reasonId };
+    fieldsRef.current = next;
+    setFields(next);
     setErrors({});
+    setIntentKey(null);
     setSubmission("idle");
+    setSubmissionMessage("");
+    setTurnstileToken("");
+    setChallengeMessage("");
+      setHoneypot("");
+    pendingSuccessWhileClosedRef.current = false;
+    resetTurnstile();
     window.requestAnimationFrame(() => nameRef.current?.focus({ preventScroll: true }));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isSubmittingRef.current || submission === "processing" || !demoEnabled) return;
+    if (pendingRequestRef.current || availability !== "available" || submission === "processing") return;
 
-    const nextErrors = validateFields(fields, origin, categoryId);
+    const currentFields = fieldsRef.current;
+    const nextErrors = validateFields(currentFields, origin);
     setErrors(nextErrors);
-    setSubmission("idle");
+    setSubmissionMessage("");
 
     const firstInvalid = (Object.keys(fieldLabels) as Array<keyof ContactFields>)
       .find((field) => nextErrors[field]);
     if (firstInvalid) {
-      document.getElementById(`golden-contact-${firstInvalid}`)?.focus();
+      document.getElementById("golden-contact-" + firstInvalid)?.focus();
       return;
     }
 
-    const whatsapp = normalizeBrazilianPhone(fields.whatsapp);
+    const whatsapp = normalizeBrazilianPhone(currentFields.whatsapp);
     if (!whatsapp) {
       setErrors({ whatsapp: "Informe um número com DDD e telefone válidos." });
       document.getElementById("golden-contact-whatsapp")?.focus();
       return;
     }
+    if (!turnstileToken) {
+      setChallengeMessage("Conclua a verificação de segurança para continuar.");
+      widgetContainerRef.current?.scrollIntoView({ block: "nearest" });
+      return;
+    }
 
-    const serviceId = fields.reasonId.startsWith("service:")
-      ? fields.reasonId.slice("service:".length)
+    const serviceId = currentFields.reasonId.startsWith("service:")
+      ? currentFields.reasonId.slice("service:".length)
       : undefined;
     const payload = {
-      name: fields.name.trim(),
+      name: currentFields.name.trim(),
       whatsapp,
-      email: fields.email.trim(),
-      reasonId: fields.reasonId,
-      notes: fields.notes.trim(),
+      email: currentFields.email.trim(),
+      reasonId: currentFields.reasonId,
+      notes: currentFields.notes,
       origin,
-      ...(categoryId ? { categoryId } : {}),
       ...(serviceId && isServiceId(serviceId) ? { serviceId } : {})
     };
-
-    isSubmittingRef.current = true;
+    const submissionKey = idempotencyKeyRef.current ?? crypto.randomUUID();
+    setIntentKey(submissionKey);
+    pendingRequestRef.current = true;
     setSubmission("processing");
+
     try {
-      const result = await submitContactRequestDemo(payload, demoEnabled);
-      setFields({ ...emptyFields, reasonId: fields.reasonId });
+      await submitContactRequest(payload, submissionKey, turnstileToken, honeypot);
+      setSubmission("success");
+      setSubmissionMessage("");
       setErrors({});
-      setSubmission(result);
-    } catch {
+      setIntentKey(null);
+      setTurnstileToken("");
+      resetTurnstile();
+      pendingSuccessWhileClosedRef.current = !dialogRef.current?.open;
+      fieldsRef.current = { ...emptyFields, reasonId: currentFields.reasonId };
+      setFields(fieldsRef.current);
+    } catch (error) {
       setSubmission("error");
+      resetTurnstile();
+      if (error instanceof ContactSubmissionError) {
+        const allowedKeys = new Set(Object.keys(fieldLabels));
+        const nextFieldErrors: ContactErrors = {};
+        for (const [field, message] of Object.entries(error.fields)) {
+          if (allowedKeys.has(field)) nextFieldErrors[field as keyof ContactFields] = message;
+        }
+        setErrors(nextFieldErrors);
+        const firstInvalid = (Object.keys(fieldLabels) as Array<keyof ContactFields>)
+          .find((field) => nextFieldErrors[field]);
+        if (firstInvalid && dialogRef.current?.open) {
+          document.getElementById("golden-contact-" + firstInvalid)?.focus();
+        }
+
+        if (error.code === "RATE_LIMITED") {
+          setSubmissionMessage("Muitas tentativas foram realizadas. Tente novamente mais tarde.");
+        } else if (error.code === "CHALLENGE_REJECTED" || error.code === "CHALLENGE_REQUIRED") {
+          setSubmissionMessage("A verificação expirou ou não foi concluída. Tente novamente.");
+          setChallengeMessage("Conclua novamente a verificação para enviar sua solicitação.");
+        } else if (error.code === "IDEMPOTENCY_CONFLICT") {
+          setSubmissionMessage("Esta tentativa está associada a outros dados. Revise os campos e tente novamente.");
+        } else {
+          setSubmissionMessage("Não foi possível concluir sua solicitação agora. Tente novamente ou fale com nossa equipe pelo WhatsApp.");
+        }
+      } else {
+        setSubmissionMessage("Não foi possível concluir sua solicitação agora. Tente novamente ou fale com nossa equipe pelo WhatsApp.");
+      }
     } finally {
-      isSubmittingRef.current = false;
+      pendingRequestRef.current = false;
     }
   }
 
-  const hasFieldError = Object.keys(errors).length > 0;
+  const hasFieldError = Object.keys(errors).some((field) => Boolean(errors[field as keyof ContactFields]));
+  const dialogTitle = submission === "success"
+    ? "golden-contact-success-title"
+    : availability === "unavailable"
+      ? "golden-contact-unavailable-title"
+      : availability === "loading"
+        ? "golden-contact-loading-title"
+        : "golden-contact-title";
 
   return (
     <>
@@ -347,8 +587,8 @@ export function ContactDialog() {
       <dialog
         ref={dialogRef}
         className="golden-contact-dialog"
-        aria-labelledby={submission === "demo" ? "golden-contact-confirmation-title" : "golden-contact-title"}
-        aria-describedby={submission === "demo" ? undefined : "golden-contact-description"}
+        aria-labelledby={dialogTitle}
+        aria-describedby={availability === "available" && submission !== "success" ? "golden-contact-description" : undefined}
         onClose={handleDialogClose}
         onClick={handleBackdropClick}
       >
@@ -365,34 +605,43 @@ export function ContactDialog() {
               <span><strong>GOLDEN</strong><small>CONTADORES</small></span>
             </div>
 
-            {submission === "demo" ? (
-              <section className="golden-contact-confirmation" aria-labelledby="golden-contact-confirmation-title" role="status">
+            {submission === "success" ? (
+              <section className="golden-contact-confirmation" aria-labelledby="golden-contact-success-title" role="status">
                 <ConfirmationMark />
-                <p className="golden-contact-kicker">Prévia de confirmação</p>
-                <h2 id="golden-contact-confirmation-title">Vamos conversar!</h2>
-                <p>A confirmação visual da solicitação está pronta.</p>
-                <p className="golden-contact-demo-notice">
-                  Demonstração concluída. Nenhuma informação foi enviada, salva ou registrada.
-                </p>
+                <p className="golden-contact-kicker">Solicitação registrada</p>
+                <h2 id="golden-contact-success-title" ref={headingRef} tabIndex={-1}>Recebemos sua solicitação.</h2>
+                <p>Recebemos sua solicitação! Nossa equipe entrará em contato com você em breve.</p>
                 <button className="golden-contact-confirmation-action" type="button" onClick={startAnotherRequest}>
                   Fazer outra solicitação <SiteIcon name="arrow-right" className="golden-icon-arrow" />
                 </button>
+              </section>
+            ) : availability === "unavailable" ? (
+              <section className="golden-contact-unavailable" aria-labelledby="golden-contact-unavailable-title" role="status">
+                <p className="golden-contact-kicker">Vamos conversar</p>
+                <h2 id="golden-contact-unavailable-title" ref={headingRef} tabIndex={-1}>Fale com a nossa equipe.</h2>
+                <p>Este canal está temporariamente indisponível. Nossa equipe continua disponível pelo WhatsApp.</p>
+                <a className="golden-contact-whatsapp-action" href={institutionalLinks.whatsapp} target="_blank" rel="noreferrer noopener">
+                  Falar pelo WhatsApp <SiteIcon name="arrow-right" className="golden-icon-arrow" />
+                </a>
+              </section>
+            ) : availability === "loading" ? (
+              <section className="golden-contact-loading" aria-labelledby="golden-contact-loading-title" role="status" aria-live="polite">
+                <p className="golden-contact-kicker">Vamos conversar</p>
+                <h2 id="golden-contact-loading-title" ref={headingRef} tabIndex={-1}>Fale com um especialista.</h2>
+                <p>Estamos preparando este canal de atendimento.</p>
               </section>
             ) : (
               <>
                 <div className="golden-contact-form-heading">
                   <p className="golden-contact-kicker">Vamos conversar</p>
-                  <h2 id="golden-contact-title">Fale com um especialista.</h2>
+                  <h2 id="golden-contact-title" ref={headingRef} tabIndex={-1}>Fale com um especialista.</h2>
                   <p id="golden-contact-description">Conte um pouco sobre você. Nossa equipe entrará em contato para entender suas necessidades.</p>
                 </div>
 
-                <p className="golden-contact-production-note" role="status">
-                  {demoEnabled
-                    ? "Prévia local: não envie dados reais. As informações não são transmitidas, salvas ou registradas."
-                    : "Este formulário ainda não está conectado ao atendimento. Nenhuma informação será enviada, salva ou registrada."}
-                </p>
-
-                <form className="golden-contact-form" method="dialog" noValidate onSubmit={handleSubmit}>
+                <form className="golden-contact-form" method="post" noValidate onSubmit={handleSubmit} aria-busy={submission === "processing"}>
+                  <p className="golden-contact-visually-hidden" role="status" aria-live="polite">
+                    {submission === "processing" ? "Enviando sua solicitação." : ""}
+                  </p>
                   {hasFieldError ? <p className="golden-contact-error-summary" role="alert">Revise os campos indicados abaixo.</p> : null}
 
                   <div className="golden-contact-field">
@@ -408,6 +657,7 @@ export function ContactDialog() {
                       value={fields.name}
                       aria-invalid={Boolean(errors.name)}
                       aria-describedby={errors.name ? "golden-contact-name-error" : undefined}
+                      disabled={submission === "processing"}
                       onChange={(event) => updateField("name", event.currentTarget.value)}
                     />
                     {errors.name ? <span className="golden-contact-field-error" id="golden-contact-name-error">{errors.name}</span> : null}
@@ -428,6 +678,7 @@ export function ContactDialog() {
                         value={fields.whatsapp}
                         aria-invalid={Boolean(errors.whatsapp)}
                         aria-describedby={errors.whatsapp ? "golden-contact-whatsapp-error" : undefined}
+                        disabled={submission === "processing"}
                         onChange={handlePhoneChange}
                       />
                       {errors.whatsapp ? <span className="golden-contact-field-error" id="golden-contact-whatsapp-error">{errors.whatsapp}</span> : null}
@@ -445,6 +696,7 @@ export function ContactDialog() {
                         value={fields.email}
                         aria-invalid={Boolean(errors.email)}
                         aria-describedby={errors.email ? "golden-contact-email-error" : undefined}
+                        disabled={submission === "processing"}
                         onChange={(event) => updateField("email", event.currentTarget.value)}
                       />
                       {errors.email ? <span className="golden-contact-field-error" id="golden-contact-email-error">{errors.email}</span> : null}
@@ -460,6 +712,7 @@ export function ContactDialog() {
                       value={fields.reasonId}
                       aria-invalid={Boolean(errors.reasonId)}
                       aria-describedby={errors.reasonId ? "golden-contact-reason-error" : undefined}
+                      disabled={submission === "processing"}
                       onChange={(event) => updateField("reasonId", event.currentTarget.value)}
                     >
                       <option value="">Selecione um assunto</option>
@@ -482,24 +735,61 @@ export function ContactDialog() {
                       maxLength={600}
                       placeholder="Compartilhe apenas o que for importante para esta conversa."
                       value={fields.notes}
+                      aria-invalid={Boolean(errors.notes)}
+                      aria-describedby={errors.notes ? "golden-contact-notes-error" : "golden-contact-notes-count"}
+                      disabled={submission === "processing"}
                       onChange={(event) => updateField("notes", event.currentTarget.value)}
                     />
-                    <span className="golden-contact-character-count">{fields.notes.length}/600</span>
+                    {errors.notes ? <span className="golden-contact-field-error" id="golden-contact-notes-error">{errors.notes}</span> : null}
+                    <span className="golden-contact-character-count" id="golden-contact-notes-count">{fields.notes.length}/600</span>
                   </div>
 
-                  {submission === "error" || submission === "unavailable" ? (
-                    <p className="golden-contact-submit-message" role="alert">
-                      {submission === "error"
-                        ? "Não foi possível concluir a demonstração. Tente novamente."
-                        : "Esta demonstração está indisponível neste ambiente. Nenhuma informação foi enviada."}
+                  <div className="golden-contact-honeypot" aria-hidden="true">
+                    <label htmlFor="golden-contact-website">Company website</label>
+                    <input
+                      id="golden-contact-website"
+                      name="company_website"
+                      type="text"
+                      autoComplete="off"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      value={honeypot}
+                      onChange={(event) => setHoneypot(event.currentTarget.value)}
+                    />
+                  </div>
+
+                  <div className="golden-contact-security">
+                    <div
+                      ref={widgetContainerRef}
+                      className="golden-contact-turnstile"
+                      aria-label="Verificação de segurança"
+                      aria-describedby={challengeMessage ? "golden-contact-challenge-message" : undefined}
+                    />
+                    <p className="golden-contact-challenge-status" id="golden-contact-challenge-message" role={challengeMessage ? "alert" : "status"} aria-live="polite">
+                      {challengeMessage || (turnstileState === "loading" ? "Carregando verificação…" : turnstileToken ? "Verificação concluída." : "Conclua a verificação para continuar.")}
                     </p>
-                  ) : null}
+                    {turnstileState === "error" ? (
+                      <button className="golden-contact-retry-challenge" type="button" onClick={() => {
+                        setChallengeMessage("");
+                        setTurnstileState("loading");
+                        setTurnstileRetry((value) => value + 1);
+                      }}>
+                        Tentar carregar a verificação novamente
+                      </button>
+                    ) : null}
+                  </div>
 
-                  <button className="golden-contact-submit" type="submit" disabled={!demoEnabled || submission === "processing"}>
-                    {submission === "processing" ? "Preparando demonstração…" : demoEnabled ? "Ver prévia de confirmação" : "Solicitação indisponível"}
-                    {demoEnabled && submission !== "processing" ? <SiteIcon name="arrow-right" className="golden-icon-arrow" /> : null}
+                  {submissionMessage ? <p className="golden-contact-submit-message" role="alert">{submissionMessage}</p> : null}
+
+                  <button
+                    className="golden-contact-submit"
+                    type="submit"
+                    disabled={submission === "processing" || turnstileState !== "ready" || !turnstileToken}
+                  >
+                    {submission === "processing" ? "Enviando solicitação…" : submission === "error" ? "Tentar novamente" : "Enviar solicitação"}
+                    {submission !== "processing" ? <SiteIcon name="arrow-right" className="golden-icon-arrow" /> : null}
                   </button>
-
+                  <p className="golden-contact-privacy">Se preferir, fale diretamente com a nossa equipe pelo WhatsApp.</p>
                 </form>
               </>
             )}
