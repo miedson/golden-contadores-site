@@ -1,0 +1,43 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ContactRequestSource {
+  HEADER         @map("header")
+  HERO           @map("hero")
+  SOLUTION       @map("solution")
+  OTHER          @map("other")
+  CONTACT_SECTION @map("contact-section")
+  DENTISTRY      @map("dentistry")
+
+  @@map("contact_request_source")
+}
+
+enum ContactRequestStatus {
+  NEW         @map("new")
+  IN_PROGRESS @map("in_progress")
+  CLOSED      @map("closed")
+
+  @@map("contact_request_status")
+}
+
+model ContactRequest {
+  id        String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String               @db.VarChar(120)
+  whatsapp  String               @db.VarChar(14)
+  email     String?              @db.VarChar(160)
+  subject   String               @db.VarChar(100)
+  message   String?              @db.VarChar(600)
+  source    ContactRequestSource
+  service   String?              @db.VarChar(64)
+  status    ContactRequestStatus @default(NEW)
+  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("contact_requests")
+}

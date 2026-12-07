@@ -1,0 +1,10 @@
+packages:
+  - packages/database-migrations
+
+injectWorkspacePackages: true
+
+onlyBuiltDependencies:
+  - '@prisma/engines'
+  - esbuild
+  - prisma
+  - unrs-resolver

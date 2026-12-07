@@ -5,8 +5,9 @@ import {
   type ServiceId,
   type SolutionCategoryId,
 } from "@/components/solutions/solution-data";
+import type { ContactOrigin } from "@/src/modules/contacts/contact-request-schema";
 
-export type ContactOrigin = "header" | "hero" | "solution" | "other" | "contact-section" | "dentistry";
+export type { ContactOrigin } from "@/src/modules/contacts/contact-request-schema";
 
 export type ContactOpenRequest = {
   origin: ContactOrigin;

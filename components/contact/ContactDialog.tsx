@@ -15,6 +15,11 @@ import {
   isServiceId,
   type SolutionCategoryId
 } from "@/components/solutions/solution-data";
+import {
+  contactRequestInputSchema,
+  nationalPhoneDigits,
+  normalizeBrazilianPhone
+} from "@/src/modules/contacts/contact-request-schema";
 import { SiteIcon } from "@/components/icons/SiteIcon";
 
 type ContactFields = {
@@ -44,14 +49,6 @@ const fieldLabels: Record<keyof ContactFields, string> = {
   notes: "Conte um pouco mais"
 };
 
-function nationalPhoneDigits(value: string) {
-  let digits = value.replace(/\D/g, "");
-  if ((digits.length === 12 || digits.length === 13) && digits.startsWith("55")) {
-    digits = digits.slice(2);
-  }
-  return digits.slice(0, 11);
-}
-
 function formatBrazilianPhone(value: string) {
   const digits = nationalPhoneDigits(value);
   if (!digits) return "";
@@ -65,31 +62,30 @@ function formatBrazilianPhone(value: string) {
   return `(${area}) ${number.slice(0, split)}-${number.slice(split)}`;
 }
 
-function normalizeBrazilianPhone(value: string) {
-  const digits = nationalPhoneDigits(value);
-  return digits.length === 10 || digits.length === 11 ? `+55${digits}` : "";
-}
-
-function validateFields(fields: ContactFields): ContactErrors {
+function validateFields(
+  fields: ContactFields,
+  origin: ContactOrigin,
+  categoryId?: SolutionCategoryId
+): ContactErrors {
   const errors: ContactErrors = {};
-  const name = fields.name.trim();
-  if (name.length < 2 || !/^[\p{L}\p{M}][\p{L}\p{M}'’.-]*(?:[ \t]+[\p{L}\p{M}'’.-]+)*$/u.test(name)) {
-    errors.name = "Informe seu nome completo.";
-  }
+  const result = contactRequestInputSchema.safeParse({
+    ...fields,
+    origin,
+    ...(categoryId ? { categoryId } : {})
+  });
 
-  const phone = nationalPhoneDigits(fields.whatsapp);
-  if ((phone.length !== 10 && phone.length !== 11) || Number(phone.slice(0, 2)) < 11) {
-    errors.whatsapp = "Informe um número com DDD e telefone válidos.";
-  }
+  if (result.success) return errors;
 
-  if (fields.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(fields.email.trim())) {
-    errors.email = "Confira o formato do e-mail ou deixe o campo vazio.";
+  for (const issue of result.error.issues) {
+    const field = issue.path[0];
+    if (
+      typeof field === "string" &&
+      field in fieldLabels &&
+      !errors[field as keyof ContactFields]
+    ) {
+      errors[field as keyof ContactFields] = issue.message;
+    }
   }
-
-  const reasonIsValid =
-    generalContactReasons.some((reason) => reason.value === fields.reasonId) ||
-    contactServiceReasons.some((reason) => reason.value === fields.reasonId);
-  if (!reasonIsValid) errors.reasonId = "Selecione como podemos ajudar.";
 
   return errors;
 }
@@ -297,7 +293,7 @@ export function ContactDialog() {
     event.preventDefault();
     if (isSubmittingRef.current || submission === "processing" || !demoEnabled) return;
 
-    const nextErrors = validateFields(fields);
+    const nextErrors = validateFields(fields, origin, categoryId);
     setErrors(nextErrors);
     setSubmission("idle");
 

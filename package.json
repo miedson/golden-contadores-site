@@ -3,25 +3,43 @@
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@10.28.1",
+  "engines": {
+    "node": ">=24.23.0 <25"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "db:generate": "prisma generate",
+    "db:migrate:dev": "prisma migrate dev",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "db:migrate:status": "prisma migrate status",
+    "test:config": "node --conditions=react-server --import tsx --test src/config/database-env.test.ts",
+    "test:contacts:validation": "node --conditions=react-server --import tsx --test src/modules/contacts/contact-request-schema.test.ts",
+    "test:contacts:integration": "node --conditions=react-server --import tsx --test src/modules/contacts/contact-request-persistence.test.ts",
+    "test:database:permissions": "node --conditions=react-server --import tsx --test src/database/permissions.test.ts",
     "reviews:sync": "node --import tsx ./google-reviews.ts",
     "reviews:ensure": "node ./scripts/ensure-google-reviews-file.mjs"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
     "next": "16.5.0",
+    "pg": "8.23.1",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "server-only": "0.0.1",
+    "zod": "4.6.6"
   },
   "devDependencies": {
-    "@types/node": "^20",
+    "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "dotenv": "18.0.10",
     "eslint": "^9",
     "eslint-config-next": "16.5.0",
+    "prisma": "7.10.1",
     "tsx": "^4.23.15",
     "typescript": "^5"
   },
@@ -31,6 +49,7 @@
       "baseline-browser-mapping": "2.11.42",
       "browserslist": "4.29.6",
       "source-map-js": "1.3.0",
+      "effect": "3.22.4",
       "brace-expansion@^1.0.0": "1.1.21",
       "brace-expansion@^5.0.0": "5.0.12",
       "picomatch@^2.0.0": "2.3.2",

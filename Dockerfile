@@ -1,10 +1,21 @@
-FROM node:20-bookworm-slim AS base
+FROM node:24.23.0-alpine3.24 AS base
 ENV NEXT_TELEMETRY_DISABLED=1
+RUN apk upgrade --no-cache && apk add --no-cache libc6-compat openssl
 RUN corepack enable
+
+FROM node:24.23.0-alpine3.24 AS runtime-base
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN apk upgrade --no-cache \
+    && apk add --no-cache libc6-compat openssl \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+    && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+      /usr/local/bin/pnpm /usr/local/bin/pnpx /usr/local/bin/yarn /usr/local/bin/yarnpkg
 
 FROM base AS deps
 WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
+COPY pnpm-workspace.yaml ./
+COPY packages/database-migrations/package.json ./packages/database-migrations/package.json
 RUN pnpm install --frozen-lockfile
 
 FROM base AS builder
@@ -19,7 +30,14 @@ ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL} \
     INSTITUTIONAL_METRICS_CONFIRMED=${INSTITUTIONAL_METRICS_CONFIRMED}
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+RUN pnpm prisma generate
 RUN pnpm build
+
+FROM base AS migrations-deps
+WORKDIR /workspace
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/database-migrations/package.json ./packages/database-migrations/package.json
+RUN pnpm --filter=@golden-contadores/database-migrations deploy /migration-runtime --prod
 
 FROM base AS reviews-sync-deps
 WORKDIR /app/packages/reviews-sync
@@ -27,7 +45,7 @@ COPY packages/reviews-sync/package.json ./package.json
 COPY packages/reviews-sync/pnpm-lock.yaml ./pnpm-lock.yaml
 RUN pnpm install --prod --frozen-lockfile
 
-FROM base AS reviews-sync
+FROM runtime-base AS reviews-sync
 WORKDIR /app/packages/reviews-sync
 ENV NODE_ENV=production
 ENV GOOGLE_REVIEWS_FILE_PATH=/app/runtime-data/google-reviews.json
@@ -37,7 +55,17 @@ COPY --chown=node:node google-reviews.ts /app/google-reviews.ts
 RUN mkdir -p /app/runtime-data && chown -R node:node /app
 USER node
 
-FROM base AS runner
+FROM runtime-base AS migrations
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=migrations-deps --chown=node:node /migration-runtime/node_modules ./node_modules
+COPY --chown=node:node prisma ./prisma
+COPY --chown=node:node prisma.config.ts ./prisma.config.ts
+COPY --chown=node:node src/config/database-env.ts ./src/config/database-env.ts
+USER node
+CMD ["node", "./node_modules/prisma/build/index.js", "migrate", "deploy", "--config", "./prisma.config.ts"]
+
+FROM runtime-base AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000

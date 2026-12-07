@@ -23,9 +23,11 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Use Server Components by default. Add Client Components only for browser interaction, state, animation, or browser APIs that need them.
 - Prefer native HTML, CSS, SVG, browser APIs, and local assets. Do not add dependencies without a demonstrated need; do not add animation or component frameworks for isolated features.
 - PostgreSQL is the approved persistence and durable queue infrastructure. Prisma owns schema and migrations; Zod owns input validation. The worker uses persistent PostgreSQL tasks and `LISTEN/NOTIFY` only to wake it. Keep the notification listener on a session-preserving connection and poll durable work on startup, reconnect, and periodically.
+- Node.js is pinned to 24.23.0 for this implementation. Keep the runtime, package engines, and official Docker images aligned; update to supported security patches before production releases.
 - Use Brevo as the primary email provider and Resend as a controlled fallback. Keep both provider credentials server-side. Isolate staging and production databases, roles, and migrations.
 - Keep the existing reviews file and synchronization mechanism until its planned database migration. The reviews API serves only the sanitized public snapshot; the site must not call Google during a page request.
-- Do not create Prisma models, migrations, a PostgreSQL queue, contact persistence, or the future worker until their implementation stage.
+- The initial Prisma schema, migration, and server-side `ContactRequest` persistence module are implemented. Keep the public form demonstrative; do not add a public persistence endpoint or log personal data in this stage.
+- Do not add the persistent queue, outbox workflow, LISTEN/NOTIFY listener, or worker until their implementation stages. Future contact creation and notification-task creation must share one transaction.
 - Preserve the established commercial guidance for dentistry and service to companies across all sectors. Carry forward security fixes already made on `main`.
 - Continue using the installed design and motion skills as engineering references regardless of the frontend implementation stack.
 - Before building or changing UI, read `DESIGN.md`.
