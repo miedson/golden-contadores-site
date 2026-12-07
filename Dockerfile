@@ -41,13 +41,13 @@ FROM base AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
+ENV HOSTNAME=0.0.0.0
 ENV GOOGLE_REVIEWS_FILE_PATH=/app/runtime-data/google-reviews.json
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/public ./public
-COPY --from=builder --chown=node:node /app/scripts ./scripts
-COPY --from=builder --chown=node:node /app/google-reviews.ts ./google-reviews.ts
-RUN mkdir -p /app/runtime-data && chown -R node:node /app
+RUN mkdir -p /app/runtime-data && chown node:node /app/runtime-data
 USER node
 EXPOSE 3000
-CMD ["sh", "-lc", "node ./scripts/ensure-google-reviews-file.mjs && node server.js"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD ["node", "-e", "const host = process.env.HOSTNAME === '0.0.0.0' ? '127.0.0.1' : process.env.HOSTNAME; fetch('http://' + host + ':' + (process.env.PORT || '3000') + '/').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
+CMD ["node", "server.js"]

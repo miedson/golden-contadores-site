@@ -13,17 +13,14 @@ import { SolutionsSection } from "@/components/sections/SolutionsSection";
 import { TechnologySection } from "@/components/sections/TechnologySection";
 import { TeamPhoto } from "@/components/sections/TeamPhoto";
 import { site, institutionalLinks, institutionalSocialLinks, services } from "@/components/site-data";
-import type { PublicGoogleReviewsSnapshot } from "@/lib/google-reviews";
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 
 export function HomePage({
-  showDevelopmentReviewExamples,
-  reviewsSnapshot = null
+  showDevelopmentReviewExamples
 }: {
   showDevelopmentReviewExamples: boolean;
-  reviewsSnapshot?: PublicGoogleReviewsSnapshot | null;
 }) {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://goldencontadores.com.br";
   const metricsConfirmed = process.env.INSTITUTIONAL_METRICS_CONFIRMED === "true";
@@ -133,7 +130,6 @@ export function HomePage({
         </AboutSection>
 
         <GoogleReviewsSection
-          snapshot={reviewsSnapshot}
           sourceUrl={institutionalLinks.googleReviews}
           showDevelopmentExamples={showDevelopmentReviewExamples}
         />

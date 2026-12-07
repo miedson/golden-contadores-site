@@ -30,7 +30,11 @@
 - Os indicadores atuais são `+250`, `98%`, `24h` e `100%`; permanecem pendentes de revisão interna e confirmação da Golden antes do lançamento oficial em produção. Não apresente seu caráter provisório na interface pública. Em produção, oculte-os até que `INSTITUTIONAL_METRICS_CONFIRMED=true`.
 - Preserve a linha editorial dos indicadores sobre o fundo `#FBFAF6`: uma regra dourada sutil, quatro colunas alinhadas à esquerda no desktop e grade 2×2 em telas menores. Não adicione cartões, divisores verticais ou título acima.
 - Preserve a contagem única na entrada em tela, duração aproximada de 1.400ms, atrasos de 80/100/120ms, entrada de 8px em 300ms, largura estável dos números e conteúdo final sem JavaScript. Não anime os indicadores continuamente.
-- A navegação usa texto de 14px no desktop amplo e 13px no desktop médio. O estado padrão é neutro; hover em dispositivos compatíveis usa dourado e elevação de 1px. Marque a seção ativa com azul, largura estável e `aria-current="location"`. No CTA, mova somente a seta diagonal. Preserve o menu móvel atual e seu alvo de 44px.
+- A navegação usa texto de 14px no desktop amplo e 13px no desktop médio. O estado padrão é neutro; hover em dispositivos compatíveis usa dourado e elevação de 1px. Marque a seção ativa com azul, largura estável e `aria-current="location"`. No CTA, mova somente a seta diagonal.
+- No celular e tablet, o menu é um painel flutuante logo abaixo do header, com 8px de separação. As bordas externas do painel acompanham as do header e ambos usam raio de 18px, contorno sutil e sombra leve. O painel continua alinhado ao header sticky durante a rolagem.
+- Mantenha alvos de toque de ao menos 44×44px. Use linhas de navegação com alinhamento e divisores consistentes; os três links sociais devem ser círculos reais de 44×44px, com SVGs centralizados e espaço uniforme. Regras de linhas da navegação se aplicam somente aos links diretos do painel.
+- O painel usa altura máxima baseada em `dvh`, respeita safe areas e rola internamente quando faltar espaço, sem bloquear a rolagem geral da página. Fecha ao selecionar um link, pressionar Escape ou tocar fora. O foco vai para o primeiro link ao abrir, segue a seção escolhida ao navegar por âncora, retorna ao botão ao pressionar Escape e o conteúdo fechado fica inerte para teclado e leitores de tela.
+- Enquanto o menu estiver aberto, o atalho flutuante do WhatsApp fica oculto; ele reaparece ao fechar. Preserve o logo oficial, a ordem dos itens e o comportamento do botão de contato. Use somente animação CSS curta e respeite `prefers-reduced-motion`. Não use backdrop escurecido.
 
 ## Ordem e conteúdo das seções
 
@@ -101,8 +105,14 @@ Mantenha a narrativa nesta ordem: Hero e indicadores, Atendimento e Tecnologia, 
 ## Estrutura e publicação
 
 - Componentes institucionais ficam em `components/site`, `hero`, `sections`, `contact`, `motion`, `icons`, `solutions` e `ui`. Estilos da página ficam em `app/site.css`; estilos globais básicos ficam em `app/globals.css`.
-- Mantenha o Next.js atual até que uma migração seja planejada e aprovada. Não adicione dependências ou infraestrutura sem necessidade demonstrada.
-- O site consome o snapshot de avaliações local. A sincronização externa continua isolada no worker e não é executada por visitas à página.
+- Mantenha Next.js App Router e React como a aplicação institucional. Use Server Components por padrão e reserve Client Components para interações reais. A página inicial deve ser pré-renderizada; o mural consulta uma rota dinâmica ao entrar em tela, sem bloquear o HTML institucional.
+- A rota de avaliações lê o snapshot local validado no servidor, retorna apenas campos públicos e envia `Cache-Control: private, no-store`. O navegador nunca chama a API do Google. A sincronização externa continua isolada do ciclo de requisição da página e pode atualizar o arquivo sem rebuild.
+- Use CSS e APIs nativas antes de adicionar pacotes. Mantenha dependências de runtime limitadas ao framework e bibliotecas indispensáveis; ferramentas de script usadas apenas por desenvolvimento ficam em dependências de desenvolvimento.
+- A direção de médio prazo é um monólito modular com worker Node.js independente, PostgreSQL existente, Prisma e Zod. A fila persistente usa tarefas no PostgreSQL; `LISTEN/NOTIFY` serve apenas como sinal de despertar e usa conexão que preserve a sessão. O worker também consulta a fila ao iniciar, após reconexões e em intervalos de segurança.
+- Contatos futuros serão persistidos antes da confirmação, com criação da tarefa de notificação na mesma transação. Brevo será o provedor principal e Resend o fallback controlado. Segredos permanecem server-side e staging/produção usam bancos, credenciais e migrações isolados. Essas integrações não estão implementadas nesta etapa.
+- Mantenha o fluxo atual de arquivo e sincronização das avaliações até a migração planejada. Não crie modelos Prisma, migrations, fila, nem worker de banco antecipadamente.
+- Não adicione dependências ou infraestrutura sem necessidade demonstrada. Não introduza Redis, RabbitMQ, Fastify, proxy de imagem, Vercel obrigatório, Zappy ou Instagram.
 - Para avaliação em staging, configure no build `SITE_STAGE=staging`, `SITE_INDEXING_ENABLED=false` e `INSTITUTIONAL_METRICS_CONFIRMED=false`. A configuração padrão mantém indexação desligada e emite `X-Robots-Tag: noindex, nofollow`.
 - Para produção, habilite indexação somente após confirmar domínio e conteúdo institucional. Mantenha indicadores ocultos até serem verificados.
 - Credenciais Google pertencem somente ao ambiente protegido do worker e nunca a variáveis `NEXT_PUBLIC_*` ou ao código entregue ao navegador.
+- Screenshots, métricas de build, resultados de testes, relatórios pontuais e traces permanecem em diretórios ignorados, fora do Git.

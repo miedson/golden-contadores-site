@@ -16,16 +16,21 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 <!-- END:nextjs-agent-upgrade -->
 
-## Frontend architecture direction (target, pending approval)
+## Approved architecture direction
 
-- Prefer native HTML5, CSS, SVG, ES modules, and browser APIs whenever technically viable. Zero frontend frameworks and zero third-party JavaScript at runtime are goals, not a description of the current implementation.
-- Do not replace Next.js with another framework for convenience or remove it until a technical migration strategy has been reviewed and approved by the user.
-- Do not add dependencies without a demonstrated technical need and user authorization.
+- Keep Next.js App Router and React. Do not replace the framework as a simplification shortcut.
+- Use a modular monolith for the website and a separate Node.js worker. Keep business rules and future database access independent of Next.js request and response types.
+- Use Server Components by default. Add Client Components only for browser interaction, state, animation, or browser APIs that need them.
+- Prefer native HTML, CSS, SVG, browser APIs, and local assets. Do not add dependencies without a demonstrated need; do not add animation or component frameworks for isolated features.
+- PostgreSQL is the approved persistence and durable queue infrastructure. Prisma owns schema and migrations; Zod owns input validation. The worker uses persistent PostgreSQL tasks and `LISTEN/NOTIFY` only to wake it. Keep the notification listener on a session-preserving connection and poll durable work on startup, reconnect, and periodically.
+- Use Brevo as the primary email provider and Resend as a controlled fallback. Keep both provider credentials server-side. Isolate staging and production databases, roles, and migrations.
+- Keep the existing reviews file and synchronization mechanism until its planned database migration. The reviews API serves only the sanitized public snapshot; the site must not call Google during a page request.
+- Do not create Prisma models, migrations, a PostgreSQL queue, contact persistence, or the future worker until their implementation stage.
+- Preserve the established commercial guidance for dentistry and service to companies across all sectors. Carry forward security fixes already made on `main`.
 - Continue using the installed design and motion skills as engineering references regardless of the frontend implementation stack.
-- The intended direction is static HTTP delivery with the reviews worker kept independent. Treat serving a sanitized public reviews snapshot, daily updates without rebuilding the site, and the related cache and fallback design as goals to validate, not implemented architecture.
-- Preserve the established commercial guidance for dentistry and service to companies across all sectors. Carry forward security fixes already made on `main` when planning future migration work.
 - Before building or changing UI, read `DESIGN.md`.
 
 ## Generated validation output
 
 - Do not version generated test, audit, or visual-validation artifacts. Store them in ignored output directories; keep only intentional reference fixtures required by tests under version control.
+- Keep screenshots, measurements, browser traces, Docker metrics, and one-off audit reports under ignored `artifacts/` paths. Never add runtime output or credentials to Git.

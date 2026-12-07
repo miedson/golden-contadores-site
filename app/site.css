@@ -4649,3 +4649,107 @@ html[data-motion-paused="true"] .reviews-golden-track {
   outline: 3px solid #b18a45;
   outline-offset: 4px;
 }
+
+@media (max-width: 1080px) {
+  .golden-menu {
+    position: static;
+  }
+
+  .golden-brand {
+    z-index: 2;
+  }
+
+  .golden-menu-toggle {
+    position: relative;
+    z-index: 3;
+    border-radius: 12px;
+    border-color: var(--brand-border);
+  }
+
+  .golden-mobile-nav {
+    position: absolute;
+    inset-block-start: calc(100% + 8px);
+    inset-inline: -1px;
+    z-index: 4;
+    width: auto;
+    max-height: calc(100vh - 102px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - 102px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 16px 10px;
+    border: 1px solid var(--brand-border);
+    border-radius: 18px;
+    background: #fbfaf6;
+    box-shadow: 0 12px 28px rgba(4, 29, 66, 0.1);
+    transform-origin: top center;
+    transition:
+      opacity 180ms var(--golden-ease-out),
+      transform 220ms var(--golden-ease-drawer),
+      visibility 0s linear 220ms;
+  }
+
+  .golden-mobile-nav[data-open="true"] {
+    transition-delay: 0s;
+  }
+
+  .golden-mobile-nav > a {
+    width: 100%;
+    min-height: 44px;
+    padding-inline: 4px;
+    line-height: 1.4;
+  }
+
+  .golden-mobile-nav > .golden-mobile-contact {
+    min-height: 44px;
+    padding-inline: 4px;
+  }
+
+  .golden-mobile-socials {
+    gap: 7px;
+    margin-top: 4px;
+    padding: 12px 4px 2px;
+    border-top: 1px solid var(--brand-border);
+  }
+
+  .golden-mobile-socials .golden-social-links {
+    gap: 8px;
+  }
+
+  .golden-mobile-socials .golden-social-links a {
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    justify-content: center;
+    align-content: center;
+    flex: 0 0 44px;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    aspect-ratio: 1;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--brand-border);
+    border-radius: 50%;
+  }
+
+  .golden-mobile-socials .golden-social-links svg {
+    display: block;
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+  }
+}
+
+html[data-mobile-menu-open="true"] .golden-whatsapp-shortcut {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .golden-mobile-nav {
+    transition-duration: 120ms;
+    transform: none !important;
+  }
+}

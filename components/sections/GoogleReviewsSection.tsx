@@ -177,11 +177,9 @@ function ReviewCard({
 }
 
 export function GoogleReviewsSection({
-  snapshot,
   sourceUrl,
   showDevelopmentExamples
 }: {
-  snapshot: PublicGoogleReviewsSnapshot | null;
   sourceUrl: string;
   showDevelopmentExamples: boolean;
 }) {
@@ -198,8 +196,11 @@ export function GoogleReviewsSection({
   const [pointerPaused, setPointerPaused] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [selectedReview, setSelectedReview] = useState<ReviewItem | null>(null);
+  const [snapshot, setSnapshot] = useState<PublicGoogleReviewsSnapshot | null>(null);
+  const [snapshotLoaded, setSnapshotLoaded] = useState(false);
+  const snapshotRequestStarted = useRef(false);
 
-  const isDemo = process.env.NODE_ENV !== "production" && showDevelopmentExamples && !snapshot;
+  const isDemo = process.env.NODE_ENV !== "production" && showDevelopmentExamples && snapshotLoaded && !snapshot;
   const reviews = useMemo<ReviewItem[]>(
     () => snapshot?.reviews.length ? snapshot.reviews : isDemo ? demoReviews : [],
     [snapshot, isDemo]
@@ -239,6 +240,18 @@ export function GoogleReviewsSection({
       ([entry]) => {
         const visible = Boolean(entry?.isIntersecting);
         setInView(visible);
+
+        if (visible && !snapshotRequestStarted.current) {
+          snapshotRequestStarted.current = true;
+          void fetch("/api/reviews", { cache: "no-store", credentials: "omit" })
+            .then((response) => {
+              if (!response.ok) throw new Error("Reviews snapshot request failed");
+              return response.json() as Promise<PublicGoogleReviewsSnapshot | null>;
+            })
+            .then(setSnapshot)
+            .catch(() => setSnapshot(null))
+            .finally(() => setSnapshotLoaded(true));
+        }
       },
       { threshold: 0.01 }
     );

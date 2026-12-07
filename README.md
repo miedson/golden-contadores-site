@@ -2,6 +2,17 @@
 
 Projeto Next.js institucional da Golden Contadores.
 
+## Arquitetura
+
+- A interface usa Next.js App Router e React, com Server Components por padrão e Client Components apenas para interações de navegador.
+- A home é pré-renderizada. A rota dinâmica `/api/reviews` lê o snapshot local e devolve somente dados públicos com `Cache-Control: private, no-store`; o navegador busca as avaliações quando a seção entra em tela.
+- O sincronizador Google continua separado da aplicação web e mantém o snapshot em arquivo compartilhado. A visita à página não chama a API do Google.
+- A direção aprovada para as próximas etapas é um monólito modular com worker Node.js independente, PostgreSQL, Prisma, Zod e fila persistente no PostgreSQL. `LISTEN/NOTIFY` será apenas um sinal para acordar o worker, com conexão dedicada que preserve a sessão.
+- Brevo será o provedor principal de e-mail e Resend o fallback controlado. Bancos, usuários, credenciais e migrações de staging e produção serão isolados.
+- PostgreSQL, Prisma, persistência de contatos e fila ainda não estão implementados. Não adicionar Redis, RabbitMQ, Fastify, integração Zappy ou Instagram.
+- Mantenha os lockfiles do pnpm. Prefira recursos nativos e dependências mínimas; bibliotecas de script usadas somente localmente ficam em dependências de desenvolvimento.
+- Screenshots, métricas, traces e relatórios gerados ficam sob `artifacts/`, ignorado pelo Git.
+
 ## Uso
 
 ```bash
@@ -22,7 +33,7 @@ pnpm reviews:sync
 
 ## Reviews do Google
 
-O site lê uma cópia pública e sanitizada das avaliações a partir de um arquivo JSON local. A atualização continua isolada no worker; visitas à página não chamam a API do Google.
+O servidor lê uma cópia pública e sanitizada das avaliações a partir de um arquivo JSON local. A rota dinâmica `/api/reviews` retorna apenas esse snapshot com `Cache-Control: private, no-store`; o navegador a consulta quando a seção fica visível. A atualização continua isolada no worker; visitas à página não chamam a API do Google.
 
 - arquivo de runtime: `data/google-reviews.json`
 - script de sincronização: `google-reviews.ts`

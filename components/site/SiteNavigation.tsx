@@ -39,6 +39,7 @@ export function SiteNavigation() {
   const [open, setOpen] = useState(false);
   const [activeHref, setActiveHref] = useState<string | null>("#inicio");
   const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const mobileNavRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const header = buttonRef.current?.closest<HTMLElement>(".golden-header");
@@ -63,15 +64,54 @@ export function SiteNavigation() {
 
   useEffect(() => {
     if (!open) return;
+
+    mobileNavRef.current?.querySelector<HTMLElement>("a, button")?.focus({ preventScroll: true });
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setOpen(false);
-        buttonRef.current?.focus();
+        buttonRef.current?.focus({ preventScroll: true });
       }
     };
+
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (mobileNavRef.current?.contains(target) || buttonRef.current?.contains(target)) return;
+
+      const shouldRestoreFocus = mobileNavRef.current?.contains(document.activeElement) &&
+        !(target instanceof Element && target.closest("a, button, input, select, textarea, [tabindex]:not([tabindex='-1'])"));
+      setOpen(false);
+      if (shouldRestoreFocus) {
+        window.requestAnimationFrame(() => buttonRef.current?.focus({ preventScroll: true }));
+      }
+    };
+
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
   }, [open]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (open) root.dataset.mobileMenuOpen = "true";
+    else delete root.dataset.mobileMenuOpen;
+    return () => {
+      delete root.dataset.mobileMenuOpen;
+    };
+  }, [open]);
+
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 1081px)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) setOpen(false);
+    };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, []);
 
   useEffect(() => {
     const header = buttonRef.current?.closest<HTMLElement>(".golden-header");
@@ -176,10 +216,12 @@ export function SiteNavigation() {
         <span /><span />
       </button>
       <nav
+        ref={mobileNavRef}
         id="golden-mobile-navigation"
         className="golden-mobile-nav"
         aria-label="Navegação móvel"
         aria-hidden={!open}
+        inert={!open}
         data-open={open ? "true" : "false"}
       >
         {navigationLinks.map((item) => (
@@ -188,7 +230,18 @@ export function SiteNavigation() {
             href={item.href}
             aria-current={activeHref === item.href ? "location" : undefined}
             tabIndex={open ? 0 : -1}
-            onClick={() => setOpen(false)}
+            onClick={() => {
+              setOpen(false);
+              window.requestAnimationFrame(() => {
+                const destination = document.getElementById(item.href.slice(1));
+                if (!destination) {
+                  buttonRef.current?.focus({ preventScroll: true });
+                  return;
+                }
+                destination.tabIndex = -1;
+                destination.focus({ preventScroll: true });
+              });
+            }}
           >
             {item.label}
           </a>
@@ -198,6 +251,7 @@ export function SiteNavigation() {
           type="button"
           tabIndex={open ? 0 : -1}
           onClick={() => {
+            buttonRef.current?.focus({ preventScroll: true });
             setOpen(false);
             openContact();
           }}
@@ -209,7 +263,10 @@ export function SiteNavigation() {
           target="_blank"
           rel="noreferrer noopener"
           tabIndex={open ? 0 : -1}
-          onClick={() => setOpen(false)}
+          onClick={() => {
+            buttonRef.current?.focus({ preventScroll: true });
+            setOpen(false);
+          }}
         >
           Falar pelo WhatsApp <SiteIcon name="arrow-up-right" className="golden-icon-arrow" />
         </a>
