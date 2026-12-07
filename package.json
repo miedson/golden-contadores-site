@@ -11,13 +11,19 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "typecheck:worker": "tsc -p tsconfig.worker.json",
     "db:generate": "prisma generate",
     "db:migrate:dev": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:migrate:status": "prisma migrate status",
-    "test:config": "node --conditions=react-server --import tsx --test src/config/database-env.test.ts",
+    "test:config": "node --conditions=react-server --import tsx --test src/config/database-env.test.ts src/config/worker-env.test.ts",
     "test:contacts:validation": "node --conditions=react-server --import tsx --test src/modules/contacts/contact-request-schema.test.ts",
     "test:contacts:integration": "node --conditions=react-server --import tsx --test src/modules/contacts/contact-request-persistence.test.ts",
+    "test:jobs:unit": "node --conditions=react-server --import tsx --test src/modules/jobs/job-backoff.test.ts",
+    "test:jobs:integration": "node --conditions=react-server --import tsx --test src/modules/jobs/job-persistence.integration.test.ts",
+    "test:outbox:integration": "node --conditions=react-server --import tsx --test src/modules/contacts/contact-request-persistence.test.ts",
+    "test:worker:integration": "node --conditions=react-server --import tsx --test src/worker/worker.integration.test.ts",
     "test:database:permissions": "node --conditions=react-server --import tsx --test src/database/permissions.test.ts",
     "reviews:sync": "node --import tsx ./google-reviews.ts",
     "reviews:ensure": "node ./scripts/ensure-google-reviews-file.mjs"
@@ -33,6 +39,7 @@
     "zod": "4.6.6"
   },
   "devDependencies": {
+    "@types/pg": "^8.23.1",
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",

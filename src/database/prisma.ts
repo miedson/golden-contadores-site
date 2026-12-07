@@ -1,17 +1,15 @@
 import "server-only";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../generated/prisma/client";
+import { createPrismaClient } from "./prisma-client";
 import { readWebDatabaseEnvironment } from "../config/database-env";
 
 const globalForPrisma = globalThis as typeof globalThis & {
-  goldenPrisma?: PrismaClient;
+  goldenPrisma?: ReturnType<typeof createPrismaClient>;
 };
 
 export function getPrismaClient() {
   if (globalForPrisma.goldenPrisma) return globalForPrisma.goldenPrisma;
 
   const { DATABASE_URL } = readWebDatabaseEnvironment();
-  const adapter = new PrismaPg({ connectionString: DATABASE_URL });
-  globalForPrisma.goldenPrisma = new PrismaClient({ adapter });
+  globalForPrisma.goldenPrisma = createPrismaClient(DATABASE_URL);
   return globalForPrisma.goldenPrisma;
 }

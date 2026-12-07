@@ -26,8 +26,9 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Node.js is pinned to 24.23.0 for this implementation. Keep the runtime, package engines, and official Docker images aligned; update to supported security patches before production releases.
 - Use Brevo as the primary email provider and Resend as a controlled fallback. Keep both provider credentials server-side. Isolate staging and production databases, roles, and migrations.
 - Keep the existing reviews file and synchronization mechanism until its planned database migration. The reviews API serves only the sanitized public snapshot; the site must not call Google during a page request.
-- The initial Prisma schema, migration, and server-side `ContactRequest` persistence module are implemented. Keep the public form demonstrative; do not add a public persistence endpoint or log personal data in this stage.
-- Do not add the persistent queue, outbox workflow, LISTEN/NOTIFY listener, or worker until their implementation stages. Future contact creation and notification-task creation must share one transaction.
+- Prisma persists `ContactRequest` and the durable `Job` outbox. The internal contact operation commits both rows and `pg_notify` in one transaction. Keep the public form demonstrative until the real notification handler and privacy requirements are complete.
+- Run the separate Node.js worker from the `worker` Docker target. PostgreSQL rows are authoritative; LISTEN/NOTIFY only wakes the worker, which also scans on startup, reconnect, and a 30-second safety poll. Use a session-preserving listener connection and do not communicate with the worker through Next.js routes.
+- Keep new business persistence modules independent of Next.js request and response types. The `CONTACT_NOTIFICATION` handler stays disabled until a real delivery implementation is available; tests may inject synthetic handlers.
 - Preserve the established commercial guidance for dentistry and service to companies across all sectors. Carry forward security fixes already made on `main`.
 - Continue using the installed design and motion skills as engineering references regardless of the frontend implementation stack.
 - Before building or changing UI, read `DESIGN.md`.

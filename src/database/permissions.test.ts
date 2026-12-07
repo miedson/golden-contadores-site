@@ -65,17 +65,22 @@ test("migrator can deploy and own DDL, without database or role administration",
   });
 });
 
-test("web can insert and read only the generated identifier", async () => {
+test("web can create contact outbox rows but cannot process or mutate jobs", async () => {
   const [identity] = await web.$queryRaw<Array<{ current_user: string }>>`SELECT current_user`;
   assert.equal(identity.current_user, "website_web");
 
   await web.$queryRaw`SELECT id FROM public.contact_requests LIMIT 1`;
   await assert.rejects(web.$queryRaw`SELECT name FROM public.contact_requests LIMIT 1`);
+  await web.$queryRaw`SELECT id, status, payload FROM public.jobs LIMIT 1`;
   await assert.rejects(web.$executeRawUnsafe(`CREATE TABLE public.${probeTable} (id integer)`));
   await assert.rejects(web.$executeRaw`ALTER TABLE public.contact_requests ADD COLUMN permission_probe integer`);
   await assert.rejects(web.$executeRaw`DROP TABLE public.contact_requests`);
   await assert.rejects(web.$executeRaw`UPDATE public.contact_requests SET status = 'closed'`);
   await assert.rejects(web.$executeRaw`DELETE FROM public.contact_requests`);
+  await assert.rejects(web.$executeRaw`UPDATE public.jobs SET status = 'COMPLETED'`);
+  await assert.rejects(web.$executeRaw`UPDATE public.jobs SET attempts = 1`);
+  await assert.rejects(web.$executeRaw`UPDATE public.jobs SET locked_until = clock_timestamp()`);
+  await assert.rejects(web.$executeRaw`DELETE FROM public.jobs`);
   await assert.rejects(web.$queryRaw`SELECT * FROM public._prisma_migrations LIMIT 1`);
   await assert.rejects(web.$executeRawUnsafe(`CREATE ROLE ${probeRole} NOLOGIN`));
 
@@ -87,6 +92,12 @@ test("web can insert and read only the generated identifier", async () => {
     select_id: boolean;
     select_name: boolean;
     insert_status: boolean;
+    jobs_insert_type: boolean;
+    jobs_insert_payload: boolean;
+    jobs_update_status: boolean;
+    jobs_update_attempts: boolean;
+    jobs_select_payload: boolean;
+    jobs_table_delete: boolean;
     migration_table_read: boolean;
   }>>`
     SELECT
@@ -97,6 +108,12 @@ test("web can insert and read only the generated identifier", async () => {
       has_column_privilege('website_web', 'public.contact_requests', 'id', 'SELECT') AS select_id,
       has_column_privilege('website_web', 'public.contact_requests', 'name', 'SELECT') AS select_name,
       has_column_privilege('website_web', 'public.contact_requests', 'status', 'INSERT') AS insert_status,
+      has_column_privilege('website_web', 'public.jobs', 'job_type', 'INSERT') AS jobs_insert_type,
+      has_column_privilege('website_web', 'public.jobs', 'payload', 'INSERT') AS jobs_insert_payload,
+      has_column_privilege('website_web', 'public.jobs', 'status', 'UPDATE') AS jobs_update_status,
+      has_column_privilege('website_web', 'public.jobs', 'attempts', 'UPDATE') AS jobs_update_attempts,
+      has_column_privilege('website_web', 'public.jobs', 'payload', 'SELECT') AS jobs_select_payload,
+      has_table_privilege('website_web', 'public.jobs', 'DELETE') AS jobs_table_delete,
       has_table_privilege('website_web', 'public._prisma_migrations', 'SELECT') AS migration_table_read
   `;
   assert.deepEqual(capabilities, {
@@ -107,32 +124,66 @@ test("web can insert and read only the generated identifier", async () => {
     select_id: true,
     select_name: false,
     insert_status: false,
+    jobs_insert_type: true,
+    jobs_insert_payload: true,
+    jobs_update_status: false,
+    jobs_update_attempts: false,
+    jobs_select_payload: true,
+    jobs_table_delete: false,
     migration_table_read: false
   });
 });
 
-test("worker cannot connect to the business database or access its tables", async () => {
-  await assert.rejects(worker.$queryRaw`SELECT current_user`);
+test("worker can process jobs but cannot read contacts or administer the database", async () => {
+  const [identity] = await worker.$queryRaw<Array<{ current_user: string }>>`SELECT current_user`;
+  assert.equal(identity.current_user, "website_worker");
+  await worker.$queryRaw`SELECT id, status, payload, locked_until FROM public.jobs LIMIT 1`;
+  await worker.$executeRaw`UPDATE public.jobs SET attempts = attempts WHERE false`;
+  await worker.$executeRaw`UPDATE public.jobs SET locked_until = locked_until WHERE false`;
+  await assert.rejects(worker.$queryRaw`SELECT name FROM public.contact_requests LIMIT 1`);
+  await assert.rejects(worker.$executeRaw`UPDATE public.jobs SET idempotency_key = idempotency_key WHERE false`);
+  await assert.rejects(worker.$executeRaw`DELETE FROM public.jobs`);
+  await assert.rejects(worker.$queryRaw`SELECT * FROM public._prisma_migrations LIMIT 1`);
+  await assert.rejects(worker.$executeRawUnsafe(`CREATE TABLE public.${probeTable} (id integer)`));
+  await assert.rejects(worker.$executeRawUnsafe(`CREATE ROLE ${probeRole} NOLOGIN`));
 
   const [capabilities] = await admin.$queryRaw<Array<{
     connect: boolean;
     schema_usage: boolean;
+    schema_create: boolean;
     contact_select: boolean;
     contact_insert: boolean;
+    jobs_select: boolean;
+    jobs_insert: boolean;
+    jobs_delete: boolean;
+    jobs_update_attempts: boolean;
+    jobs_update_key: boolean;
     migration_select: boolean;
   }>>`
     SELECT
       has_database_privilege('website_worker', current_database(), 'CONNECT') AS connect,
       has_schema_privilege('website_worker', 'public', 'USAGE') AS schema_usage,
+      has_schema_privilege('website_worker', 'public', 'CREATE') AS schema_create,
       has_table_privilege('website_worker', 'public.contact_requests', 'SELECT') AS contact_select,
       has_table_privilege('website_worker', 'public.contact_requests', 'INSERT') AS contact_insert,
+      has_table_privilege('website_worker', 'public.jobs', 'SELECT') AS jobs_select,
+      has_table_privilege('website_worker', 'public.jobs', 'INSERT') AS jobs_insert,
+      has_table_privilege('website_worker', 'public.jobs', 'DELETE') AS jobs_delete,
+      has_column_privilege('website_worker', 'public.jobs', 'attempts', 'UPDATE') AS jobs_update_attempts,
+      has_column_privilege('website_worker', 'public.jobs', 'idempotency_key', 'UPDATE') AS jobs_update_key,
       has_table_privilege('website_worker', 'public._prisma_migrations', 'SELECT') AS migration_select
   `;
   assert.deepEqual(capabilities, {
-    connect: false,
-    schema_usage: false,
+    connect: true,
+    schema_usage: true,
+    schema_create: false,
     contact_select: false,
     contact_insert: false,
+    jobs_select: true,
+    jobs_insert: false,
+    jobs_delete: false,
+    jobs_update_attempts: true,
+    jobs_update_key: false,
     migration_select: false
   });
 });

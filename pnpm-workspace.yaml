@@ -1,5 +1,6 @@
 packages:
   - packages/database-migrations
+  - packages/job-worker
 
 injectWorkspacePackages: true
 

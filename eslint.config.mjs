@@ -6,6 +6,7 @@ config.unshift({
   ignores: [
     "artifacts/**",
     "coverage/**",
+    "dist/**",
     "playwright-report/**",
     "src/generated/prisma/**",
     "test-results/**"

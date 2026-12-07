@@ -16,3 +16,29 @@ GRANT SELECT (id)
 
 REVOKE ALL ON TABLE public._prisma_migrations
   FROM PUBLIC, website_web, website_worker;
+
+REVOKE ALL ON TABLE public.jobs
+  FROM PUBLIC, website_web, website_worker;
+REVOKE SELECT (id, job_type, status, payload, contact_request_id, idempotency_key, attempts, max_attempts,
+               run_at, locked_at, locked_until, locked_by, lock_token, last_error_code, last_error_message,
+               created_at, updated_at, completed_at, failed_at),
+       INSERT (job_type, status, payload, contact_request_id, idempotency_key, attempts, max_attempts,
+               run_at, locked_at, locked_until, locked_by, lock_token, last_error_code, last_error_message,
+               created_at, updated_at, completed_at, failed_at),
+       UPDATE (id, job_type, status, payload, contact_request_id, idempotency_key, attempts, max_attempts,
+               run_at, locked_at, locked_until, locked_by, lock_token, last_error_code, last_error_message,
+               created_at, updated_at, completed_at, failed_at)
+  ON TABLE public.jobs
+  FROM PUBLIC, website_web, website_worker;
+
+GRANT SELECT (id, job_type, status, payload, contact_request_id, idempotency_key)
+  ON TABLE public.jobs TO website_web;
+GRANT INSERT (job_type, payload, contact_request_id, idempotency_key, max_attempts, run_at, created_at, updated_at)
+  ON TABLE public.jobs TO website_web;
+
+GRANT SELECT ON TABLE public.jobs TO website_worker;
+GRANT UPDATE (status, attempts, run_at, locked_at, locked_until, locked_by, lock_token,
+              last_error_code, last_error_message, updated_at, completed_at, failed_at)
+  ON TABLE public.jobs TO website_worker;
+
+GRANT USAGE ON TYPE public.job_type, public.job_status TO website_web, website_worker;

@@ -41,7 +41,7 @@ SELECT
 FROM pg_class AS c
 JOIN pg_namespace AS n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public'
-  AND c.relname IN ('contact_requests', '_prisma_migrations')
+  AND c.relname IN ('contact_requests', 'jobs', '_prisma_migrations')
 ORDER BY c.relname;
 
 SELECT
@@ -52,9 +52,30 @@ SELECT
   is_grantable
 FROM information_schema.column_privileges
 WHERE table_schema = 'public'
-  AND table_name = 'contact_requests'
+  AND table_name IN ('contact_requests', 'jobs')
   AND grantee IN ('PUBLIC', 'website_web', 'website_worker')
 ORDER BY grantee, column_name, privilege_type;
+
+SELECT
+  role_name,
+  has_table_privilege(role_name, 'public.jobs', 'SELECT') AS jobs_select,
+  has_table_privilege(role_name, 'public.jobs', 'INSERT') AS jobs_insert,
+  has_table_privilege(role_name, 'public.jobs', 'UPDATE') AS jobs_update,
+  has_table_privilege(role_name, 'public.jobs', 'DELETE') AS jobs_delete,
+  has_table_privilege(role_name, 'public.contact_requests', 'SELECT') AS contacts_select
+FROM unnest(ARRAY['website_migrator', 'website_web', 'website_worker']) AS role_name
+ORDER BY role_name;
+
+SELECT
+  role_name,
+  has_column_privilege(role_name, 'public.jobs', 'id', 'SELECT') AS can_read_id,
+  has_column_privilege(role_name, 'public.jobs', 'payload', 'SELECT') AS can_read_payload,
+  has_column_privilege(role_name, 'public.jobs', 'status', 'UPDATE') AS can_update_status,
+  has_column_privilege(role_name, 'public.jobs', 'attempts', 'UPDATE') AS can_update_attempts,
+  has_column_privilege(role_name, 'public.jobs', 'locked_until', 'UPDATE') AS can_update_lease,
+  has_column_privilege(role_name, 'public.jobs', 'idempotency_key', 'UPDATE') AS can_update_idempotency
+FROM unnest(ARRAY['website_web', 'website_worker']) AS role_name
+ORDER BY role_name;
 
 SELECT
   grantee,

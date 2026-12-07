@@ -20,11 +20,10 @@ CREATE ROLE website_worker LOGIN PASSWORD :'worker_password'
 CREATE DATABASE golden_website_shadow OWNER website_migrator;
 
 REVOKE ALL ON DATABASE golden_website_local FROM PUBLIC;
-GRANT CONNECT ON DATABASE golden_website_local TO website_migrator, website_web;
-REVOKE ALL ON DATABASE golden_website_local FROM website_worker;
+GRANT CONNECT ON DATABASE golden_website_local TO website_migrator, website_web, website_worker;
 
 REVOKE ALL ON SCHEMA public FROM PUBLIC, website_web, website_worker;
-GRANT USAGE ON SCHEMA public TO website_web, website_migrator;
+GRANT USAGE ON SCHEMA public TO website_web, website_migrator, website_worker;
 GRANT CREATE ON SCHEMA public TO website_migrator;
 SQL
 

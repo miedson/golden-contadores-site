@@ -7,10 +7,10 @@ Projeto Next.js institucional da Golden Contadores.
 - A interface usa Next.js App Router e React, com Server Components por padrão e Client Components apenas para interações de navegador.
 - A home é pré-renderizada. A rota dinâmica `/api/reviews` lê o snapshot local e devolve somente dados públicos com `Cache-Control: private, no-store`; o navegador busca as avaliações quando a seção entra em tela.
 - O sincronizador Google continua separado da aplicação web e mantém o snapshot em arquivo compartilhado. A visita à página não chama a API do Google.
-- O backend segue um monólito modular: Next.js usa PostgreSQL via Prisma e Zod; o futuro worker Node.js será um processo separado. A persistência inicial de solicitações existe apenas no módulo server-side e não está ligada ao formulário público.
-- O Prisma Client usa `@prisma/adapter-pg`; migrations rodam separadamente do processo web. A fila PostgreSQL e `LISTEN/NOTIFY` continuam reservados para a Etapa 04.
+- O backend segue um monólito modular: Next.js usa PostgreSQL via Prisma e Zod; um worker Node.js independente consome tarefas PostgreSQL com `LISTEN/NOTIFY` como sinal e polling de segurança.
+- `ContactRequest` e a tarefa `CONTACT_NOTIFICATION` são gravados na mesma transação outbox, incluindo `pg_notify`. A fila PostgreSQL é a fonte de verdade; o worker não usa Route Handlers ou runtime Next.js.
 - Brevo será o provedor principal de e-mail e Resend o fallback controlado. Bancos, usuários, credenciais e migrações de staging e produção serão isolados.
-- `ContactRequest` e sua migration inicial já existem. Não ativar o envio público, criar fila ou worker nesta etapa. Não adicionar Redis, RabbitMQ, Fastify, integração Zappy ou Instagram.
+- O formulário continua demonstrativo. `CONTACT_NOTIFICATION` permanece sem handler operacional e desabilitado; não ativar submissão pública até envio real e requisitos de privacidade estarem prontos. Não adicionar Redis, RabbitMQ, Kafka, BullMQ, Fastify, integração Zappy ou Instagram.
 - Mantenha os lockfiles do pnpm. Prefira recursos nativos e dependências mínimas; bibliotecas de script usadas somente localmente ficam em dependências de desenvolvimento.
 - Screenshots, métricas, traces e relatórios gerados ficam sob `artifacts/`, ignorado pelo Git.
 
@@ -28,6 +28,8 @@ pnpm dev
 pnpm build
 pnpm start
 pnpm lint
+pnpm typecheck
+pnpm typecheck:worker
 pnpm reviews:ensure
 pnpm reviews:sync
 pnpm db:generate
@@ -35,7 +37,10 @@ pnpm db:migrate:dev
 pnpm db:migrate:deploy
 pnpm db:migrate:status
 pnpm test:contacts:validation
+pnpm test:jobs:unit
 ```
+
+Arquitetura, implantação, permissões e operação do worker estão em [docs/worker.md](docs/worker.md).
 
 ## Node.js
 
@@ -54,40 +59,47 @@ As variáveis ficam separadas por processo:
 - `DATABASE_URL`: role `website_web`, fornecida somente ao Next.js em runtime.
 - `MIGRATION_DATABASE_URL`: role `website_migrator`, fornecida somente ao comando/serviço de migrations.
 - `SHADOW_DATABASE_URL`: banco local separado usado somente por `prisma migrate dev`; a role migrator não recebe `CREATEDB`.
-- `WORKER_DATABASE_URL`: reservada para a Etapa 04; não é necessária para iniciar o site e não é passada ao Next.js.
+- `WORKER_DATABASE_URL`: exclusiva de `golden-contadores-worker`; use conexão PostgreSQL direta ou pooler que preserve sessão para LISTEN.
+- `POSTGRES_PRIVATE_NETWORK`: nome da rede Docker privada compartilhada com o PostgreSQL existente.
 - `TEST_DATABASE_ADMIN_URL`, `TEST_MIGRATION_DATABASE_URL` e `TEST_WORKER_DATABASE_URL`: somente para testes locais isolados; nunca configurar no Coolify.
 - Credenciais `GOOGLE_*`: permanecem somente no serviço sincronizador de avaliações.
 
 Nenhuma URL de conexão é `NEXT_PUBLIC_*`, argumento de build ou valor escrito na imagem. A imagem web recebe somente `DATABASE_URL` no ambiente de execução. O módulo de contatos valida e normaliza sua entrada server-side, mas não há endpoint público funcional nem submissão real nesta etapa.
 
-O modelo inicial `contact_requests` guarda nome (até 120 caracteres), WhatsApp brasileiro em formato E.164, e-mail opcional (até 160), assunto do catálogo, mensagem opcional (até 600), origem, serviço opcional, estado e timestamps `timestamptz`. O identificador é UUID v4 gerado por PostgreSQL. Há constraints de formato e campos não vazios na migration, sem índice além da chave primária. Os estados iniciais são `new`, `in_progress` e `closed`.
+O modelo `contact_requests` guarda nome (até 120 caracteres), WhatsApp brasileiro em formato E.164, e-mail opcional (até 160), assunto do catálogo, mensagem opcional (até 600), origem, serviço opcional, estado e timestamps `timestamptz`. O identificador é UUID v4 gerado por PostgreSQL. Há constraints de formato e campos não vazios na migration, sem índice além da chave primária. Os estados iniciais são `new`, `in_progress` e `closed`.
+
+A tabela `jobs` guarda tarefas persistentes e referencia `contact_requests` por FK. No momento há apenas `CONTACT_NOTIFICATION`, deliberadamente desabilitada até existir envio operacional. Tentativas são representadas por `PENDING` com `run_at` futuro; `PROCESSING` possui lease; `COMPLETED` e `FAILED` são terminais. A política, a operação outbox, LISTEN/NOTIFY e recuperação estão em [docs/worker.md](docs/worker.md).
 
 ### Desenvolvimento local
 
 1. Copie `.env.example` para `.env` e substitua os placeholders por senhas sintéticas locais distintas. Não reutilize credenciais de staging ou produção.
-2. Inicie o PostgreSQL de desenvolvimento, ligado apenas ao loopback:
+2. Crie a rede privada local `golden-postgres-private` se ela ainda não existir.
+3. Inicie o PostgreSQL de desenvolvimento, ligado ao loopback e à rede privada:
 
    ```bash
    docker compose --profile development up -d golden-contadores-postgres-development
    ```
 
-3. Aplique migrations locais e gere o client:
+4. Aplique migrations locais e gere o client:
 
    ```bash
    pnpm db:migrate:deploy
    pnpm db:generate
    ```
 
-4. Execute as validações direcionadas:
+5. Execute as validações direcionadas:
 
    ```bash
    pnpm test:config
    pnpm test:contacts:validation
    pnpm test:contacts:integration
+   pnpm test:jobs:unit
+   pnpm test:jobs:integration
+   pnpm test:worker:integration
    pnpm test:database:permissions
    ```
 
-Os dois últimos comandos usam apenas o banco local, com usuário administrador de teste separado. Para criar migrations futuras em desenvolvimento, use `pnpm db:migrate:dev --name nome_da_mudanca`; o `SHADOW_DATABASE_URL` deve apontar ao banco local separado. Não use `db push` para implantação.
+Os testes de integração e permissões usam somente o banco local descartável, com usuários de teste separados. Para criar migrations futuras em desenvolvimento, use `pnpm db:migrate:dev --name nome_da_mudanca`; o `SHADOW_DATABASE_URL` deve apontar ao banco local separado. Não use `db push` para implantação.
 
 Para descartar todos os dados sintéticos locais, pare o perfil e remova seu volume:
 
@@ -99,7 +111,7 @@ docker compose --profile development down --volumes
 
 Os scripts em `scripts/sql/` documentam a sequência de inspeção e privilégios para a base de produção existente. Revise os resultados de `01-production-permissions-before.sql` antes de qualquer ajuste. `02-production-permissions-structure.sql` deve ser executado por um administrador autorizado para atributos das roles e pelo owner/admin do banco para ACLs estruturais. Após `prisma migrate deploy`, execute `03-production-permissions-after-migrations.sql` conectado como `website_migrator`, owner dos objetos criados. Use `04-production-permissions-after-check.sql` e `05-production-isolation-audit.sql` para conferir o resultado. O último script mostra `CONNECT` efetivo no cluster e audita schema, tabelas e sequences do banco da sessão; execute sua auditoria de objetos em cada outro banco que as roles consigam acessar.
 
-O processo web recebe `CONNECT`, `USAGE` no schema e permissão de inserir apenas as colunas públicas do contato, além de ler somente o UUID retornado. Não recebe `CREATE`, atualização ou remoção de contatos, acesso à tabela `_prisma_migrations`, nem credenciais administrativas. O worker permanece sem `CONNECT`, `USAGE` ou permissões em tabelas nesta etapa. Não há `ALTER DEFAULT PRIVILEGES` que abra acesso automaticamente a tabelas futuras.
+O processo web recebe `CONNECT`, `USAGE` no schema e permissões de inserção por coluna em `contact_requests` e `jobs`; lê os identificadores, o estado e o payload mínimo necessários à deduplicação. Não reserva, atualiza ou exclui tarefas. O worker recebe `CONNECT`, `USAGE`, leitura de `jobs` e atualização apenas das colunas operacionais. Não lê `contact_requests`, não insere nem exclui tarefas e não acessa `_prisma_migrations`. Nenhum runtime recebe `CREATE`, administração de roles ou acesso administrativo. Não há `ALTER DEFAULT PRIVILEGES` amplo.
 
 Os scripts SQL não foram executados na infraestrutura real. PostgreSQL não possui privilégio de negação: `REVOKE` direto de uma role não elimina acesso herdado de `PUBLIC` ou de outra role. `CONNECT` efetivo em outro banco indica que uma conexão pode ser tentada; a consulta de schema/objetos desse banco determina se há acesso a dados. Uma correção pode exigir revogar `PUBLIC CONNECT` e conceder `CONNECT` explicitamente às roles daquele projeto, além de revisar privilégios de objetos. Isso pode afetar serviços existentes e requer aprovação dos respectivos responsáveis; não aplique revogações em lote.
 
@@ -108,7 +120,7 @@ Os scripts SQL não foram executados na infraestrutura real. PostgreSQL não pos
 - Mantenha o PostgreSQL em rede privada e use o hostname/porta internos da instância existente. Não publique uma porta PostgreSQL e não adicione outro banco ao Compose de produção.
 - Configure `DATABASE_URL` apenas no ambiente do serviço web, com a role `website_web` e banco adequado ao ambiente.
 - Para produção, configure `MIGRATION_DATABASE_URL` somente em um serviço/job Coolify separado construído com o target `migrations`. Execute uma vez `node ./node_modules/prisma/build/index.js migrate deploy --config ./prisma.config.ts` e encerre o container. No Compose, o equivalente é `docker compose --profile migrations run --build --rm golden-contadores-migrations`.
-- Antes da execução, confira a migration e aplique os scripts SQL estruturais aprovados; após sucesso, aplique o script SQL de acesso às colunas do contato e confira permissões. Depois implante ou reinicie o serviço web. O web nunca executa migrations na inicialização.
+- Antes da execução, confira a migration e aplique os scripts SQL estruturais aprovados; após sucesso, aplique o script SQL de acesso às colunas de contato/tarefa e confira permissões. Depois implante o site e, por último, o worker. O web nunca executa migrations na inicialização.
 - Não configure `MIGRATION_DATABASE_URL`, `SHADOW_DATABASE_URL`, `WORKER_DATABASE_URL` nem as variáveis `TEST_*` no serviço web. O job de migrations não precisa das credenciais do web ou do worker.
 - Os argumentos de build continuam limitados a opções públicas do site. Build e pré-renderização não abrem conexão com PostgreSQL. A imagem standalone copia os arquivos rastreados pelo Next e o client gerado; o runtime web e o sincronizador removem npm/Corepack e não incluem ferramentas de build.
 - O healthcheck atual solicita `/`, que valida a disponibilidade HTTP do site institucional e não consulta PostgreSQL. Uma falha do banco não deve reiniciar o site. Ainda não há endpoint público de readiness; readiness de funcionalidades com banco deve permanecer separada e sem expor detalhes internos.
@@ -178,15 +190,17 @@ Para uma futura publicação oficial, use `SITE_STAGE=production` e habilite `SI
 
 ## Deploy com Coolify
 
-Arquivos adicionados para deploy:
+Arquivos usados para deploy:
 
 - `Dockerfile`
 - `docker-compose.yaml`
 - `.dockerignore`
 
-O compose sobe dois serviços:
+O Compose mantém estes serviços:
 
 - `golden-contadores-site`: aplicação Next.js
+- `golden-contadores-migrations`: tarefa one-shot no perfil `migrations`
+- `golden-contadores-worker`: processo Node.js no perfil `worker`, sem portas publicadas
 - `golden-contadores-reviews-sync`: rotina diária de atualização das avaliações
 
 Ambos compartilham um volume interno com o JSON de reviews.
@@ -219,6 +233,14 @@ O sync roda uma vez a cada 24h dentro do container `golden-contadores-reviews-sy
 Se o sync falhar, o sincronizador registra o erro e tenta novamente após 10 minutos, evitando loop agressivo de restart.
 
 O formulário de contato é demonstrativo e não envia, salva ou registra dados. Em produção, a ação de envio permanece desativada enquanto não houver uma integração real aprovada. Não inclua credenciais Google em variáveis `NEXT_PUBLIC_*`; os segredos pertencem apenas ao ambiente do serviço de sincronização.
+
+Para iniciar o worker depois da migration e das permissões:
+
+```bash
+docker compose --profile worker up -d --build golden-contadores-worker
+```
+
+O worker usa somente `WORKER_DATABASE_URL` e as variáveis `WORKER_*`. Ainda não envia notificações; tarefas sem handler operacional permanecem `PENDING`. Consulte [docs/worker.md](docs/worker.md) para estados, diagnóstico, deploy, rollback e limitações.
 
 ### Refresh token expirado ou revogado
 

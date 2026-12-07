@@ -23,6 +23,9 @@ services:
       - "${SITE_PORT:-3006}:3000"
     volumes:
       - google_reviews_data:/app/runtime-data
+    networks:
+      - default
+      - postgres-private
 
   golden-contadores-reviews-sync:
     build:
@@ -68,6 +71,33 @@ services:
     environment:
       MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-}
     restart: "no"
+    networks:
+      - postgres-private
+
+  golden-contadores-worker:
+    profiles: ["worker"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: worker
+    environment:
+      NODE_ENV: production
+      WORKER_DATABASE_URL: ${WORKER_DATABASE_URL:-}
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-3}
+      WORKER_POLL_INTERVAL_MS: ${WORKER_POLL_INTERVAL_MS:-30000}
+      WORKER_LEASE_DURATION_MS: ${WORKER_LEASE_DURATION_MS:-120000}
+      WORKER_LEASE_RENEW_INTERVAL_MS: ${WORKER_LEASE_RENEW_INTERVAL_MS:-30000}
+      WORKER_MAX_ATTEMPTS: ${WORKER_MAX_ATTEMPTS:-5}
+      WORKER_RETRY_BASE_DELAY_MS: ${WORKER_RETRY_BASE_DELAY_MS:-15000}
+      WORKER_RETRY_MAX_DELAY_MS: ${WORKER_RETRY_MAX_DELAY_MS:-900000}
+      WORKER_SHUTDOWN_TIMEOUT_MS: ${WORKER_SHUTDOWN_TIMEOUT_MS:-30000}
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 45s
+    mem_limit: 384m
+    cpus: 0.50
+    networks:
+      - postgres-private
 
   golden-contadores-postgres-development:
     profiles: ["development"]
@@ -91,7 +121,14 @@ services:
       retries: 12
       start_period: 10s
     restart: unless-stopped
+    networks:
+      - postgres-private
 
 volumes:
   google_reviews_data:
   golden_postgres_development:
+
+networks:
+  postgres-private:
+    external: true
+    name: ${POSTGRES_PRIVATE_NETWORK:-golden-postgres-private}

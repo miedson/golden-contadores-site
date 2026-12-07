@@ -16,6 +16,7 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
 COPY pnpm-workspace.yaml ./
 COPY packages/database-migrations/package.json ./packages/database-migrations/package.json
+COPY packages/job-worker/package.json ./packages/job-worker/package.json
 RUN pnpm install --frozen-lockfile
 
 FROM base AS builder
@@ -33,11 +34,25 @@ COPY . .
 RUN pnpm prisma generate
 RUN pnpm build
 
+FROM deps AS worker-builder
+WORKDIR /app
+COPY . .
+RUN pnpm prisma generate \
+    && pnpm exec tsc -p tsconfig.worker.json
+
 FROM base AS migrations-deps
 WORKDIR /workspace
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/database-migrations/package.json ./packages/database-migrations/package.json
+COPY packages/job-worker/package.json ./packages/job-worker/package.json
 RUN pnpm --filter=@golden-contadores/database-migrations deploy /migration-runtime --prod
+
+FROM base AS worker-deps
+WORKDIR /workspace
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/database-migrations/package.json ./packages/database-migrations/package.json
+COPY packages/job-worker/package.json ./packages/job-worker/package.json
+RUN pnpm --filter=@golden-contadores/job-worker deploy /worker-runtime --prod --no-optional
 
 FROM base AS reviews-sync-deps
 WORKDIR /app/packages/reviews-sync
@@ -64,6 +79,16 @@ COPY --chown=node:node prisma.config.ts ./prisma.config.ts
 COPY --chown=node:node src/config/database-env.ts ./src/config/database-env.ts
 USER node
 CMD ["node", "./node_modules/prisma/build/index.js", "migrate", "deploy", "--config", "./prisma.config.ts"]
+
+FROM runtime-base AS worker
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=worker-deps --chown=node:node /worker-runtime/package.json ./package.json
+COPY --from=worker-deps --chown=node:node /worker-runtime/node_modules ./node_modules
+COPY --from=worker-builder --chown=node:node /app/dist ./dist
+USER node
+HEALTHCHECK --interval=30s --timeout=3s --start-period=30s --retries=3 CMD ["node", "/app/dist/src/worker/healthcheck.js"]
+CMD ["node", "dist/src/worker/index.js"]
 
 FROM runtime-base AS runner
 WORKDIR /app
