@@ -50,6 +50,52 @@ enum ContactSubmissionStatus {
   @@map("contact_submission_status")
 }
 
+enum EmailProvider {
+  BREVO
+  RESEND
+
+  @@map("email_provider")
+}
+
+enum EmailDeliveryStatus {
+  PENDING
+  WAITING_QUOTA
+  PROCESSING
+  ACCEPTED
+  INDETERMINATE
+  FAILED
+
+  @@map("email_delivery_status")
+}
+
+enum EmailAttemptStatus {
+  RESERVED
+  STARTED
+  ACCEPTED
+  REJECTED
+  INDETERMINATE
+
+  @@map("email_attempt_status")
+}
+
+enum EmailQuotaReservationStatus {
+  RESERVED
+  STARTED
+  CONSUMED
+  INDETERMINATE
+  RELEASED
+
+  @@map("email_quota_reservation_status")
+}
+
+enum EmailCircuitState {
+  CLOSED
+  OPEN
+  HALF_OPEN
+
+  @@map("email_circuit_state")
+}
+
 model ContactRequest {
   id        String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name      String               @db.VarChar(120)
@@ -64,6 +110,7 @@ model ContactRequest {
   updatedAt DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   jobs      Job[]
   submission ContactRequestSubmission?
+  emailDeliveries EmailDelivery[]
 
   @@map("contact_requests")
 }
@@ -117,10 +164,92 @@ model Job {
   completedAt       DateTime?            @map("completed_at") @db.Timestamptz(6)
   failedAt          DateTime?            @map("failed_at") @db.Timestamptz(6)
   contactRequest    ContactRequest       @relation(fields: [contactRequestId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  emailDelivery     EmailDelivery?
 
   @@unique([jobType, contactRequestId], map: "jobs_type_contact_request_key")
   @@index([runAt, createdAt, id], where: raw("\"status\" = 'PENDING'"), map: "jobs_pending_eligibility_idx")
   @@index([lockedUntil, id], where: raw("\"status\" = 'PROCESSING'"), map: "jobs_processing_lease_idx")
   @@index([status, createdAt(sort: Desc)], map: "jobs_status_created_idx")
   @@map("jobs")
+}
+
+model EmailDelivery {
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  notificationType  String              @map("notification_type") @db.VarChar(64)
+  contactRequestId  String              @map("contact_request_id") @db.Uuid
+  jobId             String              @unique(map: "email_deliveries_job_id_key") @map("job_id") @db.Uuid
+  idempotencyKey    String              @unique(map: "email_deliveries_idempotency_key_key") @map("idempotency_key") @db.VarChar(128)
+  status            EmailDeliveryStatus @default(PENDING)
+  provider          EmailProvider?
+  externalMessageId String?             @map("external_message_id") @db.VarChar(255)
+  templateVersion   String              @map("template_version") @db.VarChar(64)
+  lastErrorCode     String?             @map("last_error_code") @db.VarChar(64)
+  reconciliationAt  DateTime?            @map("reconciliation_at") @db.Timestamptz(6)
+  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  acceptedAt        DateTime?            @map("accepted_at") @db.Timestamptz(6)
+  failedAt          DateTime?            @map("failed_at") @db.Timestamptz(6)
+  contactRequest    ContactRequest       @relation(fields: [contactRequestId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  job               Job                  @relation(fields: [jobId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  attempts          EmailDeliveryAttempt[]
+
+  @@unique([notificationType, contactRequestId], map: "email_deliveries_intent_key")
+  @@index([status, createdAt, id], map: "email_deliveries_status_created_idx")
+  @@index([status, reconciliationAt], map: "email_deliveries_reconciliation_idx")
+  @@map("email_deliveries")
+}
+
+model EmailDeliveryAttempt {
+  id                    String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  deliveryId            String            @map("delivery_id") @db.Uuid
+  provider              EmailProvider
+  attemptNumber         Int               @map("attempt_number")
+  idempotencyKey        String            @map("idempotency_key") @db.VarChar(128)
+  payloadFingerprint    String            @map("payload_fingerprint") @db.Char(64)
+  replayCount           Int               @default(0) @map("replay_count")
+  status                EmailAttemptStatus @default(RESERVED)
+  resultClass           String?           @map("result_class") @db.VarChar(40)
+  externalMessageId     String?           @map("external_message_id") @db.VarChar(255)
+  errorCode             String?           @map("error_code") @db.VarChar(64)
+  quotaReservationId    String            @unique(map: "email_attempts_quota_reservation_id_key") @map("quota_reservation_id") @db.Uuid
+  startedAt             DateTime?          @map("started_at") @db.Timestamptz(6)
+  completedAt           DateTime?          @map("completed_at") @db.Timestamptz(6)
+  durationMs            Int?               @map("duration_ms")
+  createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  delivery              EmailDelivery      @relation(fields: [deliveryId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  quotaReservation      EmailQuotaReservation  @relation(fields: [quotaReservationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([deliveryId, attemptNumber], map: "email_delivery_attempts_identity_key")
+  @@index([status, createdAt], map: "email_delivery_attempts_status_created_idx")
+  @@index([provider, externalMessageId], map: "email_delivery_attempts_provider_message_idx")
+  @@map("email_delivery_attempts")
+}
+
+model EmailQuotaReservation {
+  id               String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider         EmailProvider
+  recipientUnits   Int                         @map("recipient_units")
+  status           EmailQuotaReservationStatus @default(RESERVED)
+  createdAt        DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime                    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  attempt          EmailDeliveryAttempt?
+
+  @@index([provider, createdAt, status], map: "email_quota_reservations_window_idx")
+  @@map("email_quota_reservations")
+}
+
+model EmailProviderState {
+  provider          EmailProvider   @id
+  circuitState      EmailCircuitState @default(CLOSED) @map("circuit_state")
+  consecutiveErrors Int             @default(0) @map("consecutive_errors")
+  lastErrorCode     String?          @map("last_error_code") @db.VarChar(64)
+  observedDailyQuota Int?            @map("observed_daily_quota")
+  dailyQuotaObservedAt DateTime?     @map("daily_quota_observed_at") @db.Timestamptz(6)
+  observedMonthlyQuota Int?          @map("observed_monthly_quota")
+  monthlyQuotaObservedAt DateTime?   @map("monthly_quota_observed_at") @db.Timestamptz(6)
+  openUntil         DateTime?        @map("open_until") @db.Timestamptz(6)
+  probeLeaseUntil   DateTime?        @map("probe_lease_until") @db.Timestamptz(6)
+  updatedAt         DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("email_provider_state")
 }

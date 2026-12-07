@@ -35,7 +35,7 @@ function createHarness() {
   const counters = { verify: 0, persist: 0, attemptLimits: 0, submissionLimits: 0 };
   let nextLimit: { allowed: boolean; retryAfter: number } = { allowed: true, retryAfter: 600 };
   let enabled = true;
-  let capabilities = { notificationHandlerOperational: true, privacyApproved: true };
+  let capabilities = { notificationHandlerOperational: true, notificationChannelConfigured: true, privacyApproved: true };
 
   const dependencies: ContactRouteDependencies = {
     readEnvironment: () => enabled ? environment : { requested: false, configured: true },
@@ -208,7 +208,7 @@ test("rate limiting returns Retry-After and feature controls fail closed", async
   assert.equal(disabled.counters.attemptLimits, 0);
 
   const missingCapability = createHarness();
-  missingCapability.setCapabilities({ notificationHandlerOperational: false, privacyApproved: true });
+  missingCapability.setCapabilities({ notificationHandlerOperational: false, notificationChannelConfigured: true, privacyApproved: true });
   assert.equal((await missingCapability.post(makeRequest())).status, 503);
   assert.equal(missingCapability.counters.persist, 0);
 });

@@ -9,8 +9,8 @@ Projeto Next.js institucional da Golden Contadores.
 - O sincronizador Google continua separado da aplicação web e mantém o snapshot em arquivo compartilhado. A visita à página não chama a API do Google.
 - O backend segue um monólito modular: Next.js usa PostgreSQL via Prisma e Zod; um worker Node.js independente consome tarefas PostgreSQL com `LISTEN/NOTIFY` como sinal e polling de segurança.
 - `ContactRequest` e a tarefa `CONTACT_NOTIFICATION` são gravados na mesma transação outbox, incluindo `pg_notify`. A fila PostgreSQL é a fonte de verdade; o worker não usa Route Handlers ou runtime Next.js.
-- Brevo será o provedor principal de e-mail e Resend o fallback controlado. Bancos, usuários, credenciais e migrações de staging e produção serão isolados.
-- O formulário está integrado a `POST /api/contact`, com validação server-side, idempotência, Turnstile e rate limit PostgreSQL; a captação pública continua bloqueada pela flag `CONTACT_FORM_ENABLED=false`, pelo handler de notificação ausente e pela aprovação de privacidade desligada no código. Não adicionar Redis, RabbitMQ, Kafka, BullMQ, Fastify, integração Zappy ou Instagram.
+- Brevo é o provedor principal de e-mail e Resend o fallback controlado. A entrega é executada exclusivamente pelo worker e as cotas ficam em PostgreSQL.
+- O formulário está integrado a `POST /api/contact`, com validação server-side, idempotência, Turnstile e rate limit PostgreSQL. A captação pública continua bloqueada por `CONTACT_FORM_ENABLED=false`, `CONTACT_NOTIFICATION_CHANNEL_CONFIGURED=false` e aprovação de privacidade desligada no código. Não adicionar Redis, RabbitMQ, Kafka, BullMQ, Fastify, integração Zappy ou Instagram.
 - Mantenha os lockfiles do pnpm. Prefira recursos nativos e dependências mínimas; bibliotecas de script usadas somente localmente ficam em dependências de desenvolvimento.
 - Screenshots, métricas, traces e relatórios gerados ficam sob `artifacts/`, ignorado pelo Git.
 
@@ -236,7 +236,7 @@ O sync roda uma vez a cada 24h dentro do container `golden-contadores-reviews-sy
 
 Se o sync falhar, o sincronizador registra o erro e tenta novamente após 10 minutos, evitando loop agressivo de restart.
 
-O formulário de contato não aceita solicitações enquanto `CONTACT_FORM_ENABLED=false`, o handler `CONTACT_NOTIFICATION` estiver desabilitado ou a aprovação de privacidade estiver pendente. A flag sozinha não ativa a captação; mantenha as variáveis do Turnstile e HMAC somente no runtime web. Consulte [docs/contact-intake.md](docs/contact-intake.md) antes de qualquer configuração administrativa. Não inclua credenciais Google em variáveis `NEXT_PUBLIC_*`; os segredos pertencem apenas ao ambiente do serviço de sincronização.
+O formulário de contato não aceita solicitações enquanto os controles de ativação ou a aprovação de privacidade estiverem pendentes. Consulte [docs/contact-intake.md](docs/contact-intake.md) e [docs/email-delivery.md](docs/email-delivery.md) antes de qualquer configuração administrativa. Não inclua credenciais de provedores ou Google em variáveis `NEXT_PUBLIC_*`; e-mail pertence somente ao worker e os segredos Google ao sincronizador.
 
 Para iniciar o worker depois da migration e das permissões:
 
@@ -244,7 +244,7 @@ Para iniciar o worker depois da migration e das permissões:
 docker compose --profile worker up -d --build golden-contadores-worker
 ```
 
-O worker usa somente `WORKER_DATABASE_URL` e as variáveis `WORKER_*`. Ainda não envia notificações; tarefas sem handler operacional permanecem `PENDING`. Consulte [docs/worker.md](docs/worker.md) para estados, diagnóstico, deploy, rollback e limitações.
+O worker usa somente `WORKER_DATABASE_URL`, variáveis `WORKER_*` e as credenciais de e-mail específicas desse serviço. `EMAIL_NOTIFICATIONS_ENABLED` permanece `false` por padrão. Consulte [docs/worker.md](docs/worker.md) e [docs/email-delivery.md](docs/email-delivery.md) para estados, cotas, diagnóstico, deploy, rollback e limitações.
 
 ### Refresh token expirado ou revogado
 

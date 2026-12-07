@@ -30,7 +30,11 @@ export type ContactRouteLogger = (event: string, requestId: string, status: numb
 
 export type ContactRouteDependencies = {
   readEnvironment: () => ContactEnvironment;
-  capabilities: () => { notificationHandlerOperational: boolean; privacyApproved: boolean };
+  capabilities: () => {
+    notificationHandlerOperational: boolean;
+    notificationChannelConfigured: boolean;
+    privacyApproved: boolean;
+  };
   getAddress: (request: Request) => string | null;
   hashAddress: (address: string, secret: string) => string;
   consumeRateLimit: (scope: ContactRateLimitScope, subjectHash: string, limit: number) => Promise<RateLimitResult>;
@@ -66,7 +70,11 @@ function unavailable(requestId: string) {
   }, requestId);
 }
 
-function publicEnvironment(environment: ContactEnvironment, capabilities: { notificationHandlerOperational: boolean; privacyApproved: boolean }) {
+function publicEnvironment(environment: ContactEnvironment, capabilities: {
+  notificationHandlerOperational: boolean;
+  notificationChannelConfigured: boolean;
+  privacyApproved: boolean;
+}) {
   if (!isContactIntakeAvailable(environment, capabilities)) return { available: false as const };
   if (environment.configured && environment.requested) {
     return { available: true as const, siteKey: environment.siteKey };

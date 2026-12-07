@@ -41,7 +41,9 @@ SELECT
 FROM pg_class AS c
 JOIN pg_namespace AS n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public'
-  AND c.relname IN ('contact_requests', 'jobs', 'contact_request_submissions', 'contact_rate_limit_buckets', '_prisma_migrations')
+  AND c.relname IN ('contact_requests', 'jobs', 'contact_request_submissions', 'contact_rate_limit_buckets',
+                    'email_deliveries', 'email_delivery_attempts', 'email_quota_reservations',
+                    'email_provider_state', '_prisma_migrations')
 ORDER BY c.relname;
 
 SELECT
@@ -52,7 +54,9 @@ SELECT
   is_grantable
 FROM information_schema.column_privileges
 WHERE table_schema = 'public'
-  AND table_name IN ('contact_requests', 'jobs', 'contact_request_submissions', 'contact_rate_limit_buckets')
+  AND table_name IN ('contact_requests', 'jobs', 'contact_request_submissions', 'contact_rate_limit_buckets',
+                     'email_deliveries', 'email_delivery_attempts', 'email_quota_reservations',
+                     'email_provider_state')
   AND grantee IN ('PUBLIC', 'website_web', 'website_worker')
 ORDER BY grantee, column_name, privilege_type;
 
@@ -82,7 +86,16 @@ SELECT
   has_column_privilege(role_name, 'public.contact_request_submissions', 'expires_at', 'SELECT') AS can_read_submission_expiry,
   has_column_privilege(role_name, 'public.contact_request_submissions', 'contact_request_id', 'SELECT') AS can_read_submission_contact_id,
   has_column_privilege(role_name, 'public.contact_request_submissions', 'status', 'UPDATE') AS can_update_submission_status,
-  has_column_privilege(role_name, 'public.contact_rate_limit_buckets', 'hit_count', 'UPDATE') AS can_update_rate_limit
+  has_column_privilege(role_name, 'public.contact_rate_limit_buckets', 'hit_count', 'UPDATE') AS can_update_rate_limit,
+  has_column_privilege(role_name, 'public.contact_requests', 'name', 'SELECT') AS can_read_contact_name,
+  has_column_privilege(role_name, 'public.email_deliveries', 'status', 'SELECT') AS can_read_delivery_state,
+  has_column_privilege(role_name, 'public.email_deliveries', 'status', 'UPDATE') AS can_update_delivery_state,
+  has_column_privilege(role_name, 'public.email_delivery_attempts', 'status', 'SELECT') AS can_read_delivery_attempts,
+  has_column_privilege(role_name, 'public.email_delivery_attempts', 'payload_fingerprint', 'SELECT') AS can_read_payload_fingerprint,
+  has_column_privilege(role_name, 'public.email_delivery_attempts', 'payload_fingerprint', 'INSERT') AS can_insert_payload_fingerprint,
+  has_column_privilege(role_name, 'public.email_delivery_attempts', 'replay_count', 'UPDATE') AS can_update_idempotent_replay_count,
+  has_column_privilege(role_name, 'public.email_quota_reservations', 'status', 'UPDATE') AS can_update_quota,
+  has_column_privilege(role_name, 'public.email_provider_state', 'circuit_state', 'UPDATE') AS can_update_provider_state
 FROM unnest(ARRAY['website_web', 'website_worker']) AS role_name
 ORDER BY role_name;
 

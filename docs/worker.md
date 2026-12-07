@@ -16,7 +16,7 @@
 
 `POST /api/contact` adapta o formulário ao módulo de contatos e usa uma reserva persistente antes do Siteverify. O fingerprint HMAC vincula a chave UUID aos dados normalizados; um replay confirmado retorna o recibo mínimo sem revalidar um token Turnstile já usado. `contact_request_submissions` mantém a deduplicação por sete dias e a limpeza apaga até cem registros expirados por execução. A rota não chama provedores de e-mail.
 
-A captação segue bloqueada: a flag `CONTACT_FORM_ENABLED` começa `false`, `CONTACT_NOTIFICATION` não tem handler operacional e a aprovação de privacidade permanece desligada no código. A rota de configuração não consulta PostgreSQL; o site e seu healthcheck continuam disponíveis se banco, worker ou Turnstile estiverem fora do ar. Contrato, limites, proxy confiável, Turnstile, deploy e pendências de privacidade estão em [docs/contact-intake.md](contact-intake.md).
+A captação segue bloqueada: `CONTACT_FORM_ENABLED` e `CONTACT_NOTIFICATION_CHANNEL_CONFIGURED` começam `false`, e a aprovação de privacidade permanece desligada no código. O handler de notificação existe no worker, com envio desativado por padrão. A rota de configuração não consulta PostgreSQL nem recebe credenciais de provedor; o site e seu healthcheck continuam disponíveis se banco, worker ou Turnstile estiverem fora do ar. Contrato, limites, proxy confiável, Turnstile, deploy e pendências de privacidade estão em [contact-intake.md](contact-intake.md).
 
 ## Modelo e estados
 
@@ -48,9 +48,11 @@ Handlers futuros devem classificar explicitamente erros:
 - `permanent`: termina em `FAILED`;
 - `indeterminate`: termina em `FAILED` com indicação de reconciliação e não é repetido automaticamente.
 
+`CONTACT_NOTIFICATION` usa uma saída `deferred` específica: quota, circuito, canal administrativamente desligado e reconciliação voltam a `PENDING` com `run_at` futuro. O lease válido protege a atualização e o contador de execução do job é restaurado apenas nessa saída declarada; o histórico de tentativas de e-mail fica separado em `email_delivery_attempts`. Uma resposta indeterminada de provedor nunca seleciona o outro provedor.
+
 Erro desconhecido é indeterminado. Timeout também é indeterminado porque o efeito externo pode ter ocorrido. Stack trace, mensagem original e payload não são persistidos nem registrados. O código e a mensagem armazenados vêm de uma lista sanitizada.
 
-O contrato inicial `CONTACT_NOTIFICATION` contém apenas `contactRequestId`, mas seu handler é `null` e `enabled: false`. Assim, o worker não reserva nem conclui notificações reais. Handlers sintéticos existem apenas nos testes.
+O contrato `CONTACT_NOTIFICATION` contém apenas `contactRequestId`. Seu handler operacional executa exclusivamente no worker; quando `EMAIL_NOTIFICATIONS_ENABLED` estiver ausente ou `false`, o job continua persistido e é reagendado sem chamada ao provedor. Entregas, cotas, circuit breaker e limites de reconciliação estão em [email-delivery.md](email-delivery.md).
 
 ## Reserva, concorrência e recuperação
 
@@ -97,7 +99,7 @@ Os scripts SQL são deliberadamente separados das migrations:
 4. Execute `scripts/sql/03-production-permissions-after-migrations.sql` conectado como `website_migrator`.
 5. Revise `scripts/sql/04-production-permissions-after-check.sql` e `scripts/sql/05-production-isolation-audit.sql` como administrador.
 
-`website_web` insere as colunas necessárias em contato e tarefa e lê as colunas mínimas para reservar e confirmar a chave idempotente e os buckets de rate limit. Não lê `contact_requests`, não atualiza tarefas e só exclui registros de proteção expirados sob RLS. `website_worker` conecta, lê a tabela de tarefas e atualiza somente estado operacional, tentativas, agenda, lease e erros; não lê `contact_requests` ou as tabelas de proteção contra abuso, não insere ou exclui tarefas, não acessa `_prisma_migrations` e não administra schema/roles. `website_migrator` é owner dos objetos da migration, sem `SUPERUSER`, `CREATEDB`, `CREATEROLE` ou `BYPASSRLS`.
+`website_web` insere as colunas necessárias em contato e tarefa e lê as colunas mínimas para reservar e confirmar a chave idempotente e os buckets de rate limit. Não administra entregas, tentativas, cotas ou estado dos provedores. `website_worker` lê somente as colunas necessárias de `contact_requests` para montar a notificação e administra as estruturas de job/e-mail; não altera nem exclui contatos, não administra a proteção contra abuso, não insere ou exclui tarefas, não acessa `_prisma_migrations` e não administra schema/roles. `website_migrator` é owner dos objetos da migration, sem `SUPERUSER`, `CREATEDB`, `CREATEROLE` ou `BYPASSRLS`.
 
 PostgreSQL não tem privilégio `DENY`: confira privilégios herdados de `PUBLIC` e memberships antes de concluir o isolamento. Os scripts não foram executados na infraestrutura de produção.
 
@@ -121,6 +123,8 @@ Sequência de deploy:
 5. Inicie o worker depois do schema e das permissões: `docker compose --profile worker up -d --build golden-contadores-worker`.
 6. Verifique containers e healthcheck com `docker compose ps` e `docker compose --profile worker logs --tail=100 golden-contadores-worker`. O worker não publica portas.
 
+O worker também recebe `EMAIL_*`, `BREVO_API_KEY` e `RESEND_API_KEY`; essas variáveis não pertencem ao site, migrations ou sincronizador. Os limites, a chave de ativação pública sem segredo e a preparação de DNS estão em [email-delivery.md](email-delivery.md).
+
 Configure cada URL somente no serviço correspondente; não compartilhe URL ou senha entre web, worker e migrations. Não coloque URLs de conexão em argumentos de build, `NEXT_PUBLIC_*`, imagens ou logs. Coolify não é alterado por esta etapa.
 
 Para rollback de aplicação, pare o worker e retorne a imagem web anterior. A migration é aditiva: preserve banco, objetos e tarefas; não use reset, `db push` ou exclusão de schema. Tarefas pendentes permanecem para a próxima versão compatível.
@@ -133,4 +137,4 @@ Não há limpeza automática, retenção aprovada ou reprocessamento administrat
 
 ## Próxima etapa
 
-A Etapa 05 conectou o formulário ao backend HTTP com idempotência da submissão, Turnstile, rate limit, validação de origem, limites de corpo e estados acessíveis de sucesso/erro. A próxima etapa deve implementar o handler operacional de `CONTACT_NOTIFICATION`, entrega persistente com Brevo e fallback controlado para Resend, templates, reconciliação de resultados indeterminados e idempotência dos efeitos externos. A captação pública só poderá ser liberada após essa entrega e a aprovação dos requisitos de privacidade.
+A Etapa 05 conectou o formulário ao backend HTTP com idempotência da submissão, Turnstile, rate limit, validação de origem, limites de corpo e estados acessíveis. A Etapa 06 adicionou entrega persistente com Brevo e fallback controlado para Resend; a ativação pública ainda requer aprovação de privacidade e operação explícita. A próxima etapa é persistência/sincronização de avaliações dentro das políticas oficiais do Google.

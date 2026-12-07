@@ -206,6 +206,37 @@ export async function completeJob(
   return updated === 1;
 }
 
+export async function deferJob(
+  prisma: PrismaClient,
+  job: Pick<ClaimedJob, "id" | "lockedBy" | "lockToken">,
+  runAt: Date,
+  code: "WAITING_EMAIL_QUOTA" | "EMAIL_CHANNEL_DISABLED" | "EMAIL_PROVIDER_UNAVAILABLE" | "EMAIL_RECONCILIATION_REQUIRED"
+) {
+  const updated = await prisma.$executeRaw`
+    UPDATE public.jobs
+    SET
+      status = 'PENDING'::public.job_status,
+      attempts = GREATEST(attempts - 1, 0),
+      run_at = GREATEST(${runAt}::timestamptz, clock_timestamp() + INTERVAL '1 second'),
+      locked_at = NULL,
+      locked_until = NULL,
+      locked_by = NULL,
+      lock_token = NULL,
+      last_error_code = ${code},
+      last_error_message = 'A tarefa aguarda disponibilidade ou reconciliação operacional.',
+      completed_at = NULL,
+      failed_at = NULL,
+      updated_at = clock_timestamp()
+    WHERE id = ${job.id}::uuid
+      AND status = 'PROCESSING'::public.job_status
+      AND locked_by = ${job.lockedBy}
+      AND lock_token = ${job.lockToken}::uuid
+      AND locked_until > clock_timestamp()
+  `;
+
+  return updated === 1;
+}
+
 export async function recordJobFailure(
   prisma: PrismaClient,
   job: Pick<ClaimedJob, "id" | "lockedBy" | "lockToken" | "attempts" | "maxAttempts">,

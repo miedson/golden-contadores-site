@@ -5,6 +5,7 @@ import type { JobRegistry } from "../modules/jobs/job-contract";
 import { retryDelayMs } from "../modules/jobs/job-backoff";
 import {
   completeJob,
+  deferJob,
   recordJobFailure,
   renewLease,
   type ClaimedJob
@@ -138,9 +139,11 @@ export function createJobProcessor(input: {
         jobId: job.id,
         attempt: job.attempts,
         workerId: input.workerId,
+        lockedBy: job.lockedBy,
+        lockToken: job.lockToken,
         signal
       })).then(
-        () => ({ kind: "completed" as const }),
+        (result) => ({ kind: "completed" as const, result }),
         (error: unknown) => ({ kind: "error" as const, error })
       );
 
@@ -172,6 +175,38 @@ export function createJobProcessor(input: {
         const timedOut = outcome.kind === "timeout" || timeoutController.signal.aborted;
         await stopRenewal();
         if (outcome.kind === "completed" && !timedOut) {
+          if (outcome.result?.kind === "deferred") {
+            try {
+              const deferred = await deferJob(input.prisma, job, outcome.result.runAt, outcome.result.code);
+              if (!deferred) {
+                workerLog("warn", "job_lease_lost", {
+                  workerId: input.workerId,
+                  jobId: job.id,
+                  type: job.jobType,
+                  attempt: job.attempts,
+                  code: "DEFER_UPDATE_REJECTED"
+                });
+                return;
+              }
+              workerLog("info", "job_deferred", {
+                workerId: input.workerId,
+                jobId: job.id,
+                type: job.jobType,
+                attempt: job.attempts,
+                runAt: outcome.result.runAt.toISOString(),
+                code: outcome.result.code
+              });
+            } catch {
+              workerLog("error", "job_defer_update_failed", {
+                workerId: input.workerId,
+                jobId: job.id,
+                type: job.jobType,
+                attempt: job.attempts,
+                code: "JOB_STATE_UPDATE_FAILED"
+              });
+            }
+            return;
+          }
           try {
             const completed = await completeJob(input.prisma, job);
             if (!completed) {

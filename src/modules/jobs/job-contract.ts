@@ -72,13 +72,19 @@ export type JobHandlerContext = {
   jobId: string;
   attempt: number;
   workerId: string;
+  lockedBy: string;
+  lockToken: string;
   signal: AbortSignal;
 };
+
+export type JobHandlerResult =
+  | { kind: "deferred"; runAt: Date; code: "WAITING_EMAIL_QUOTA" | "EMAIL_CHANNEL_DISABLED" | "EMAIL_PROVIDER_UNAVAILABLE" | "EMAIL_RECONCILIATION_REQUIRED" }
+  | { kind: "complete" };
 
 export type JobHandler<Payload = unknown> = (
   payload: Payload,
   context: JobHandlerContext
-) => Promise<void>;
+) => Promise<void | JobHandlerResult>;
 
 export type JobDefinition<Payload = unknown> = {
   type: JobType;

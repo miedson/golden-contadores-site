@@ -48,3 +48,9 @@ FROM public.jobs
 WHERE last_error_code IS NOT NULL
 GROUP BY job_type, last_error_code
 ORDER BY most_recent_at DESC;
+
+SELECT status, count(*) AS email_delivery_count,
+  min(created_at) AS oldest_delivery_at
+FROM public.email_deliveries
+GROUP BY status
+ORDER BY status;

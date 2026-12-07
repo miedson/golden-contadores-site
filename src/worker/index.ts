@@ -1,27 +1,30 @@
 import { hostname } from "node:os";
 import { randomUUID } from "node:crypto";
 import { readWorkerEnvironment } from "../config/worker-env";
+import { readEmailEnvironment } from "../config/email-env";
 import { createPrismaClient } from "../database/prisma-client";
-import { jobRegistry } from "../modules/jobs/job-contract";
 import { WorkerHealth } from "./health";
 import { JobNotificationListener } from "./listener";
 import { workerLog } from "./logger";
 import { createJobProcessor } from "./processor";
 import { JobScheduler } from "./scheduler";
+import { createWorkerJobRegistry } from "./job-registry";
 
 async function runWorker() {
   const config = readWorkerEnvironment();
+  const emailConfig = readEmailEnvironment();
   const workerId = `${hostname()}:${process.pid}:${randomUUID().slice(0, 8)}`;
   const health = new WorkerHealth();
   const prisma = createPrismaClient(config.WORKER_DATABASE_URL);
+  const registry = createWorkerJobRegistry(prisma, emailConfig);
 
   const scheduler = new JobScheduler({
     prisma,
-    registry: jobRegistry,
+    registry,
     config,
     workerId,
     health,
-    execute: createJobProcessor({ prisma, registry: jobRegistry, config, workerId })
+    execute: createJobProcessor({ prisma, registry, config, workerId })
   });
 
   const listener = new JobNotificationListener(
@@ -47,7 +50,8 @@ async function runWorker() {
     concurrency: config.WORKER_CONCURRENCY,
     databasePoolMax: 5,
     listenerConnections: 1,
-    enabledTypes: Object.values(jobRegistry).filter((definition) => definition.enabled && definition.handler).length
+    enabledTypes: Object.values(registry).filter((definition) => definition.enabled && definition.handler).length,
+    emailChannelEnabled: emailConfig.enabled
   });
 
   await listener.start();

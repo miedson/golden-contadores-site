@@ -27,6 +27,8 @@
     "test:outbox:integration": "node --conditions=react-server --import tsx --test src/modules/contacts/contact-request-persistence.test.ts",
     "test:worker:integration": "node --conditions=react-server --import tsx --test src/worker/worker.integration.test.ts",
     "test:database:permissions": "node --conditions=react-server --import tsx --test src/database/permissions.test.ts",
+    "test:email:unit": "node --conditions=react-server --import tsx --test src/config/email-env.test.ts src/modules/email/providers.test.ts src/modules/email/quota-manager.test.ts src/modules/email/contact-notification-template.test.ts",
+    "test:email:integration": "node --conditions=react-server --import tsx --test src/modules/email/quota-manager.integration.test.ts",
     "reviews:sync": "node --import tsx ./google-reviews.ts",
     "reviews:ensure": "node ./scripts/ensure-google-reviews-file.mjs"
   },

@@ -8,7 +8,12 @@ import {
   JobIdempotencyConflictError
 } from "../jobs/job-persistence";
 import { contactFingerprintsMatch } from "./contact-fingerprint";
-import { consumeContactRateLimit, CONTACT_SUBMISSION_RATE_LIMIT } from "./contact-rate-limit";
+import {
+  consumeContactRateLimit,
+  CONTACT_GLOBAL_RATE_LIMIT_SUBJECT,
+  CONTACT_GLOBAL_SUBMISSION_RATE_LIMIT,
+  CONTACT_SUBMISSION_RATE_LIMIT
+} from "./contact-rate-limit";
 import {
   contactRequestInputSchema,
   type NormalizedContactRequest
@@ -222,6 +227,14 @@ export async function createContactRequest(
 
   try {
     return await writer.$transaction(async (transaction: ContactSubmissionTransaction) => {
+      const globalRateLimit = await consumeContactRateLimit(
+        "global",
+        CONTACT_GLOBAL_RATE_LIMIT_SUBJECT,
+        CONTACT_GLOBAL_SUBMISSION_RATE_LIMIT,
+        transaction
+      );
+      if (!globalRateLimit.allowed) throw new ContactRequestRateLimitError(globalRateLimit.retryAfter);
+
       const rateLimit = await consumeContactRateLimit(
         "submission",
         subjectHash,
@@ -229,6 +242,14 @@ export async function createContactRequest(
         transaction
       );
       if (!rateLimit.allowed) throw new ContactRequestRateLimitError(rateLimit.retryAfter);
+
+      const backlog = await transaction.$queryRaw<Array<{ pending: number }>>`
+        SELECT count(*)::int AS pending
+        FROM public.jobs
+        WHERE job_type = 'CONTACT_NOTIFICATION'::public.job_type
+          AND status IN ('PENDING'::public.job_status, 'PROCESSING'::public.job_status)
+      `;
+      if ((backlog[0]?.pending ?? 0) >= 10_000) throw new ContactRequestPersistenceError();
 
       const rows = await transaction.$queryRaw<Array<{ id: string }>>`
         INSERT INTO public.contact_requests

@@ -3,8 +3,10 @@ import type { PrismaClient } from "../../generated/prisma/client";
 import { getPrismaClient } from "../../database/prisma";
 
 type RateLimitWriter = Pick<PrismaClient, "$queryRaw">;
-export type ContactRateLimitScope = "attempt" | "submission";
+export type ContactRateLimitScope = "attempt" | "submission" | "global";
 export const CONTACT_SUBMISSION_RATE_LIMIT = 5;
+export const CONTACT_GLOBAL_SUBMISSION_RATE_LIMIT = 100;
+export const CONTACT_GLOBAL_RATE_LIMIT_SUBJECT = "0".repeat(64);
 
 export async function consumeContactRateLimit(
   scope: ContactRateLimitScope,

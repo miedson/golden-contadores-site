@@ -2,7 +2,7 @@
 
 ## Estado de ativação
 
-O modal do site envia solicitações a `POST /api/contact`. A captação pública continua bloqueada: `CONTACT_FORM_ENABLED` é `false` por padrão, `CONTACT_NOTIFICATION` ainda não tem handler operacional e `CONTACT_PRIVACY_NOTICE_APPROVED` permanece `false` no código. Alterar apenas a variável no Coolify não libera o formulário.
+O modal do site envia solicitações a `POST /api/contact`. A captação pública continua bloqueada: `CONTACT_FORM_ENABLED=false` e `CONTACT_NOTIFICATION_CHANNEL_CONFIGURED=false` por padrão, e `CONTACT_PRIVACY_NOTICE_APPROVED` permanece `false` no código. O handler de `CONTACT_NOTIFICATION` existe no worker, mas o envio também fica desativado até configurar `EMAIL_NOTIFICATIONS_ENABLED`. Alterar apenas uma variável no Coolify não libera o formulário.
 
 `GET /api/contact/config` informa somente se o canal pode ser usado e, quando todas as condições forem atendidas, devolve a site key pública do Turnstile. Não consulta PostgreSQL. Se a flag, configuração, handler ou aprovação de privacidade estiverem indisponíveis, o modal oferece o WhatsApp e o site continua disponível. O endpoint de submissão não grava contatos quando bloqueado.
 
@@ -49,7 +49,7 @@ Todas as respostas são `no-store`, não retornam dados pessoais nem identificad
 4. Normaliza e valida os campos com Zod. O fingerprint HMAC usa apenas a representação canônica normalizada, sem token, timestamp ou headers.
 5. Reserva a chave no PostgreSQL por 30 segundos. Uma repetição confirmada com conteúdo equivalente retorna `200` antes de chamar Siteverify, inclusive quando o token original já foi usado. Conteúdo diferente gera `409`; uma reserva concorrente em andamento retorna `503` com `Retry-After`.
 6. Para uma nova solicitação, valida o token com o Siteverify oficial, hostname derivado de uma origem permitida, action `contact_request` e timestamp dentro da validade de cinco minutos. A chamada tem timeout de cinco segundos.
-7. Uma transação PostgreSQL aplica o limite de novas solicitações e grava `ContactRequest`, `Job` `CONTACT_NOTIFICATION`, o estado idempotente confirmado e `pg_notify`. O sinal é emitido na transação e só é entregue depois do commit. Não há chamada a provedor de e-mail nesta etapa.
+7. Uma transação PostgreSQL aplica o limite global e os limites por identidade, e grava `ContactRequest`, `Job` `CONTACT_NOTIFICATION`, o estado idempotente confirmado e `pg_notify`. O sinal é emitido na transação e só é entregue depois do commit. O envio assíncrono posterior é descrito em [email-delivery.md](email-delivery.md); nenhuma chamada de e-mail ocorre na requisição HTTP.
 8. O HTTP só responde sucesso depois do commit. A repetição idempotente não cria tarefa nem emite outra notificação. Falha durante a gravação reverte contato, job e estado confirmado juntos.
 
 Os registros de idempotência armazenam HMAC e chave UUID, sem copiar os campos pessoais. Expiram após sete dias; uma chave antiga pode representar uma nova solicitação depois desse período. A remoção oportunística é limitada a cem registros por submissão. A garantia de repetição cobre essa janela de sete dias.
@@ -103,6 +103,7 @@ Configure somente no runtime do serviço web no Coolify:
 | Variável | Uso |
 | --- | --- |
 | `CONTACT_FORM_ENABLED` | `false` ou ausente por padrão; ativação solicitada pelo responsável |
+| `CONTACT_NOTIFICATION_CHANNEL_CONFIGURED` | `false` por padrão; sinal administrativo sem segredo, `true` somente depois de validar worker, destinatários, remetente e credenciais de pelo menos um provedor |
 | `CONTACT_TURNSTILE_SITE_KEY` | Pública; entregue ao navegador somente por `/api/contact/config` |
 | `CONTACT_TURNSTILE_SECRET_KEY` | Secret key usada somente pelo Siteverify no web |
 | `CONTACT_ALLOWED_ORIGINS` | Origens HTTPS exatas, separadas por vírgula e sem caminhos |
@@ -119,7 +120,7 @@ Ordem administrativa recomendada para staging:
 3. aplique a migration aditiva com `website_migrator` no banco isolado de staging; nunca use `prisma db push`;
 4. execute `scripts/sql/03-production-permissions-after-migrations.sql` e revise `04-production-permissions-after-check.sql` e `05-production-isolation-audit.sql` no mesmo banco;
 5. implante a aplicação mantendo `CONTACT_FORM_ENABLED=false`; valide o CSP e a rota de configuração sem aceitar captação;
-6. mantenha a flag falsa até a Etapa 06 entregar o handler real de notificação e o responsável aprovar a política, finalidades, base legal, retenção, transparência e atendimento a titulares.
+6. mantenha as flags falsas; a Etapa 06 implementa o handler, mas a captação só pode ser ativada após teste controlado do canal e aprovação explícita da política, finalidades, base legal, retenção, transparência e atendimento a titulares.
 
 Repita a configuração com banco, widget e segredos próprios para produção. Não altere a conta Cloudflare ou o ambiente Coolify como parte desta implementação.
 

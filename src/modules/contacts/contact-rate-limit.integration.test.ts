@@ -5,7 +5,11 @@ import { after, test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../generated/prisma/client";
 import { getPrismaClient } from "../../database/prisma";
-import { consumeContactRateLimit } from "./contact-rate-limit";
+import {
+  consumeContactRateLimit,
+  CONTACT_GLOBAL_RATE_LIMIT_SUBJECT,
+  CONTACT_GLOBAL_SUBMISSION_RATE_LIMIT
+} from "./contact-rate-limit";
 
 const adminUrl = process.env.TEST_DATABASE_ADMIN_URL;
 const webUrl = process.env.DATABASE_URL;
@@ -82,4 +86,37 @@ test("concurrent requests from separate web clients share one atomic counter", a
 
   assert.equal(results.filter((result) => result.allowed).length, 5);
   assert.equal(results.filter((result) => !result.allowed).length, 15);
+});
+
+test("the global submission limit spans clients and remains separate from per-submitter keys", async () => {
+  await admin.$executeRaw`
+    DELETE FROM public.contact_rate_limit_buckets
+    WHERE scope = 'global' AND subject_hash = ${CONTACT_GLOBAL_RATE_LIMIT_SUBJECT}
+  `;
+
+  try {
+    for (let index = 0; index < CONTACT_GLOBAL_SUBMISSION_RATE_LIMIT; index += 1) {
+      const result = await consumeContactRateLimit(
+        "global",
+        CONTACT_GLOBAL_RATE_LIMIT_SUBJECT,
+        CONTACT_GLOBAL_SUBMISSION_RATE_LIMIT,
+        index % 2 === 0 ? web : secondWeb
+      );
+      assert.equal(result.allowed, true);
+    }
+
+    const limited = await consumeContactRateLimit(
+      "global",
+      CONTACT_GLOBAL_RATE_LIMIT_SUBJECT,
+      CONTACT_GLOBAL_SUBMISSION_RATE_LIMIT,
+      secondWeb
+    );
+    assert.equal(limited.allowed, false);
+    assert.ok(limited.retryAfter >= 1 && limited.retryAfter <= 600);
+  } finally {
+    await admin.$executeRaw`
+      DELETE FROM public.contact_rate_limit_buckets
+      WHERE scope = 'global' AND subject_hash = ${CONTACT_GLOBAL_RATE_LIMIT_SUBJECT}
+    `;
+  }
 });

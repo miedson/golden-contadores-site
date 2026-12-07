@@ -117,8 +117,13 @@ export function readContactEnvironment(environment: Environment = process.env): 
 
 export function isContactIntakeAvailable(
   config: ContactEnvironment,
-  capabilities: { notificationHandlerOperational: boolean; privacyApproved: boolean }
+  capabilities: {
+    notificationHandlerOperational: boolean;
+    notificationChannelConfigured: boolean;
+    privacyApproved: boolean;
+  }
 ) {
   return config.requested && config.configured &&
-    capabilities.notificationHandlerOperational && capabilities.privacyApproved;
+    capabilities.notificationHandlerOperational && capabilities.notificationChannelConfigured &&
+    capabilities.privacyApproved;
 }

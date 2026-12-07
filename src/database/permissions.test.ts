@@ -88,6 +88,9 @@ test("web can create contact outbox rows but cannot process or mutate jobs", asy
   await web.$queryRaw`SELECT idempotency_key, fingerprint, status, lease_expires_at FROM public.contact_request_submissions LIMIT 1`;
   await assert.rejects(web.$queryRaw`SELECT contact_request_id FROM public.contact_request_submissions LIMIT 1`);
   await web.$queryRaw`SELECT scope, subject_hash, window_start, hit_count, expires_at FROM public.contact_rate_limit_buckets LIMIT 1`;
+  await assert.rejects(web.$queryRaw`SELECT id, status FROM public.email_deliveries LIMIT 1`);
+  await assert.rejects(web.$queryRaw`SELECT id, status FROM public.email_delivery_attempts LIMIT 1`);
+  await assert.rejects(web.$queryRaw`SELECT provider, circuit_state FROM public.email_provider_state LIMIT 1`);
 
   const probeContact = await admin.$queryRaw<Array<{ id: string }>>`
     INSERT INTO public.contact_requests (name, whatsapp, subject, source)
@@ -184,6 +187,13 @@ test("web can create contact outbox rows but cannot process or mutate jobs", asy
     rate_table_select: boolean;
     rate_hit_count_update: boolean;
     rate_delete: boolean;
+    contact_name_select: boolean;
+    delivery_status_select: boolean;
+    delivery_status_update: boolean;
+    attempt_status_insert: boolean;
+    attempt_status_update: boolean;
+    quota_status_update: boolean;
+    provider_state_update: boolean;
   }>>`
     SELECT
       has_database_privilege('website_web', current_database(), 'CONNECT') AS connect,
@@ -208,7 +218,14 @@ test("web can create contact outbox rows but cannot process or mutate jobs", asy
       has_table_privilege('website_web', 'public.contact_request_submissions', 'DELETE') AS submission_delete,
       has_table_privilege('website_web', 'public.contact_rate_limit_buckets', 'SELECT') AS rate_table_select,
       has_column_privilege('website_web', 'public.contact_rate_limit_buckets', 'hit_count', 'UPDATE') AS rate_hit_count_update,
-      has_table_privilege('website_web', 'public.contact_rate_limit_buckets', 'DELETE') AS rate_delete
+      has_table_privilege('website_web', 'public.contact_rate_limit_buckets', 'DELETE') AS rate_delete,
+      has_column_privilege('website_web', 'public.contact_requests', 'name', 'SELECT') AS contact_name_select,
+      has_column_privilege('website_web', 'public.email_deliveries', 'status', 'SELECT') AS delivery_status_select,
+      has_column_privilege('website_web', 'public.email_deliveries', 'status', 'UPDATE') AS delivery_status_update,
+      has_column_privilege('website_web', 'public.email_delivery_attempts', 'status', 'INSERT') AS attempt_status_insert,
+      has_column_privilege('website_web', 'public.email_delivery_attempts', 'status', 'UPDATE') AS attempt_status_update,
+      has_column_privilege('website_web', 'public.email_quota_reservations', 'status', 'UPDATE') AS quota_status_update,
+      has_column_privilege('website_web', 'public.email_provider_state', 'circuit_state', 'UPDATE') AS provider_state_update
   `;
   assert.deepEqual(capabilities, {
     connect: true,
@@ -233,7 +250,14 @@ test("web can create contact outbox rows but cannot process or mutate jobs", asy
     submission_delete: true,
     rate_table_select: false,
     rate_hit_count_update: true,
-    rate_delete: true
+    rate_delete: true,
+    contact_name_select: false,
+    delivery_status_select: false,
+    delivery_status_update: false,
+    attempt_status_insert: false,
+    attempt_status_update: false,
+    quota_status_update: false,
+    provider_state_update: false
   });
 });
 
@@ -243,9 +267,20 @@ test("worker can process jobs but cannot read contacts or administer the databas
   await worker.$queryRaw`SELECT id, status, payload, locked_until FROM public.jobs LIMIT 1`;
   await worker.$executeRaw`UPDATE public.jobs SET attempts = attempts WHERE false`;
   await worker.$executeRaw`UPDATE public.jobs SET locked_until = locked_until WHERE false`;
-  await assert.rejects(worker.$queryRaw`SELECT name FROM public.contact_requests LIMIT 1`);
+  await worker.$queryRaw`SELECT id, name, whatsapp, email, subject, message, source, service, created_at FROM public.contact_requests LIMIT 1`;
+  await assert.rejects(worker.$queryRaw`SELECT status FROM public.contact_requests LIMIT 1`);
   await assert.rejects(worker.$queryRaw`SELECT idempotency_key FROM public.contact_request_submissions LIMIT 1`);
   await assert.rejects(worker.$queryRaw`SELECT subject_hash FROM public.contact_rate_limit_buckets LIMIT 1`);
+  await worker.$queryRaw`SELECT id, status, provider FROM public.email_deliveries LIMIT 1`;
+  await worker.$queryRaw`SELECT id, status, idempotency_key, payload_fingerprint FROM public.email_delivery_attempts LIMIT 1`;
+  await worker.$queryRaw`SELECT id, recipient_units, status FROM public.email_quota_reservations LIMIT 1`;
+  await worker.$queryRaw`SELECT provider, circuit_state, observed_daily_quota FROM public.email_provider_state LIMIT 1`;
+  await worker.$executeRaw`UPDATE public.email_deliveries SET status = status WHERE false`;
+  await worker.$executeRaw`UPDATE public.email_delivery_attempts SET status = status WHERE false`;
+  await worker.$executeRaw`UPDATE public.email_quota_reservations SET status = status WHERE false`;
+  await worker.$executeRaw`UPDATE public.email_provider_state SET circuit_state = circuit_state WHERE false`;
+  await assert.rejects(worker.$executeRaw`DELETE FROM public.email_deliveries`);
+  await assert.rejects(worker.$executeRaw`UPDATE public.contact_requests SET status = status WHERE false`);
   await assert.rejects(worker.$executeRaw`UPDATE public.jobs SET idempotency_key = idempotency_key WHERE false`);
   await assert.rejects(worker.$executeRaw`DELETE FROM public.jobs`);
   await assert.rejects(worker.$queryRaw`SELECT * FROM public._prisma_migrations LIMIT 1`);
@@ -266,6 +301,17 @@ test("worker can process jobs but cannot read contacts or administer the databas
     migration_select: boolean;
     submissions_select: boolean;
     rate_limits_select: boolean;
+    contact_table_select: boolean;
+    contact_name_select: boolean;
+    contact_status_select: boolean;
+    email_delivery_select: boolean;
+    email_delivery_update: boolean;
+    email_attempt_insert: boolean;
+    email_attempt_update: boolean;
+    email_attempt_fingerprint_select: boolean;
+    email_attempt_fingerprint_insert: boolean;
+    email_quota_update: boolean;
+    provider_state_update: boolean;
   }>>`
     SELECT
       has_database_privilege('website_worker', current_database(), 'CONNECT') AS connect,
@@ -280,7 +326,18 @@ test("worker can process jobs but cannot read contacts or administer the databas
       has_column_privilege('website_worker', 'public.jobs', 'idempotency_key', 'UPDATE') AS jobs_update_key,
       has_table_privilege('website_worker', 'public._prisma_migrations', 'SELECT') AS migration_select,
       has_table_privilege('website_worker', 'public.contact_request_submissions', 'SELECT') AS submissions_select,
-      has_table_privilege('website_worker', 'public.contact_rate_limit_buckets', 'SELECT') AS rate_limits_select
+      has_table_privilege('website_worker', 'public.contact_rate_limit_buckets', 'SELECT') AS rate_limits_select,
+      has_table_privilege('website_worker', 'public.contact_requests', 'SELECT') AS contact_table_select,
+      has_column_privilege('website_worker', 'public.contact_requests', 'name', 'SELECT') AS contact_name_select,
+      has_column_privilege('website_worker', 'public.contact_requests', 'status', 'SELECT') AS contact_status_select,
+      has_column_privilege('website_worker', 'public.email_deliveries', 'status', 'SELECT') AS email_delivery_select,
+      has_column_privilege('website_worker', 'public.email_deliveries', 'status', 'UPDATE') AS email_delivery_update,
+      has_column_privilege('website_worker', 'public.email_delivery_attempts', 'status', 'INSERT') AS email_attempt_insert,
+      has_column_privilege('website_worker', 'public.email_delivery_attempts', 'status', 'UPDATE') AS email_attempt_update,
+      has_column_privilege('website_worker', 'public.email_delivery_attempts', 'payload_fingerprint', 'SELECT') AS email_attempt_fingerprint_select,
+      has_column_privilege('website_worker', 'public.email_delivery_attempts', 'payload_fingerprint', 'INSERT') AS email_attempt_fingerprint_insert,
+      has_column_privilege('website_worker', 'public.email_quota_reservations', 'status', 'UPDATE') AS email_quota_update,
+      has_column_privilege('website_worker', 'public.email_provider_state', 'circuit_state', 'UPDATE') AS provider_state_update
   `;
   assert.deepEqual(capabilities, {
     connect: true,
@@ -295,6 +352,17 @@ test("worker can process jobs but cannot read contacts or administer the databas
     jobs_update_key: false,
     migration_select: false,
     submissions_select: false,
-    rate_limits_select: false
+    rate_limits_select: false,
+    contact_table_select: false,
+    contact_name_select: true,
+    contact_status_select: false,
+    email_delivery_select: true,
+    email_delivery_update: true,
+    email_attempt_insert: true,
+    email_attempt_update: true,
+    email_attempt_fingerprint_select: true,
+    email_attempt_fingerprint_insert: true,
+    email_quota_update: true,
+    provider_state_update: true
   });
 });

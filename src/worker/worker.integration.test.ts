@@ -20,6 +20,7 @@ import { WorkerHealth } from "./health";
 import { JobNotificationListener } from "./listener";
 import { createJobProcessor } from "./processor";
 import { JobScheduler } from "./scheduler";
+import { createWorkerJobRegistry } from "./job-registry";
 
 const adminUrl = process.env.TEST_DATABASE_ADMIN_URL;
 const workerUrl = process.env.TEST_WORKER_DATABASE_URL;
@@ -90,13 +91,14 @@ async function createContact(contactIds: string[]) {
   return id;
 }
 
-async function createTask(contactIds: string[], jobIds: string[]) {
+async function createTask(contactIds: string[], jobIds: string[], maxAttempts = 5) {
   const contactRequestId = await createContact(contactIds);
   const job = await admin.job.create({
     data: {
       jobType: "CONTACT_NOTIFICATION",
       payload: { contactRequestId },
       contactRequestId,
+      maxAttempts,
       idempotencyKey: randomUUID()
     }
   });
@@ -411,6 +413,47 @@ test("retry scheduling respects runAt and permanent or indeterminate results do 
   assert.equal(await nextEligibleDelayMs(prisma, testRegistry, 5), null);
 });
 
+test("repeated capacity deferrals keep a one-attempt job pending without consuming its retry budget", async (testContext) => {
+  const prisma = await createWorkerDb();
+  const { contactIds, jobIds } = trackRows(testContext, prisma);
+  const task = await createTask(contactIds, jobIds, 1);
+  const registry = registryFor(async () => ({
+    kind: "deferred" as const,
+    runAt: new Date(Date.now() + 60_000),
+    code: "WAITING_EMAIL_QUOTA" as const
+  }));
+  const workerConfig = config({ maxAttempts: 1 });
+  const workerId = "capacity-deferral-worker";
+  const process = createJobProcessor({ prisma, registry, config: workerConfig, workerId });
+
+  for (let cycle = 0; cycle < 3; cycle += 1) {
+    const claimed = await claimJobs(prisma, {
+      workerId: `${workerId}-${cycle}`,
+      capacity: 1,
+      leaseDurationMs: 10_000,
+      maxAttempts: 1,
+      registry
+    });
+    assert.equal(claimed.jobs[0]?.id, task.id);
+    assert.equal(claimed.jobs[0]?.attempts, 1);
+    await process(claimed.jobs[0]!).promise;
+
+    const stored = await admin.job.findUnique({ where: { id: task.id } });
+    assert.equal(stored?.status, "PENDING");
+    assert.equal(stored?.attempts, 0);
+    assert.equal(stored?.maxAttempts, 1);
+    assert.equal(stored?.lockedBy, null);
+    assert.ok(stored && stored.runAt.getTime() > Date.now());
+
+    if (cycle < 2) {
+      await admin.$executeRaw`
+        UPDATE public.jobs SET run_at = clock_timestamp(), updated_at = clock_timestamp()
+        WHERE id = ${task.id}::uuid AND status = 'PENDING'::public.job_status
+      `;
+    }
+  }
+});
+
 test("long handlers renew leases and handler timeouts become indeterminate failures", async (testContext) => {
   const prisma = await createWorkerDb();
   const { contactIds, jobIds } = trackRows(testContext, prisma);
@@ -534,9 +577,12 @@ test("scheduler shutdown stops reservations and leaves an unconfirmed task lease
   assert.equal(current?.attempts, 1);
 });
 
-test("production notification task remains disabled until a real handler exists", () => {
+test("worker registry wires the operational notification handler while the base contract stays inert", () => {
   assert.equal(jobRegistry.CONTACT_NOTIFICATION.enabled, false);
   assert.equal(jobRegistry.CONTACT_NOTIFICATION.handler, null);
+  const operationalRegistry = createWorkerJobRegistry(admin, { enabled: false });
+  assert.equal(operationalRegistry.CONTACT_NOTIFICATION.enabled, true);
+  assert.equal(typeof operationalRegistry.CONTACT_NOTIFICATION.handler, "function");
   const unknownFailure = new JobExecutionError("indeterminate", "RESULT_INDETERMINATE");
   assert.equal(jobRegistry.CONTACT_NOTIFICATION.classifyError(unknownFailure).reconciliationRequired, true);
 });
