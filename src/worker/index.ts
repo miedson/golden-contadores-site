@@ -2,7 +2,9 @@ import { hostname } from "node:os";
 import { randomUUID } from "node:crypto";
 import { readWorkerEnvironment } from "../config/worker-env";
 import { readEmailEnvironment } from "../config/email-env";
+import { readGoogleReviewsEnvironment } from "../config/google-reviews-env";
 import { createPrismaClient } from "../database/prisma-client";
+import { createGoogleReviewsScheduleMonitor } from "../modules/google-reviews/google-reviews-worker";
 import { WorkerHealth } from "./health";
 import { JobNotificationListener } from "./listener";
 import { workerLog } from "./logger";
@@ -13,10 +15,12 @@ import { createWorkerJobRegistry } from "./job-registry";
 async function runWorker() {
   const config = readWorkerEnvironment();
   const emailConfig = readEmailEnvironment();
+  const googleConfig = readGoogleReviewsEnvironment();
   const workerId = `${hostname()}:${process.pid}:${randomUUID().slice(0, 8)}`;
   const health = new WorkerHealth();
   const prisma = createPrismaClient(config.WORKER_DATABASE_URL);
-  const registry = createWorkerJobRegistry(prisma, emailConfig);
+  const registry = createWorkerJobRegistry(prisma, emailConfig, googleConfig);
+  const googleScheduleMonitor = createGoogleReviewsScheduleMonitor({ prisma, config: googleConfig });
 
   const scheduler = new JobScheduler({
     prisma,
@@ -24,6 +28,7 @@ async function runWorker() {
     config,
     workerId,
     health,
+    beforeSearch: googleScheduleMonitor,
     execute: createJobProcessor({ prisma, registry, config, workerId })
   });
 
@@ -51,7 +56,9 @@ async function runWorker() {
     databasePoolMax: 5,
     listenerConnections: 1,
     enabledTypes: Object.values(registry).filter((definition) => definition.enabled && definition.handler).length,
-    emailChannelEnabled: emailConfig.enabled
+    emailChannelEnabled: emailConfig.enabled,
+    googleReviewsSyncEnabled: googleConfig.enabled,
+    googleReviewsSyncIntervalHours: googleConfig.intervalHours
   });
 
   await listener.start();

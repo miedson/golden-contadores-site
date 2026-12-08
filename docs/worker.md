@@ -4,6 +4,7 @@
 
 - Next.js continua servindo o site e mantém o acesso de escrita do módulo de contatos.
 - O processo Node.js do target Docker `worker` consome somente tarefas registradas em `src/modules/jobs/job-contract.ts`.
+- O worker executa notificações internas de contatos e o agendamento recorrente da sincronização GBP da Golden. A integração mantém seu escopo atual e não é chamada por visitantes.
 - PostgreSQL é a fonte de verdade. `LISTEN/NOTIFY` no canal fixo `golden_website_jobs` é um sinal vazio de despertar; nunca autoriza uma tarefa nem carrega dados.
 - O listener usa um `pg.Client` dedicado e deve apontar diretamente ao PostgreSQL ou a um pooler em modo de sessão. Não use pooler em modo de transação para `LISTEN`.
 - O processo worker lê `WORKER_DATABASE_URL`; não usa `DATABASE_URL` ou `MIGRATION_DATABASE_URL`. O pool Prisma/pg tem no máximo cinco conexões e o listener mantém uma conexão adicional. O pool usa timeout de conexão de 5s, de consulta de 20s e de statement de 15s.
@@ -20,7 +21,7 @@ A captação segue bloqueada: `CONTACT_FORM_ENABLED` e `CONTACT_NOTIFICATION_CHA
 
 ## Modelo e estados
 
-`jobs` guarda `job_type`, payload JSONB mínimo, `contact_request_id` com FK, chave de idempotência, tentativas, agenda, lease, erro sanitizado e datas terminais. O relacionamento com o contato é uma coluna UUID com FK; JSON não é usado para consultas ou como relação principal.
+`jobs` guarda `job_type`, payload JSONB mínimo, `contact_request_id` opcional com FK para tarefas de contato, chave de idempotência, tentativas, agenda, lease, erro sanitizado e datas terminais. `CONTACT_NOTIFICATION` exige contato; `GOOGLE_REVIEWS_SYNC` exige payload estrito com o estabelecimento fixo e o UUID do ciclo, sem contato. Um trigger limita os tipos que cada role runtime pode inserir.
 
 Não há estado `RETRY`: uma nova tentativa volta a `PENDING` com `run_at` futuro. Transições válidas:
 
@@ -34,7 +35,7 @@ Não há estado `RETRY`: uma nova tentativa volta a `PENDING` com `run_at` futur
 
 `COMPLETED` e `FAILED` são terminais. Constraints validam o estado, os campos de lease e datas terminais, os limites de tentativas, o código de erro e a correspondência entre a referência relacional e o payload. Um trigger rejeita transições inválidas e alterações à definição imutável da tarefa.
 
-Índices únicos protegem `idempotency_key` e o par tipo/contato. Índices parciais cobrem tarefas `PENDING` por `run_at`/criação e leases `PROCESSING` por expiração; um índice por estado e criação apoia diagnóstico.
+Índices únicos protegem `idempotency_key` e o par tipo/contato. Um índice parcial permite apenas um job Google pendente/em processamento por estabelecimento. Índices parciais cobrem tarefas `PENDING` por `run_at`/criação e leases `PROCESSING` por expiração; um índice por estado e criação apoia diagnóstico.
 
 ## Idempotência e falhas
 
@@ -48,7 +49,7 @@ Handlers futuros devem classificar explicitamente erros:
 - `permanent`: termina em `FAILED`;
 - `indeterminate`: termina em `FAILED` com indicação de reconciliação e não é repetido automaticamente.
 
-`CONTACT_NOTIFICATION` usa uma saída `deferred` específica: quota, circuito, canal administrativamente desligado e reconciliação voltam a `PENDING` com `run_at` futuro. O lease válido protege a atualização e o contador de execução do job é restaurado apenas nessa saída declarada; o histórico de tentativas de e-mail fica separado em `email_delivery_attempts`. Uma resposta indeterminada de provedor nunca seleciona o outro provedor.
+`CONTACT_NOTIFICATION` usa uma saída `deferred` específica: quota, circuito, canal administrativamente desligado e reconciliação voltam a `PENDING` com `run_at` futuro. O lease válido protege a atualização e o contador de execução do job é restaurado apenas nessa saída declarada; o histórico de tentativas de e-mail fica separado em `email_delivery_attempts`. Uma resposta indeterminada de provedor nunca seleciona o outro provedor. `GOOGLE_REVIEWS_SYNC` adia com jitter de 5s–60s, respeita `Retry-After`, conta chamadas no agendamento e encerra o ciclo após no máximo cinco tentativas; falha persistente recebe cooldown de 24h e o agendamento recorrente continua.
 
 Erro desconhecido é indeterminado. Timeout também é indeterminado porque o efeito externo pode ter ocorrido. Stack trace, mensagem original e payload não são persistidos nem registrados. O código e a mensagem armazenados vêm de uma lista sanitizada.
 
@@ -56,7 +57,7 @@ O contrato `CONTACT_NOTIFICATION` contém apenas `contactRequestId`. Seu handler
 
 ## Reserva, concorrência e recuperação
 
-Uma transação curta seleciona até a capacidade livre com `FOR UPDATE SKIP LOCKED`, ordenada por `run_at`, criação e UUID, marca `PROCESSING`, incrementa `attempts`, grava `locked_by`, token UUID novo e datas de lease com `clock_timestamp()`. O commit ocorre antes de executar o handler.
+Uma transação curta seleciona até a capacidade livre com `FOR UPDATE SKIP LOCKED`, prioriza no máximo o único job Google do estabelecimento sobre o backlog e ordena os demais por `run_at`, criação e UUID. Marca `PROCESSING`, incrementa `attempts`, grava `locked_by`, token UUID novo e datas de lease com `clock_timestamp()`. O commit ocorre antes de executar o handler; uma tarefa Google lenta ocupa uma vaga, deixando as demais disponíveis para e-mail.
 
 Cada conclusão, falha e renovação confere estado, worker, token e `locked_until > clock_timestamp()`. `locked_by` é diagnóstico; o token prova a propriedade da reserva. Renovação ocorre a cada 30s para um lease inicial de 120s. Perder ou não conseguir confirmar a renovação sinaliza cancelamento ao handler. Um efeito externo já iniciado talvez não possa ser cancelado; seu resultado exige idempotência ou reconciliação do próprio provedor.
 
@@ -74,7 +75,7 @@ O heartbeat em `/tmp/golden-contadores-worker-health.json` registra `running`, `
 
 ## Configurações do worker
 
-As variáveis são lidas em `src/config/worker-env.ts`; apenas `WORKER_DATABASE_URL` é segredo.
+As variáveis são validadas por Zod em `src/config/worker-env.ts`, `src/config/email-env.ts` e `src/config/google-reviews-env.ts`. Banco, OAuth Google e provedores de e-mail são segredos que pertencem somente ao worker.
 
 | Variável | Default | Limites |
 | --- | ---: | --- |
@@ -86,6 +87,19 @@ As variáveis são lidas em `src/config/worker-env.ts`; apenas `WORKER_DATABASE_
 | `WORKER_RETRY_BASE_DELAY_MS` | `15000` | 100–900000 |
 | `WORKER_RETRY_MAX_DELAY_MS` | `900000` | entre o base e 900000 |
 | `WORKER_SHUTDOWN_TIMEOUT_MS` | `30000` | 1000–300000 |
+
+| Variável Google | Default | Limites / destino |
+| --- | ---: | --- |
+| `GOOGLE_REVIEWS_SYNC_ENABLED` | `false` | `true` ou `false`; ativação operacional no worker |
+| `GOOGLE_REVIEWS_SYNC_INTERVAL_HOURS` | `24` | 6–168 horas |
+| `GOOGLE_REVIEWS_TARGET_COUNT` | `24` | 1–24; máximo original preservado |
+| `GOOGLE_BUSINESS_ACCOUNT_ID` / `NAME` | vazio | identificador já usado pela integração |
+| `GOOGLE_BUSINESS_LOCATION_ID` / `NAME` | vazio | identificador já usado pela integração |
+| `GOOGLE_BUSINESS_CLIENT_ID` | vazio | somente worker |
+| `GOOGLE_BUSINESS_CLIENT_SECRET` | vazio | somente worker |
+| `GOOGLE_BUSINESS_REFRESH_TOKEN` | vazio | somente worker; scope autorizado existente `business.manage` |
+
+`GOOGLE_*` não é lido no site ou no serviço one-shot de migrations. Em ambientes locais e testes, mantenha a sincronização desligada e não configure credenciais. Alterar o intervalo não cria chamadas imediatas; o valor passa a valer no próximo sucesso ou ciclo agendado.
 
 `max_attempts` e o tipo persistem a política usada na criação. `WORKER_MAX_ATTEMPTS` atua como limite operacional adicional; configure o mesmo valor em todas as instâncias.
 
@@ -99,7 +113,7 @@ Os scripts SQL são deliberadamente separados das migrations:
 4. Execute `scripts/sql/03-production-permissions-after-migrations.sql` conectado como `website_migrator`.
 5. Revise `scripts/sql/04-production-permissions-after-check.sql` e `scripts/sql/05-production-isolation-audit.sql` como administrador.
 
-`website_web` insere as colunas necessárias em contato e tarefa e lê as colunas mínimas para reservar e confirmar a chave idempotente e os buckets de rate limit. Não administra entregas, tentativas, cotas ou estado dos provedores. `website_worker` lê somente as colunas necessárias de `contact_requests` para montar a notificação e administra as estruturas de job/e-mail; não altera nem exclui contatos, não administra a proteção contra abuso, não insere ou exclui tarefas, não acessa `_prisma_migrations` e não administra schema/roles. `website_migrator` é owner dos objetos da migration, sem `SUPERUSER`, `CREATEDB`, `CREATEROLE` ou `BYPASSRLS`.
+`website_web` insere as colunas necessárias em contato e tarefa e lê as colunas mínimas para reservar e confirmar a chave idempotente e os buckets de rate limit. Para reviews, recebe somente `SELECT` das cinco colunas públicas de `google_reviews_snapshots`; não vê nem altera `google_reviews_schedules`, jobs, credenciais, cotas ou metadados do ciclo. O trigger impede que a role web crie `GOOGLE_REVIEWS_SYNC`. `website_worker` lê somente as colunas necessárias de `contact_requests` para montar a notificação, processa jobs e recebe `SELECT/INSERT/UPDATE/DELETE` no snapshot e `SELECT/INSERT/UPDATE` no agendamento; o trigger impede inserir jobs de notificação. Não altera nem exclui contatos, não administra a proteção contra abuso, não exclui tarefas, não acessa `_prisma_migrations` e não administra schema/roles. `website_migrator` é owner dos objetos da migration, sem `SUPERUSER`, `CREATEDB`, `CREATEROLE` ou `BYPASSRLS`.
 
 PostgreSQL não tem privilégio `DENY`: confira privilégios herdados de `PUBLIC` e memberships antes de concluir o isolamento. Os scripts não foram executados na infraestrutura de produção.
 
@@ -111,30 +125,32 @@ Serviços e targets:
 
 - `golden-contadores-site`: `Dockerfile` target `runner`, recebe apenas `DATABASE_URL`;
 - `golden-contadores-migrations`: target `migrations`, serviço one-shot com apenas `MIGRATION_DATABASE_URL`;
-- `golden-contadores-worker`: target `worker`, perfil Compose `worker`, recebe apenas `WORKER_DATABASE_URL` e opções `WORKER_*`;
-- `golden-contadores-reviews-sync`: permanece como está e mantém suas credenciais Google isoladas.
+- `golden-contadores-worker`: target `worker`, perfil Compose `worker`, recebe `WORKER_DATABASE_URL`, `WORKER_*`, credenciais Brevo/Resend e, quando operacionalmente habilitado, credenciais Google;
+- PostgreSQL existente: não recriar banco, roles, senhas ou volumes.
 
 Sequência de deploy:
 
-1. Revise a migration aditiva e os resultados administrativos anteriores.
-2. Execute o serviço one-shot de migrations: `docker compose --profile migrations run --build --rm golden-contadores-migrations`.
-3. Aplique o script `03` e confira os scripts `04`/`05`.
-4. Inicie o site: `docker compose up -d --build golden-contadores-site golden-contadores-reviews-sync`.
-5. Inicie o worker depois do schema e das permissões: `docker compose --profile worker up -d --build golden-contadores-worker`.
-6. Verifique containers e healthcheck com `docker compose ps` e `docker compose --profile worker logs --tail=100 golden-contadores-worker`. O worker não publica portas.
+1. No Coolify, pare o sincronizador antigo antes de atualizar a definição Compose; confirme que nenhuma réplica antiga continua ativa. Preserve `google_reviews_data` e o snapshot antigo durante a janela de rollback. O novo deploy não importa esse arquivo.
+2. Revise as migrations aditivas e os resultados administrativos anteriores.
+3. Execute o serviço one-shot de migrations: `docker compose --profile migrations run --build --rm golden-contadores-migrations`.
+4. Aplique `scripts/sql/03-production-permissions-after-migrations.sql` como `website_migrator` e confira `04`/`05` como administrador autorizado.
+5. Configure `DATABASE_URL` somente no site, `MIGRATION_DATABASE_URL` somente no one-shot e `WORKER_DATABASE_URL` somente no worker. Configure `GOOGLE_*`, `BREVO_API_KEY` e `RESEND_API_KEY` apenas no ambiente do worker; o Compose mantém os dois canais desativados por padrão.
+6. Implante o site e o worker com `GOOGLE_REVIEWS_SYNC_ENABLED=false`. Confirme healthcheck, serviço único de worker, permissões e leituras do endpoint sem cache; a home permanece pré-renderizada e sem dependência do banco.
+7. Quando a ativação operacional estiver autorizada, habilite `GOOGLE_REVIEWS_SYNC_ENABLED=true` no worker e mantenha `GOOGLE_REVIEWS_SYNC_INTERVAL_HOURS=24`. Sem cache válido, ocorre uma sincronização inicial; depois o schedule persistido executa a cada 24h. Não faça a primeira sincronização por visitante nem importe JSON automaticamente.
+8. Confira containers e healthcheck com `docker compose ps` e `docker compose --profile worker logs --tail=100 golden-contadores-worker`. O worker não publica portas.
 
-O worker também recebe `EMAIL_*`, `BREVO_API_KEY` e `RESEND_API_KEY`; essas variáveis não pertencem ao site, migrations ou sincronizador. Os limites, a chave de ativação pública sem segredo e a preparação de DNS estão em [email-delivery.md](email-delivery.md).
+O worker também recebe `EMAIL_*`, `BREVO_API_KEY` e `RESEND_API_KEY`; essas variáveis não pertencem ao site ou migrations. Os limites, a chave de ativação pública sem segredo e a preparação de DNS estão em [email-delivery.md](email-delivery.md).
 
 Configure cada URL somente no serviço correspondente; não compartilhe URL ou senha entre web, worker e migrations. Não coloque URLs de conexão em argumentos de build, `NEXT_PUBLIC_*`, imagens ou logs. Coolify não é alterado por esta etapa.
 
-Para rollback de aplicação, pare o worker e retorne a imagem web anterior. A migration é aditiva: preserve banco, objetos e tarefas; não use reset, `db push` ou exclusão de schema. Tarefas pendentes permanecem para a próxima versão compatível.
+Para rollback, desabilite a rotina Google e pare todas as instâncias do worker novo antes de voltar à imagem anterior. Se a versão anterior for reativada, use somente o sincronizador de arquivo antigo; nunca deixe os dois ativos ao mesmo tempo. Não copie automaticamente o snapshot PostgreSQL para JSON. Preserve o volume Docker antigo, as novas tabelas, o banco e as tarefas; não use reset, `db push`, `down --volumes` ou exclusão de schema. A migration é aditiva e a home antiga continuará usando seu estado vazio se não houver arquivo válido.
 
 ## Diagnóstico e manutenção
 
-Execute `scripts/sql/jobs-queue-readonly.sql` como identidade administrativa autorizada. As consultas mostram estado, idade, tentativas e códigos sanitizados, sem payload, chave de idempotência ou contato. O worker registra reservas, conclusão, retry, falha, expiração, perda de lease e reconexão, sem dados pessoais ou URLs.
+Execute `scripts/sql/jobs-queue-readonly.sql` e `scripts/sql/google-reviews-readonly.sql` como identidade administrativa autorizada. As consultas mostram estado, datas, tentativas e códigos sanitizados, sem payload, chave de idempotência, textos de reviews, autores, tokens ou URLs. O worker registra reservas, conclusão, retry, falha, expiração, perda de lease, snapshot atualizado, limpeza e próxima execução sem conteúdo pessoal ou resposta externa.
 
-Não há limpeza automática, retenção aprovada ou reprocessamento administrativo. Manter um `COMPLETED`/`FAILED` preserva deduplicação. Excluir um job remove essa proteção e a FK também impede excluir seu contato enquanto o registro existir. Defina retenção e procedimento coordenado antes de qualquer limpeza futura.
+Jobs Google terminais podem permanecer para auditoria operacional e não contêm conteúdo de avaliação. O snapshot é uma única linha temporária com retenção de até 30 dias e é limpo pelo worker; o endpoint verifica `expires_at` independentemente da limpeza. A tabela UNLOGGED é um cache descartável: o schedule e a fila continuam duráveis e o worker repõe o cache quando estiver ausente.
 
 ## Próxima etapa
 
-A Etapa 05 conectou o formulário ao backend HTTP com idempotência da submissão, Turnstile, rate limit, validação de origem, limites de corpo e estados acessíveis. A Etapa 06 adicionou entrega persistente com Brevo e fallback controlado para Resend; a ativação pública ainda requer aprovação de privacidade e operação explícita. A próxima etapa é persistência/sincronização de avaliações dentro das políticas oficiais do Google.
+A Etapa 05 conectou o formulário ao backend HTTP com idempotência da submissão, Turnstile, rate limit, validação de origem, limites de corpo e estados acessíveis. A Etapa 06 adicionou entrega persistente com Brevo e fallback controlado para Resend; a ativação pública do formulário ainda requer aprovação de privacidade e operação explícita. A Etapa 07 unifica essa entrega com a sincronização GBP existente; a ressalva contratual continua em [google-reviews.md](google-reviews.md) e não é resolvida pela alteração de armazenamento.

@@ -111,7 +111,7 @@ Configure somente no runtime do serviço web no Coolify:
 | `CONTACT_IDEMPOTENCY_SECRET` | HMAC do fingerprint e chave de Siteverify; 32 bytes ou mais |
 | `CONTACT_IDEMPOTENCY_PREVIOUS_SECRET` | Opcional durante rotação, mantido por sete dias |
 
-Não configure essas variáveis nos serviços worker, sincronizador ou migrations, nem como `NEXT_PUBLIC_*`, Docker build args ou secrets de imagem. O Compose só entrega esses valores ao container web. `DATABASE_URL`, `WORKER_DATABASE_URL` e `MIGRATION_DATABASE_URL` continuam exclusivos de seus respectivos processos.
+Não configure essas variáveis nos serviços worker ou migrations, nem como `NEXT_PUBLIC_*`, Docker build args ou secrets de imagem. O Compose só entrega esses valores ao container web. `DATABASE_URL`, `WORKER_DATABASE_URL` e `MIGRATION_DATABASE_URL` continuam exclusivos de seus respectivos processos.
 
 Ordem administrativa recomendada para staging:
 

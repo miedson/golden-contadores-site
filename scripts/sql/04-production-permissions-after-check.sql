@@ -43,8 +43,25 @@ JOIN pg_namespace AS n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public'
   AND c.relname IN ('contact_requests', 'jobs', 'contact_request_submissions', 'contact_rate_limit_buckets',
                     'email_deliveries', 'email_delivery_attempts', 'email_quota_reservations',
-                    'email_provider_state', '_prisma_migrations')
+                    'email_provider_state', 'google_reviews_snapshots', 'google_reviews_schedules',
+                    '_prisma_migrations')
 ORDER BY c.relname;
+
+SELECT
+  role_name,
+  has_table_privilege(role_name, 'public.google_reviews_snapshots', 'SELECT') AS snapshot_table_select,
+  has_table_privilege(role_name, 'public.google_reviews_snapshots', 'INSERT') AS snapshot_table_insert,
+  has_table_privilege(role_name, 'public.google_reviews_snapshots', 'UPDATE') AS snapshot_table_update,
+  has_table_privilege(role_name, 'public.google_reviews_snapshots', 'DELETE') AS snapshot_table_delete,
+  has_column_privilege(role_name, 'public.google_reviews_snapshots', 'snapshot', 'SELECT') AS snapshot_content_select,
+  has_column_privilege(role_name, 'public.google_reviews_snapshots', 'snapshot', 'UPDATE') AS snapshot_content_update,
+  has_table_privilege(role_name, 'public.google_reviews_schedules', 'SELECT') AS schedule_table_select,
+  has_table_privilege(role_name, 'public.google_reviews_schedules', 'INSERT') AS schedule_table_insert,
+  has_table_privilege(role_name, 'public.google_reviews_schedules', 'UPDATE') AS schedule_table_update,
+  has_table_privilege(role_name, 'public.google_reviews_schedules', 'DELETE') AS schedule_table_delete,
+  has_column_privilege(role_name, 'public.jobs', 'job_type', 'INSERT') AS jobs_job_type_column_insert
+FROM unnest(ARRAY['website_migrator', 'website_web', 'website_worker']) AS role_name
+ORDER BY role_name;
 
 SELECT
   grantee,
@@ -56,7 +73,7 @@ FROM information_schema.column_privileges
 WHERE table_schema = 'public'
   AND table_name IN ('contact_requests', 'jobs', 'contact_request_submissions', 'contact_rate_limit_buckets',
                      'email_deliveries', 'email_delivery_attempts', 'email_quota_reservations',
-                     'email_provider_state')
+                     'email_provider_state', 'google_reviews_snapshots', 'google_reviews_schedules')
   AND grantee IN ('PUBLIC', 'website_web', 'website_worker')
 ORDER BY grantee, column_name, privilege_type;
 

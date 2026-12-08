@@ -1,15 +1,20 @@
 import { z } from "zod";
 
-export const jobTypes = ["CONTACT_NOTIFICATION"] as const;
+export const jobTypes = ["CONTACT_NOTIFICATION", "GOOGLE_REVIEWS_SYNC"] as const;
 export type JobType = (typeof jobTypes)[number];
 
 export const jobPayloadSchemas = {
   CONTACT_NOTIFICATION: z.object({
     contactRequestId: z.string().uuid()
+  }).strict(),
+  GOOGLE_REVIEWS_SYNC: z.object({
+    establishmentKey: z.literal("golden-contadores"),
+    cycleId: z.string().uuid()
   }).strict()
 } as const;
 
 export type ContactNotificationPayload = z.output<typeof jobPayloadSchemas.CONTACT_NOTIFICATION>;
+export type GoogleReviewsSyncPayload = z.output<typeof jobPayloadSchemas.GOOGLE_REVIEWS_SYNC>;
 
 export type JobFailureKind = "transient" | "permanent" | "indeterminate";
 export type JobFailureCode =
@@ -78,7 +83,7 @@ export type JobHandlerContext = {
 };
 
 export type JobHandlerResult =
-  | { kind: "deferred"; runAt: Date; code: "WAITING_EMAIL_QUOTA" | "EMAIL_CHANNEL_DISABLED" | "EMAIL_PROVIDER_UNAVAILABLE" | "EMAIL_RECONCILIATION_REQUIRED" }
+  | { kind: "deferred"; runAt: Date; code: "WAITING_EMAIL_QUOTA" | "EMAIL_CHANNEL_DISABLED" | "EMAIL_PROVIDER_UNAVAILABLE" | "EMAIL_RECONCILIATION_REQUIRED" | "GOOGLE_RETRY" }
   | { kind: "complete" };
 
 export type JobHandler<Payload = unknown> = (
@@ -107,6 +112,16 @@ export const jobRegistry: JobRegistry = {
     enabled: false,
     maxAttempts: 5,
     timeoutMs: 60_000,
+    idempotency: "type-and-canonical-payload",
+    classifyError: classifyJobFailure
+  },
+  GOOGLE_REVIEWS_SYNC: {
+    type: "GOOGLE_REVIEWS_SYNC",
+    payloadSchema: jobPayloadSchemas.GOOGLE_REVIEWS_SYNC,
+    handler: null,
+    enabled: false,
+    maxAttempts: 5,
+    timeoutMs: 8 * 60_000,
     idempotency: "type-and-canonical-payload",
     classifyError: classifyJobFailure
   }

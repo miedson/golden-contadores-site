@@ -40,6 +40,41 @@ GRANT SELECT ON TABLE public.jobs TO website_worker;
 GRANT UPDATE (status, attempts, run_at, locked_at, locked_until, locked_by, lock_token,
               last_error_code, last_error_message, updated_at, completed_at, failed_at)
   ON TABLE public.jobs TO website_worker;
+GRANT INSERT (job_type, status, payload, contact_request_id, idempotency_key,
+              max_attempts, run_at, created_at, updated_at)
+  ON TABLE public.jobs TO website_worker;
+
+REVOKE ALL ON TABLE public.google_reviews_snapshots
+  FROM PUBLIC, website_web, website_worker;
+REVOKE SELECT (establishment_key, snapshot, fetched_at, expires_at, format_version),
+       INSERT (establishment_key, snapshot, fetched_at, expires_at, format_version),
+       UPDATE (establishment_key, snapshot, fetched_at, expires_at, format_version)
+  ON TABLE public.google_reviews_snapshots
+  FROM PUBLIC, website_web, website_worker;
+REVOKE DELETE ON TABLE public.google_reviews_snapshots
+  FROM PUBLIC, website_web, website_worker;
+GRANT SELECT (establishment_key, snapshot, fetched_at, expires_at, format_version)
+  ON TABLE public.google_reviews_snapshots TO website_web;
+GRANT SELECT, INSERT, UPDATE, DELETE
+  ON TABLE public.google_reviews_snapshots TO website_worker;
+
+REVOKE ALL ON TABLE public.google_reviews_schedules
+  FROM PUBLIC, website_web, website_worker;
+REVOKE SELECT (establishment_key, enabled, interval_hours, state, next_run_at, next_attempt_at,
+               current_cycle_id, active_job_lock_token, attempts_in_cycle, consecutive_failures,
+               last_attempt_at, last_success_at, last_error_code, updated_at),
+       INSERT (establishment_key, enabled, interval_hours, state, next_run_at, next_attempt_at,
+               current_cycle_id, active_job_lock_token, attempts_in_cycle, consecutive_failures,
+               last_attempt_at, last_success_at, last_error_code, updated_at),
+       UPDATE (establishment_key, enabled, interval_hours, state, next_run_at, next_attempt_at,
+               current_cycle_id, active_job_lock_token, attempts_in_cycle, consecutive_failures,
+               last_attempt_at, last_success_at, last_error_code, updated_at)
+  ON TABLE public.google_reviews_schedules
+  FROM PUBLIC, website_web, website_worker;
+REVOKE DELETE ON TABLE public.google_reviews_schedules
+  FROM PUBLIC, website_web, website_worker;
+GRANT SELECT, INSERT, UPDATE
+  ON TABLE public.google_reviews_schedules TO website_worker;
 
 REVOKE ALL ON TABLE public.email_deliveries, public.email_delivery_attempts,
   public.email_quota_reservations, public.email_provider_state

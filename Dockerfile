@@ -54,22 +54,6 @@ COPY packages/database-migrations/package.json ./packages/database-migrations/pa
 COPY packages/job-worker/package.json ./packages/job-worker/package.json
 RUN pnpm --filter=@golden-contadores/job-worker deploy /worker-runtime --prod --no-optional
 
-FROM base AS reviews-sync-deps
-WORKDIR /app/packages/reviews-sync
-COPY packages/reviews-sync/package.json ./package.json
-COPY packages/reviews-sync/pnpm-lock.yaml ./pnpm-lock.yaml
-RUN pnpm install --prod --frozen-lockfile
-
-FROM runtime-base AS reviews-sync
-WORKDIR /app/packages/reviews-sync
-ENV NODE_ENV=production
-ENV GOOGLE_REVIEWS_FILE_PATH=/app/runtime-data/google-reviews.json
-COPY --from=reviews-sync-deps --chown=node:node /app/packages/reviews-sync/node_modules ./node_modules
-COPY --chown=node:node scripts/ensure-google-reviews-file.mjs /app/scripts/ensure-google-reviews-file.mjs
-COPY --chown=node:node google-reviews.ts /app/google-reviews.ts
-RUN mkdir -p /app/runtime-data && chown -R node:node /app
-USER node
-
 FROM runtime-base AS migrations
 WORKDIR /app
 ENV NODE_ENV=production
@@ -95,11 +79,9 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
-ENV GOOGLE_REVIEWS_FILE_PATH=/app/runtime-data/google-reviews.json
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/public ./public
-RUN mkdir -p /app/runtime-data && chown node:node /app/runtime-data
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD ["node", "-e", "const host = process.env.HOSTNAME === '0.0.0.0' ? '127.0.0.1' : process.env.HOSTNAME; fetch('http://' + host + ':' + (process.env.PORT || '3000') + '/').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]

@@ -1,11 +1,17 @@
 import type { PrismaClient } from "../generated/prisma/client";
 import type { EmailEnvironment } from "../config/email-env";
+import type { GoogleReviewsEnvironment } from "../config/google-reviews-env";
 import { createContactNotificationHandler } from "../modules/email/contact-notification-handler";
 import { createBrevoAdapter, createResendAdapter } from "../modules/email/providers";
-import { JobExecutionError, jobRegistry, type ContactNotificationPayload, type JobRegistry } from "../modules/jobs/job-contract";
+import { createGoogleReviewsSyncHandler } from "../modules/google-reviews/google-reviews-worker";
+import { JobExecutionError, jobRegistry, type ContactNotificationPayload, type GoogleReviewsSyncPayload, type JobRegistry } from "../modules/jobs/job-contract";
 import { workerLog } from "./logger";
 
-export function createWorkerJobRegistry(prisma: PrismaClient, email: EmailEnvironment): JobRegistry {
+export function createWorkerJobRegistry(
+  prisma: PrismaClient,
+  email: EmailEnvironment,
+  google: GoogleReviewsEnvironment = { enabled: false, intervalHours: 24 }
+): JobRegistry {
   if (email.enabled) {
     for (const provider of email.providerConfigurationIssues) {
       workerLog("error", "email_provider_configuration_invalid", {
@@ -30,6 +36,7 @@ export function createWorkerJobRegistry(prisma: PrismaClient, email: EmailEnviro
       }
     : null;
   const handleContactNotification = createContactNotificationHandler({ prisma, config: email, providers });
+  const handleGoogleReviewsSync = createGoogleReviewsSyncHandler({ prisma, config: google });
 
   return {
     ...jobRegistry,
@@ -44,6 +51,13 @@ export function createWorkerJobRegistry(prisma: PrismaClient, email: EmailEnviro
           throw new JobExecutionError("transient", "TRANSIENT_FAILURE");
         }
       }
+    },
+    GOOGLE_REVIEWS_SYNC: {
+      ...jobRegistry.GOOGLE_REVIEWS_SYNC,
+      enabled: google.enabled,
+      handler: handleGoogleReviewsSync
+        ? async (payload, context) => handleGoogleReviewsSync(payload as GoogleReviewsSyncPayload, context)
+        : null
     }
   };
 }

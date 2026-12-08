@@ -1,6 +1,6 @@
 import "server-only";
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
+import { z } from "zod";
+import { getPrismaClient } from "@/src/database/prisma";
 
 export type PublicGoogleReview = {
   id: string;
@@ -17,126 +17,71 @@ export type PublicGoogleReviewsSnapshot = {
   reviews: PublicGoogleReview[];
 };
 
-const projectRoot = process.cwd();
-const runtimeFilePath = path.resolve(
-  /* turbopackIgnore: true */
-  projectRoot,
-  process.env.GOOGLE_REVIEWS_FILE_PATH || "data/google-reviews.json"
-);
-const MAX_GOOGLE_CONTENT_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const snapshotSchema = z.object({
+  rating: z.number().finite().min(0).max(5).nullable(),
+  userRatingsTotal: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable(),
+  reviews: z.array(z.object({
+    authorName: z.string(),
+    profilePhotoUrl: z.string().url().optional(),
+    rating: z.number().int().min(1).max(5).nullable(),
+    relativePublishTimeDescription: z.string(),
+    text: z.string()
+  }).strict()).max(24)
+}).strict();
 
-function readJsonFile<T>(filePath: string) {
-  if (!existsSync(filePath)) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(readFileSync(filePath, "utf8")) as T;
-  } catch {
-    return null;
-  }
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
-function validAverageRating(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 5
-    ? value
-    : null;
-}
-
-function validReviewCount(value: unknown): number | null {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
-    ? value
-    : null;
-}
-
-function validIndividualRating(value: unknown): number | null {
-  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 5
-    ? value
-    : null;
-}
-
-/**
- * Returns only a fresh, public subset of the worker snapshot.
- */
-function validGoogleProfilePhotoUrl(value: unknown): string | undefined {
-  if (typeof value !== "string" || !value.trim()) return undefined;
-
+function validGoogleProfilePhotoUrl(value: string | undefined) {
+  if (!value) return undefined;
   try {
     const url = new URL(value);
-    const isGoogleUserContentHost = url.hostname.toLowerCase().endsWith(".googleusercontent.com");
-
     if (
       url.protocol !== "https:" ||
       url.port ||
       url.username ||
       url.password ||
-      !isGoogleUserContentHost
+      !url.hostname.toLowerCase().endsWith(".googleusercontent.com")
     ) {
       return undefined;
     }
-
     return url.toString();
   } catch {
     return undefined;
   }
 }
 
-export async function getFreshGoogleReviewsSnapshot(): Promise<PublicGoogleReviewsSnapshot | null> {
-  const payload = readJsonFile<Record<string, unknown>>(runtimeFilePath);
+/** Returns only a fresh, validated public subset of the temporary worker snapshot. */
+export async function getFreshGoogleReviewsSnapshot(input: {
+  client?: ReturnType<typeof getPrismaClient>;
+  now?: Date;
+} = {}): Promise<PublicGoogleReviewsSnapshot | null> {
+  try {
+    const now = input.now ?? new Date();
+    const snapshot = await (input.client ?? getPrismaClient()).googleReviewsSnapshot.findUnique({
+      where: { establishmentKey: "golden-contadores" }
+    });
+    if (!snapshot || snapshot.formatVersion !== 1 || snapshot.expiresAt.getTime() <= now.getTime()) return null;
+    const age = now.getTime() - snapshot.fetchedAt.getTime();
+    if (age < -5 * 60 * 1_000 || age >= 30 * 24 * 60 * 60 * 1_000) return null;
 
-  if (
-    !payload ||
-    payload.source !== "google-business-profile-api" ||
-    typeof payload.placeName !== "string" ||
-    !payload.placeName.trim() ||
-    typeof payload.fetchedAt !== "string" ||
-    !Array.isArray(payload.reviews)
-  ) {
+    const parsed = snapshotSchema.safeParse(snapshot.snapshot);
+    if (!parsed.success) return null;
+
+    return {
+      rating: parsed.data.rating,
+      userRatingsTotal: parsed.data.userRatingsTotal,
+      reviews: parsed.data.reviews.map((review, index) => {
+        const profilePhotoUrl = validGoogleProfilePhotoUrl(review.profilePhotoUrl);
+        return {
+          id: `google-review-${index}`,
+          authorName: review.authorName,
+          rating: review.rating,
+          relativePublishTimeDescription: review.relativePublishTimeDescription,
+          text: review.text,
+          ...(profilePhotoUrl ? { profilePhotoUrl } : {})
+        };
+      })
+    };
+  } catch {
+    // The institutional home and empty-state endpoint remain available during a database outage.
     return null;
   }
-
-  const fetchedAt = Date.parse(payload.fetchedAt);
-  const age = Date.now() - fetchedAt;
-  if (!Number.isFinite(fetchedAt) || age < -5 * 60 * 1000 || age >= MAX_GOOGLE_CONTENT_AGE_MS) {
-    return null;
-  }
-
-  const reviews: PublicGoogleReview[] = payload.reviews.flatMap((value, index) => {
-    if (!isObject(value)) return [];
-
-    const text = typeof value.text === "string" ? value.text : "";
-    const sourceName = typeof value.authorName === "string" ? value.authorName : "";
-    const authorName = sourceName === "Cliente Google" ? "" : sourceName;
-    const relativePublishTimeDescription =
-      typeof value.relativePublishTimeDescription === "string"
-        ? value.relativePublishTimeDescription
-        : "";
-    const rating = validIndividualRating(value.rating);
-    const profilePhotoUrl = authorName ? validGoogleProfilePhotoUrl(value.profilePhotoUrl) : undefined;
-
-    if (!text.trim() && !authorName && rating === null && !relativePublishTimeDescription) {
-      return [];
-    }
-
-    return [{
-      id: "google-review-" + index,
-      authorName,
-      rating,
-      relativePublishTimeDescription,
-      text,
-      ...(profilePhotoUrl ? { profilePhotoUrl } : {})
-    }];
-  });
-
-  const rating = validAverageRating(payload.rating);
-  const userRatingsTotal = validReviewCount(payload.userRatingsTotal);
-  if (rating === null && userRatingsTotal === null && reviews.length === 0) {
-    return null;
-  }
-
-  return { rating, userRatingsTotal, reviews };
 }

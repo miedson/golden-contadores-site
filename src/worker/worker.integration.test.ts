@@ -65,6 +65,11 @@ function registryFor(handler: JobHandler<unknown>, timeoutMs = 5_000): JobRegist
       enabled: true,
       handler,
       timeoutMs
+    },
+    GOOGLE_REVIEWS_SYNC: {
+      ...jobRegistry.GOOGLE_REVIEWS_SYNC,
+      enabled: false,
+      handler: null
     }
   };
 }
@@ -182,9 +187,11 @@ test("LISTEN, startup scan, NOTIFY and periodic polling all use persisted task d
 
     const pollEnqueuedAt = performance.now();
     const polledTask = await createTask(contactIds, jobIds); // Admin insert emits no NOTIFY.
+    const polledContactRequestId = polledTask.contactRequestId;
+    assert.ok(polledContactRequestId);
     await waitFor(async () => (await admin.job.findUnique({ where: { id: polledTask.id } }))?.status === "COMPLETED");
-    assert.ok(seenContactIds.includes(polledTask.contactRequestId));
-    const pollLatencyMs = handlerStartedAt.get(polledTask.contactRequestId)! - pollEnqueuedAt;
+    assert.ok(seenContactIds.includes(polledContactRequestId));
+    const pollLatencyMs = handlerStartedAt.get(polledContactRequestId)! - pollEnqueuedAt;
     assert.ok(pollLatencyMs >= 0 && pollLatencyMs < 1_000);
     console.info(JSON.stringify({ event: "queue_latency_measurement", mechanism: "polling", milliseconds: Math.round(pollLatencyMs * 100) / 100 }));
 

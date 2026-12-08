@@ -30,6 +30,7 @@ export class JobScheduler {
     config: WorkerEnvironment;
     workerId: string;
     health: WorkerHealth;
+    beforeSearch?: () => Promise<void>;
     execute: (job: ClaimedJob) => ManagedJobExecution;
   }) {}
 
@@ -104,6 +105,15 @@ export class JobScheduler {
       do {
         this.searchRequested = false;
         if (this.stopping) return;
+
+        try {
+          await this.input.beforeSearch?.();
+        } catch {
+          workerLog("warn", "google_reviews_schedule_maintenance_failed", {
+            workerId: this.input.workerId,
+            code: "GOOGLE_SCHEDULE_MAINTENANCE_FAILED"
+          });
+        }
 
         const capacity = this.input.config.WORKER_CONCURRENCY - this.active.size;
         if (capacity <= 0) return;

@@ -25,50 +25,12 @@ services:
       CONTACT_RATE_LIMIT_SECRET: ${CONTACT_RATE_LIMIT_SECRET:-}
       CONTACT_IDEMPOTENCY_SECRET: ${CONTACT_IDEMPOTENCY_SECRET:-}
       CONTACT_IDEMPOTENCY_PREVIOUS_SECRET: ${CONTACT_IDEMPOTENCY_PREVIOUS_SECRET:-}
-      GOOGLE_REVIEWS_FILE_PATH: /app/runtime-data/google-reviews.json
     restart: unless-stopped
     ports:
       - "${SITE_PORT:-3006}:3000"
-    volumes:
-      - google_reviews_data:/app/runtime-data
     networks:
       - default
       - postgres-private
-
-  golden-contadores-reviews-sync:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: reviews-sync
-    environment:
-      GOOGLE_PLACE_NAME: ${GOOGLE_PLACE_NAME:-Golden Contadores}
-      GOOGLE_REVIEWS_TARGET_COUNT: ${GOOGLE_REVIEWS_TARGET_COUNT:-24}
-      GOOGLE_REVIEWS_FILE_PATH: /app/runtime-data/google-reviews.json
-      GOOGLE_BUSINESS_ACCOUNT_ID: ${GOOGLE_BUSINESS_ACCOUNT_ID}
-      GOOGLE_BUSINESS_ACCOUNT_NAME: ${GOOGLE_BUSINESS_ACCOUNT_NAME}
-      GOOGLE_BUSINESS_LOCATION_ID: ${GOOGLE_BUSINESS_LOCATION_ID}
-      GOOGLE_BUSINESS_LOCATION_NAME: ${GOOGLE_BUSINESS_LOCATION_NAME}
-      GOOGLE_BUSINESS_CLIENT_ID: ${GOOGLE_BUSINESS_CLIENT_ID}
-      GOOGLE_BUSINESS_CLIENT_SECRET: ${GOOGLE_BUSINESS_CLIENT_SECRET}
-      GOOGLE_BUSINESS_REFRESH_TOKEN: ${GOOGLE_BUSINESS_REFRESH_TOKEN}
-    command: >
-      sh -lc "node /app/scripts/ensure-google-reviews-file.mjs &&
-      while true; do
-        node --import tsx /app/google-reviews.ts;
-        status=$$?;
-        if [ $$status -eq 0 ]; then
-          sleep 86400;
-        elif [ $$status -eq 2 ]; then
-          echo '[GOOGLE_REVIEWS_SYNC_DISABLED] Reviews sync is paused because Google OAuth credentials are invalid. The site will keep using the last cached reviews file. Update GOOGLE_BUSINESS_REFRESH_TOKEN and restart golden-contadores-reviews-sync.' >&2;
-          while true; do sleep 86400; done;
-        else
-          echo 'Google reviews sync failed; retrying in 10 minutes.' >&2;
-          sleep 600;
-        fi;
-      done"
-    restart: unless-stopped
-    volumes:
-      - google_reviews_data:/app/runtime-data
 
   golden-contadores-migrations:
     profiles: ["migrations"]
@@ -112,6 +74,17 @@ services:
       EMAIL_PROVIDER_TIMEOUT_MS: ${EMAIL_PROVIDER_TIMEOUT_MS:-10000}
       EMAIL_CIRCUIT_FAILURE_THRESHOLD: ${EMAIL_CIRCUIT_FAILURE_THRESHOLD:-5}
       EMAIL_CIRCUIT_COOLDOWN_MS: ${EMAIL_CIRCUIT_COOLDOWN_MS:-300000}
+      GOOGLE_REVIEWS_SYNC_ENABLED: ${GOOGLE_REVIEWS_SYNC_ENABLED:-false}
+      GOOGLE_REVIEWS_SYNC_INTERVAL_HOURS: ${GOOGLE_REVIEWS_SYNC_INTERVAL_HOURS:-24}
+      GOOGLE_REVIEWS_TARGET_COUNT: ${GOOGLE_REVIEWS_TARGET_COUNT:-24}
+      GOOGLE_PLACE_NAME: ${GOOGLE_PLACE_NAME:-Golden Contadores}
+      GOOGLE_BUSINESS_ACCOUNT_ID: ${GOOGLE_BUSINESS_ACCOUNT_ID:-}
+      GOOGLE_BUSINESS_ACCOUNT_NAME: ${GOOGLE_BUSINESS_ACCOUNT_NAME:-}
+      GOOGLE_BUSINESS_LOCATION_ID: ${GOOGLE_BUSINESS_LOCATION_ID:-}
+      GOOGLE_BUSINESS_LOCATION_NAME: ${GOOGLE_BUSINESS_LOCATION_NAME:-}
+      GOOGLE_BUSINESS_CLIENT_ID: ${GOOGLE_BUSINESS_CLIENT_ID:-}
+      GOOGLE_BUSINESS_CLIENT_SECRET: ${GOOGLE_BUSINESS_CLIENT_SECRET:-}
+      GOOGLE_BUSINESS_REFRESH_TOKEN: ${GOOGLE_BUSINESS_REFRESH_TOKEN:-}
     init: true
     restart: unless-stopped
     stop_grace_period: 45s
@@ -146,7 +119,6 @@ services:
       - postgres-private
 
 volumes:
-  google_reviews_data:
   golden_postgres_development:
 
 networks:

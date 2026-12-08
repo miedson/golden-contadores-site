@@ -17,7 +17,7 @@
     "db:migrate:dev": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:migrate:status": "prisma migrate status",
-    "test:config": "node --conditions=react-server --import tsx --test src/config/database-env.test.ts src/config/worker-env.test.ts src/config/contact-env.test.ts",
+    "test:config": "node --conditions=react-server --import tsx --test src/config/database-env.test.ts src/config/worker-env.test.ts src/config/contact-env.test.ts src/config/google-reviews-env.test.ts",
     "test:contacts:validation": "node --conditions=react-server --import tsx --test src/modules/contacts/contact-request-schema.test.ts",
     "test:contacts:http": "node --conditions=react-server --import tsx --test src/modules/contacts/contact-http.test.ts src/modules/contacts/contact-security.test.ts src/modules/contacts/contact-turnstile.test.ts",
     "test:contacts:integration": "node --conditions=react-server --import tsx --test src/modules/contacts/contact-request-persistence.test.ts",
@@ -29,8 +29,8 @@
     "test:database:permissions": "node --conditions=react-server --import tsx --test src/database/permissions.test.ts",
     "test:email:unit": "node --conditions=react-server --import tsx --test src/config/email-env.test.ts src/modules/email/providers.test.ts src/modules/email/quota-manager.test.ts src/modules/email/contact-notification-template.test.ts",
     "test:email:integration": "node --conditions=react-server --import tsx --test src/modules/email/quota-manager.integration.test.ts",
-    "reviews:sync": "node --import tsx ./google-reviews.ts",
-    "reviews:ensure": "node ./scripts/ensure-google-reviews-file.mjs"
+    "test:google:unit": "node --conditions=react-server --import tsx --test src/modules/google-reviews/google-reviews-client.test.ts lib/google-reviews.test.ts",
+    "test:google:integration": "node --conditions=react-server --import tsx --test src/modules/google-reviews/google-reviews-worker.integration.test.ts lib/google-reviews.integration.test.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

@@ -27,8 +27,20 @@ const probeRole = "__golden_permission_probe_role";
 let permissionProbeContactId: string | undefined;
 let permissionProbeSubmissionKey: string | undefined;
 let permissionProbeRateHash: string | undefined;
+let permissionProbeGoogleJobId: string | undefined;
+let permissionProbeGoogleSnapshotKey: string | undefined;
+let permissionProbeGoogleScheduleKey: string | undefined;
 
 after(async () => {
+  if (permissionProbeGoogleJobId) {
+    await admin.$executeRaw`DELETE FROM public.jobs WHERE id = ${permissionProbeGoogleJobId}::uuid`;
+  }
+  if (permissionProbeGoogleSnapshotKey) {
+    await admin.$executeRaw`DELETE FROM public.google_reviews_snapshots WHERE establishment_key = ${permissionProbeGoogleSnapshotKey}`;
+  }
+  if (permissionProbeGoogleScheduleKey) {
+    await admin.$executeRaw`DELETE FROM public.google_reviews_schedules WHERE establishment_key = ${permissionProbeGoogleScheduleKey}`;
+  }
   if (permissionProbeSubmissionKey) {
     await admin.$executeRaw`DELETE FROM public.contact_request_submissions WHERE idempotency_key = ${permissionProbeSubmissionKey}::uuid`;
   }
@@ -85,6 +97,9 @@ test("web can create contact outbox rows but cannot process or mutate jobs", asy
   await web.$queryRaw`SELECT id FROM public.contact_requests LIMIT 1`;
   await assert.rejects(web.$queryRaw`SELECT name FROM public.contact_requests LIMIT 1`);
   await web.$queryRaw`SELECT id, status, payload FROM public.jobs LIMIT 1`;
+  await web.$queryRaw`SELECT establishment_key, snapshot, fetched_at, expires_at, format_version FROM public.google_reviews_snapshots LIMIT 1`;
+  await assert.rejects(web.$queryRaw`SELECT enabled, next_run_at FROM public.google_reviews_schedules LIMIT 1`);
+  await assert.rejects(web.$executeRaw`UPDATE public.google_reviews_snapshots SET fetched_at = fetched_at`);
   await web.$queryRaw`SELECT idempotency_key, fingerprint, status, lease_expires_at FROM public.contact_request_submissions LIMIT 1`;
   await assert.rejects(web.$queryRaw`SELECT contact_request_id FROM public.contact_request_submissions LIMIT 1`);
   await web.$queryRaw`SELECT scope, subject_hash, window_start, hit_count, expires_at FROM public.contact_rate_limit_buckets LIMIT 1`;
@@ -160,6 +175,19 @@ test("web can create contact outbox rows but cannot process or mutate jobs", asy
   await assert.rejects(web.$executeRaw`UPDATE public.jobs SET attempts = 1`);
   await assert.rejects(web.$executeRaw`UPDATE public.jobs SET locked_until = clock_timestamp()`);
   await assert.rejects(web.$executeRaw`DELETE FROM public.jobs`);
+  await assert.rejects(web.$executeRaw`
+    INSERT INTO public.jobs (job_type, payload, contact_request_id, idempotency_key, max_attempts, run_at, created_at, updated_at)
+    VALUES (
+      'GOOGLE_REVIEWS_SYNC'::public.job_type,
+      ${JSON.stringify({ establishmentKey: "golden-contadores", cycleId: randomUUID() })}::jsonb,
+      NULL,
+      ${`google-web:${randomUUID()}`},
+      5,
+      clock_timestamp(),
+      clock_timestamp(),
+      clock_timestamp()
+    )
+  `);
   await assert.rejects(web.$queryRaw`SELECT * FROM public._prisma_migrations LIMIT 1`);
   await assert.rejects(web.$executeRawUnsafe(`CREATE ROLE ${probeRole} NOLOGIN`));
 
@@ -265,6 +293,8 @@ test("worker can process jobs but cannot read contacts or administer the databas
   const [identity] = await worker.$queryRaw<Array<{ current_user: string }>>`SELECT current_user`;
   assert.equal(identity.current_user, "website_worker");
   await worker.$queryRaw`SELECT id, status, payload, locked_until FROM public.jobs LIMIT 1`;
+  await worker.$queryRaw`SELECT establishment_key, snapshot, fetched_at, expires_at, format_version FROM public.google_reviews_snapshots LIMIT 1`;
+  await worker.$queryRaw`SELECT establishment_key, enabled, interval_hours, state, next_run_at, current_cycle_id FROM public.google_reviews_schedules LIMIT 1`;
   await worker.$executeRaw`UPDATE public.jobs SET attempts = attempts WHERE false`;
   await worker.$executeRaw`UPDATE public.jobs SET locked_until = locked_until WHERE false`;
   await worker.$queryRaw`SELECT id, name, whatsapp, email, subject, message, source, service, created_at FROM public.contact_requests LIMIT 1`;
@@ -283,6 +313,65 @@ test("worker can process jobs but cannot read contacts or administer the databas
   await assert.rejects(worker.$executeRaw`UPDATE public.contact_requests SET status = status WHERE false`);
   await assert.rejects(worker.$executeRaw`UPDATE public.jobs SET idempotency_key = idempotency_key WHERE false`);
   await assert.rejects(worker.$executeRaw`DELETE FROM public.jobs`);
+  await assert.rejects(worker.$executeRaw`DELETE FROM public.google_reviews_schedules`);
+
+  permissionProbeGoogleSnapshotKey = "permission-probe-snapshot";
+  await worker.$executeRaw`
+    INSERT INTO public.google_reviews_snapshots (establishment_key, snapshot, fetched_at, expires_at, format_version)
+    VALUES (
+      ${permissionProbeGoogleSnapshotKey},
+      ${JSON.stringify({ rating: null, userRatingsTotal: 0, reviews: [] })}::jsonb,
+      clock_timestamp(),
+      clock_timestamp() + INTERVAL '1 day',
+      1
+    )
+  `;
+  await worker.$executeRaw`
+    UPDATE public.google_reviews_snapshots
+    SET snapshot = ${JSON.stringify({ rating: null, userRatingsTotal: 0, reviews: [] })}::jsonb
+    WHERE establishment_key = ${permissionProbeGoogleSnapshotKey}
+  `;
+  const publicSnapshot = await web.$queryRaw<Array<{ snapshot: unknown }>>`
+    SELECT snapshot FROM public.google_reviews_snapshots WHERE establishment_key = ${permissionProbeGoogleSnapshotKey}
+  `;
+  assert.equal(publicSnapshot.length, 1);
+
+  permissionProbeGoogleScheduleKey = "permission-probe-schedule";
+  await worker.$executeRaw`
+    INSERT INTO public.google_reviews_schedules (establishment_key, enabled, interval_hours, state, next_run_at)
+    VALUES (${permissionProbeGoogleScheduleKey}, FALSE, 24, 'DISABLED', clock_timestamp())
+  `;
+  await assert.rejects(web.$queryRaw`SELECT state FROM public.google_reviews_schedules WHERE establishment_key = ${permissionProbeGoogleScheduleKey}`);
+
+  const googleCycleId = randomUUID();
+  const googleJob = await worker.$queryRaw<Array<{ id: string }>>`
+    INSERT INTO public.jobs (job_type, payload, contact_request_id, idempotency_key, max_attempts, run_at, created_at, updated_at)
+    VALUES (
+      'GOOGLE_REVIEWS_SYNC'::public.job_type,
+      ${JSON.stringify({ establishmentKey: "golden-contadores", cycleId: googleCycleId })}::jsonb,
+      NULL,
+      ${`google-worker:${googleCycleId}`},
+      5,
+      clock_timestamp(),
+      clock_timestamp(),
+      clock_timestamp()
+    )
+    RETURNING id::text AS id
+  `;
+  permissionProbeGoogleJobId = googleJob[0]!.id;
+  await assert.rejects(worker.$executeRaw`
+    INSERT INTO public.jobs (job_type, payload, contact_request_id, idempotency_key, max_attempts, run_at, created_at, updated_at)
+    VALUES (
+      'CONTACT_NOTIFICATION'::public.job_type,
+      ${JSON.stringify({ contactRequestId: randomUUID() })}::jsonb,
+      ${randomUUID()}::uuid,
+      ${`worker-contact:${randomUUID()}`},
+      5,
+      clock_timestamp(),
+      clock_timestamp(),
+      clock_timestamp()
+    )
+  `);
   await assert.rejects(worker.$queryRaw`SELECT * FROM public._prisma_migrations LIMIT 1`);
   await assert.rejects(worker.$executeRawUnsafe(`CREATE TABLE public.${probeTable} (id integer)`));
   await assert.rejects(worker.$executeRawUnsafe(`CREATE ROLE ${probeRole} NOLOGIN`));

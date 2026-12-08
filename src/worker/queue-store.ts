@@ -5,7 +5,7 @@ export type ClaimedJob = {
   id: string;
   jobType: JobType;
   payload: unknown;
-  contactRequestId: string;
+  contactRequestId: string | null;
   attempts: number;
   maxAttempts: number;
   lockedBy: string;
@@ -101,7 +101,11 @@ export async function claimJobs(
           AND run_at <= clock_timestamp()
           AND attempts < LEAST(max_attempts, ${input.maxAttempts})
           AND ${supportedType}
-        ORDER BY run_at ASC, created_at ASC, id ASC
+        ORDER BY
+          CASE WHEN job_type = 'GOOGLE_REVIEWS_SYNC'::public.job_type THEN 0 ELSE 1 END,
+          run_at ASC,
+          created_at ASC,
+          id ASC
         FOR UPDATE SKIP LOCKED
         LIMIT ${input.capacity}
       )
@@ -210,7 +214,7 @@ export async function deferJob(
   prisma: PrismaClient,
   job: Pick<ClaimedJob, "id" | "lockedBy" | "lockToken">,
   runAt: Date,
-  code: "WAITING_EMAIL_QUOTA" | "EMAIL_CHANNEL_DISABLED" | "EMAIL_PROVIDER_UNAVAILABLE" | "EMAIL_RECONCILIATION_REQUIRED"
+  code: "WAITING_EMAIL_QUOTA" | "EMAIL_CHANNEL_DISABLED" | "EMAIL_PROVIDER_UNAVAILABLE" | "EMAIL_RECONCILIATION_REQUIRED" | "GOOGLE_RETRY"
 ) {
   const updated = await prisma.$executeRaw`
     UPDATE public.jobs

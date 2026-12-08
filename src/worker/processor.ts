@@ -104,12 +104,18 @@ export function createJobProcessor(input: {
 
     const promise = (async () => {
       const payloadResult = definition?.payloadSchema.safeParse(job.payload);
+      const payload = payloadResult?.success
+        ? payloadResult.data as { contactRequestId?: string; establishmentKey?: string }
+        : null;
+      const payloadMatchesJob = job.contactRequestId === null
+        ? job.jobType === "GOOGLE_REVIEWS_SYNC" && payload?.establishmentKey === "golden-contadores"
+        : payload?.contactRequestId === job.contactRequestId;
       if (
         !definition
         || !definition.enabled
         || !definition.handler
         || !payloadResult?.success
-        || (payloadResult.data as { contactRequestId?: string }).contactRequestId !== job.contactRequestId
+        || !payloadMatchesJob
       ) {
         await persistFailure({
           kind: "permanent",

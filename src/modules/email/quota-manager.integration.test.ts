@@ -206,7 +206,10 @@ test("450 synthetic notifications respect Brevo priority, Resend fallback, and r
         AND attempt.provider = 'BREVO'::public.email_provider
         AND delivery.contact_request_id IN (${Prisma.join(fixtures.map((item) => Prisma.sql`${item.contactId}::uuid`))})
     `);
-    const resumed = await execute(handler, fixtures[400]!);
+    const firstDeferredIndex = results.findIndex((result) => result.kind === "deferred");
+    const firstDeferredFixture = fixtures[firstDeferredIndex];
+    assert.ok(firstDeferredFixture);
+    const resumed = await execute(handler, firstDeferredFixture);
     assert.deepEqual(resumed, { kind: "complete" });
     assert.deepEqual(counts, { BREVO: 301, RESEND: 100 });
   } finally {

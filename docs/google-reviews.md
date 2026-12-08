@@ -1,0 +1,110 @@
+# Avaliações Google: integração existente e operação
+
+**Fontes oficiais consultadas:** 7 de dezembro de 2026.
+**Decisão do proprietário:** preservar a integração Google Business Profile existente para a Golden e sua apresentação no próprio site institucional. A finalidade, o estabelecimento, a API e a autenticação permanecem os mesmos. A evolução local para PostgreSQL e worker está aprovada como mudança arquitetural; ela não amplia a finalidade nem representa autorização adicional do Google.
+
+As páginas oficiais consultadas não esclarecem expressamente se a publicação pública das avaliações neste cenário é permitida. Essa ressalva permanece registrada abaixo. Ela não é uma restrição específica ao PostgreSQL e não foi transformada em bloqueio genérico à implementação técnica. Nenhuma credencial real foi lida e nenhuma chamada real ao Google foi feita durante esta etapa; testes usam respostas simuladas.
+
+## Integração preservada
+
+- API: Google Business Profile API v4, `accounts.locations.reviews.list`, em `https://mybusiness.googleapis.com/v4/{account}/locations/{location}/reviews`.
+- Autenticação: OAuth 2.0 com o refresh token existente e scope `https://www.googleapis.com/auth/business.manage`. Não usa API key. Esta etapa não gera tokens nem altera o método de autenticação.
+- Estabelecimento: conta/localização configuradas pelos nomes ou IDs existentes em `GOOGLE_BUSINESS_ACCOUNT_NAME`/`ID` e `GOOGLE_BUSINESS_LOCATION_NAME`/`ID`. Nenhum identificador real está versionado.
+- Consulta: até 24 reviews em uma página, `orderBy=updateTime desc`; não acompanha `nextPageToken` e não acrescenta chamadas por visitante.
+- Conta e local: os nomes de recurso ou IDs existentes são obrigatórios quando a rotina está habilitada. O worker não descobre contas nem locais chamando outras APIs; a integração usa OAuth e o endpoint GBP v4 `reviews.list`.
+- Frequência: uma sincronização a cada 24 horas após sucesso. Configuração controlada de 6–168 horas; não altera o padrão.
+- Atributos do site: `GET /api/reviews`, carregamento sob demanda ao aproximar a seção da viewport, `Cache-Control: private, no-store`, atribuição Google e estado vazio sem nota/contagem fictícia.
+
+Não se usa Places API, scraping, widget de terceiros ou outro estabelecimento. O mecanismo de OAuth e a finalidade não foram ampliados.
+
+## Investigação oficial mantida
+
+| Fonte | Resultado registrado na consulta de 07/12/2026 |
+| --- | --- |
+| [Políticas das Business Profile APIs](https://developers.google.com/my-business/content/policies?hl=en) | Uso descrito para criar, administrar e reportar listings próprios ou autorizados; conteúdo temporário limitado a até 30 dias, armazenado com segurança, sem manipulação/agregação e para melhorar o projeto; manter atribuição fornecida pelo Google e não sugerir parceria ou endosso. |
+| [Termos das Business Profile APIs](https://developers.google.com/my-business/content/terms?hl=en) e [termos de Business Profile](https://support.google.com/business/answer/9292476?hl=en) | Aplicam os termos de Business Profile, políticas de API e Google APIs Terms; os termos de Business Profile têm precedência. A pesquisa não encontrou concessão explícita para republicar reviews de usuários em um site comercial próprio. |
+| [Método `reviews.list`](https://developers.google.com/my-business/reference/rest/v4/accounts.locations.reviews/list?hl=en) e [recurso Review](https://developers.google.com/my-business/reference/rest/v4/accounts.locations.reviews?hl=en) | Lista paginada com páginas de até 50; aceita ordenação `rating`, `rating desc` e `updateTime desc`; traz reviews, média, total e token de próxima página. Reviewer pode ser anônimo; nome/foto aparecem quando não anônimo. O recurso não inclui URI de perfil do autor. |
+| [Quotas GBP](https://developers.google.com/my-business/content/limits?hl=en) | Quota zero significa que o projeto ainda não recebeu acesso e deve solicitar Basic API Access. A página informa 300 QPM para algumas APIs/categorias, mas não publica limite diário específico para este endpoint v4. |
+| [Preço GBP](https://developers.google.com/my-business/content/pricing?hl=en) | A documentação consultada informa disponibilidade sem tarifa para usuários registrados. Não publica SKU, custo por chamada, franquia paga ou exigência de billing para o endpoint usado. Não houve alteração de billing. |
+| [Google APIs Terms of Service](https://developers.google.com/terms?hl=en) | Define limites de API e prevê que uso acima deles pode depender de consentimento expresso e termos/cobranças adicionais. |
+| [Google Maps Platform Terms](https://cloud.google.com/maps-platform/terms) e [termos específicos](https://cloud.google.com/maps-platform/terms/maps-service-terms) | As condições de conteúdo Maps proíbem copiar/salvar reviews fora das exceções documentadas. Essas regras pertencem à Maps Platform e não substituem a política específica da GBP API. |
+
+A exceção de cache GBP e os limites de finalidade são regras distintas. As fontes não deixam explícito se o site comercial da Golden pode publicar o conteúdo retornado no cenário descrito. A decisão do proprietário preserva o uso atual, mas não converte essa incerteza em uma conclusão contratual. A substituição do arquivo por PostgreSQL não muda, por si só, o propósito da integração; a investigação não encontrou uma regra da GBP API que diferencie o cache temporário por meio de armazenamento JSON versus PostgreSQL. A ressalva continua documentada sem impedir a evolução técnica local solicitada.
+
+## Arquitetura atual da etapa
+
+- O worker unificado executa `GOOGLE_REVIEWS_SYNC` junto com `CONTACT_NOTIFICATION`, usando a fila persistente, `LISTEN/NOTIFY`, polling de 30s, leases, fencing tokens e graceful shutdown existentes.
+- Um schedule PostgreSQL normal mantém `enabled`, intervalo, próxima execução, último sucesso/tentativa, tentativas do ciclo e estado/código sanitizado. Jobs de reviews não referenciam contatos.
+- O estabelecimento tem no máximo um job Google pendente/em execução. O monitor enfileira um único ciclo devido; períodos perdidos são consolidados e não viram uma sequência de consultas.
+- Jobs Google recebem prioridade somente sobre o backlog para que notificações não os atrasem indefinidamente. A concorrência global continua três; uma sincronização lenta ocupa uma vaga e preserva duas para notificações.
+- Sincronização real está desligada por padrão em local/teste com `GOOGLE_REVIEWS_SYNC_ENABLED=false`. Configuração desativada não exige nem lê credenciais Google.
+- A chamada acontece somente no handler de job; `GET /api/reviews` não chama o Google, não cria job e não faz polling no navegador.
+
+### Validação, retentativas e logs
+
+O cliente usa `fetch` nativo, timeout explícito de 15s por chamada, `redirect: manual`, validação Zod da resposta e classificação de erro sem armazenar corpo externo. OAuth inválido (`invalid_grant`) é falha permanente naquele ciclo e recebe cooldown; respostas 429/5xx e falhas de rede são adiadas. `Retry-After` é respeitado; backoff local usa jitter entre 5s e 60s. O contador persistente limita o ciclo a cinco tentativas; falha persistente agenda novo ciclo após cooldown de 24h. O schedule continua ativo após sucesso ou falha.
+
+`review.comment`, `reviewer.displayName` e as notas não são reescritos, resumidos, divididos, deduplicados ou agregados. Nomes e textos são preservados como retornados; notas enumeradas são mapeadas para o número exibido. Campos de resposta do proprietário e demais dados não usados na apresentação não são armazenados. URL de foto, se existente, é mantida somente se HTTPS em `*.googleusercontent.com`; o browser requisita a imagem diretamente.
+
+Os logs são estruturados e sanitizados. Registram início, sucesso, adiamento, falha, credencial inválida, rate limit, snapshot atualizado/expirado/limpo, tentativas e próxima execução. Não registram resposta externa, comentário, nome, token, client secret, segredo de e-mail ou URL de conexão.
+
+## Cache temporário PostgreSQL
+
+`google_reviews_snapshots` é uma tabela `UNLOGGED` com uma linha por chave interna `golden-contadores`, JSONB sanitizado, `fetched_at`, `expires_at` e `format_version`. Cada sincronização válida substitui a linha inteira em uma transação curta e atômica. A chamada externa ocorre antes da transação. Resposta inválida, incompleta, timeout ou falha não substitui o snapshot anterior. Resposta válida vazia pode substituir o snapshot por `reviews: []` e contagem/média efetivamente retornadas.
+
+O cache expira 30 dias após obtenção, preservando o limite encontrado na política GBP e a validade atual do site. O endpoint compara `expires_at` e `fetched_at` antes de responder, mesmo se o worker estiver parado. O worker remove linhas vencidas após inicialização e, no máximo, uma vez por hora. Se o snapshot estiver ausente após crash/recuperação ou vencido, o próximo ciclo único recompõe o estado atual. Não há tabela individual por review, cópia histórica, importação automática de JSON nem retenção permanente.
+
+`UNLOGGED` é apropriada para um cache reconstruível: o conteúdo não entra no WAL nem é enviado a standby; após crash o cache pode ficar vazio. O schedule e os jobs são tabelas normais e continuam duráveis. Backups lógicos devem manter o schema e excluir dados desta tabela, por exemplo:
+
+```bash
+pg_dump --exclude-table-data=public.google_reviews_snapshots --format=custom --file=golden-website.dump golden_website
+```
+
+Não exclua contatos, jobs, entregas, tentativas, cotas ou tabelas do schedule. Backups físicos podem conservar páginas atuais conforme a solução de backup; configure retenção física/logical de no máximo 30 dias ou exclusão específica do conteúdo temporário. PostgreSQL não faz apagamento físico imediato ao deletar uma linha. O workflow de backup da produção não está versionado nem foi alterado nesta etapa; seu responsável deve confirmar essa política antes da implantação. Se não puder excluir ou expirar cópias físicas no limite, a rotina não deve ser habilitada nesse ambiente até o cache de arquivo com política de volume compatível ser adotado pelo worker. Essa é uma condição de backup operacional, não uma restrição contratual específica ao PostgreSQL.
+
+## Variáveis e permissões
+
+Preservam-se os nomes existentes:
+
+```text
+GOOGLE_REVIEWS_SYNC_ENABLED=false
+GOOGLE_REVIEWS_SYNC_INTERVAL_HOURS=24
+GOOGLE_REVIEWS_TARGET_COUNT=24
+GOOGLE_PLACE_NAME=Golden Contadores
+GOOGLE_BUSINESS_ACCOUNT_ID=
+GOOGLE_BUSINESS_ACCOUNT_NAME=
+GOOGLE_BUSINESS_LOCATION_ID=
+GOOGLE_BUSINESS_LOCATION_NAME=
+GOOGLE_BUSINESS_CLIENT_ID=
+GOOGLE_BUSINESS_CLIENT_SECRET=
+GOOGLE_BUSINESS_REFRESH_TOKEN=
+```
+
+O Compose passa estas variáveis apenas a `golden-contadores-worker`. O website recebe `DATABASE_URL`; migrations recebem `MIGRATION_DATABASE_URL`; worker recebe `WORKER_DATABASE_URL`. Não compartilhe URLs, client secrets ou refresh tokens. Nunca use `NEXT_PUBLIC_*`, argumentos de build, bundle cliente ou logs.
+
+Quando o sync estiver habilitado, configure `GOOGLE_BUSINESS_ACCOUNT_ID` ou `GOOGLE_BUSINESS_ACCOUNT_NAME` e `GOOGLE_BUSINESS_LOCATION_ID` ou `GOOGLE_BUSINESS_LOCATION_NAME` para os mesmos recursos já usados pela integração. O worker não faz descoberta automática de recursos nem chama as APIs de gerenciamento de contas/localizações.
+
+`website_web` tem somente `SELECT` nas colunas `establishment_key`, `snapshot`, `fetched_at`, `expires_at` e `format_version`. Não lê nem escreve schedule, conteúdo operacional ou jobs Google. `website_worker` gerencia snapshot e schedule, insere o job Google e mantém as permissões já necessárias para contatos/e-mails; triggers impedem web de criar job Google e worker de criar notificação de contato. Nenhuma role runtime administra schema, roles ou `_prisma_migrations`.
+
+Migrations aditivas:
+
+- `20261208110000_google_reviews_job_type`: acrescenta `GOOGLE_REVIEWS_SYNC` ao enum.
+- `20261208111000_google_reviews_worker_cache`: torna `contact_request_id` opcional somente para o contrato Google, cria snapshot UNLOGGED, schedule, índices e trigger por role.
+
+Não use `prisma db push` em implantação e não execute essas migrations em produção sem a janela operacional aprovada.
+
+## Compose, transição e rollback
+
+Os serviços permanentes são apenas website e worker. `golden-contadores-migrations` permanece one-shot. O serviço `golden-contadores-reviews-sync`, target Docker `reviews-sync`, scripts do arquivo e pacote exclusivo foram removidos. O volume antigo não é montado nem removido automaticamente pelo Compose novo.
+
+Ordem futura de implantação:
+
+1. Pare o sincronizador antigo na definição atualmente ativa do Coolify antes de atualizar o Compose. Confirme que não há réplica antiga em execução. Não execute `down --volumes` nem apague snapshot/volume.
+2. Revise e aplique migrations somente no banco descartável; em janela autorizada, rode o container one-shot com `MIGRATION_DATABASE_URL`.
+3. Execute `scripts/sql/03-production-permissions-after-migrations.sql` como `website_migrator` e confira `04`/`05` como administrador.
+4. Implante website e worker com `GOOGLE_REVIEWS_SYNC_ENABLED=false`; confirme healthcheck, permissões e endpoint vazio sem cache. A home continua pré-renderizada e não exige PostgreSQL/worker para responder.
+5. Configure as credenciais apenas no worker e habilite o sync quando a operação for escolhida. Não importe automaticamente `google-reviews.json`: com cache ausente, o worker faz uma sincronização atual e persiste a próxima execução.
+
+Para rollback, desabilite o sync e pare todas as instâncias novas antes de reativar o sincronizador da versão anterior. Não execute ambos. Não copie automaticamente o snapshot PostgreSQL para JSON. Preserve as tabelas novas, jobs, banco e volume legado; a versão antiga exibe o estado vazio se não houver arquivo válido. O Compose desta etapa não altera Coolify, banco, roles, senhas ou volumes reais.
+
+Consultas administrativas sanitizadas estão em [../scripts/sql/google-reviews-readonly.sql](../scripts/sql/google-reviews-readonly.sql); ACLs e transição do worker estão em [worker.md](worker.md). A experiência visual da seção não foi alterada.
