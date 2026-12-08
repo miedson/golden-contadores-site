@@ -8,7 +8,6 @@ export function SiteHeader() {
         <a
           className="golden-brand golden-brand--hero"
           href="#inicio"
-          aria-label="Golden Contadores, início da página"
         >
           <span className="golden-brand-mark-slot" aria-hidden="true">
             <Image src="/logo_only_dourado.svg" alt="" width={48} height={48} loading="eager" />

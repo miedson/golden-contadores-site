@@ -42,6 +42,29 @@ export function SiteNavigation() {
   const mobileNavRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    const root = document.documentElement;
+    const markKeyboardInput = () => {
+      root.dataset.goldenInputModality = "keyboard";
+    };
+    const markPointerInput = () => {
+      root.dataset.goldenInputModality = "pointer";
+    };
+    const markClickInput = (event: MouseEvent) => {
+      root.dataset.goldenInputModality = event.detail === 0 ? "keyboard" : "pointer";
+    };
+
+    document.addEventListener("keydown", markKeyboardInput, true);
+    document.addEventListener("pointerdown", markPointerInput, true);
+    document.addEventListener("click", markClickInput, true);
+    return () => {
+      document.removeEventListener("keydown", markKeyboardInput, true);
+      document.removeEventListener("pointerdown", markPointerInput, true);
+      document.removeEventListener("click", markClickInput, true);
+      delete root.dataset.goldenInputModality;
+    };
+  }, []);
+
+  useEffect(() => {
     const header = buttonRef.current?.closest<HTMLElement>(".golden-header");
     const hero = document.querySelector<HTMLElement>(".golden-hero");
     if (!header || !hero || !("IntersectionObserver" in window)) return;
@@ -65,7 +88,21 @@ export function SiteNavigation() {
   useEffect(() => {
     if (!open) return;
 
-    mobileNavRef.current?.querySelector<HTMLElement>("a, button")?.focus({ preventScroll: true });
+    let focusFrame = 0;
+    const focusFirstVisibleItem = () => {
+      const navigation = mobileNavRef.current;
+      const firstItem = navigation?.querySelector<HTMLElement>("a, button");
+      if (!navigation || !firstItem) return;
+
+      if (window.getComputedStyle(navigation).visibility !== "visible") {
+        focusFrame = window.requestAnimationFrame(focusFirstVisibleItem);
+        return;
+      }
+
+      firstItem.focus({ preventScroll: true });
+    };
+
+    focusFrame = window.requestAnimationFrame(focusFirstVisibleItem);
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -79,8 +116,9 @@ export function SiteNavigation() {
       if (!(target instanceof Node)) return;
       if (mobileNavRef.current?.contains(target) || buttonRef.current?.contains(target)) return;
 
-      const shouldRestoreFocus = mobileNavRef.current?.contains(document.activeElement) &&
-        !(target instanceof Element && target.closest("a, button, input, select, textarea, [tabindex]:not([tabindex='-1'])"));
+      const clickedInteractiveTarget = target instanceof Element &&
+        target.closest("a, button, input, select, textarea, [tabindex]:not([tabindex='-1'])");
+      const shouldRestoreFocus = !clickedInteractiveTarget;
       setOpen(false);
       if (shouldRestoreFocus) {
         window.requestAnimationFrame(() => buttonRef.current?.focus({ preventScroll: true }));
@@ -90,6 +128,7 @@ export function SiteNavigation() {
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("pointerdown", onPointerDown);
     return () => {
+      window.cancelAnimationFrame(focusFrame);
       document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("pointerdown", onPointerDown);
     };

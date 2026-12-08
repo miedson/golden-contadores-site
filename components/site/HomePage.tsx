@@ -163,7 +163,7 @@ export function HomePage({
               href={institutionalLinks.whatsapp}
               target="_blank"
               rel="noreferrer noopener"
-              aria-label="Conversar com a Golden pelo WhatsApp (abre em nova aba)"
+              aria-label="Conversar pelo WhatsApp (abre em nova aba)"
               data-scroll-reveal-item
             >
               <Image src="/brand/whatsapp-mark.svg" alt="" width={20} height={20} />

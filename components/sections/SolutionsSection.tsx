@@ -52,13 +52,14 @@ export function SolutionsSection() {
   const panelsRef = useRef<HTMLDivElement | null>(null);
   const previousHeightRef = useRef<number | null>(null);
 
-  function selectCategory(index: number) {
+  function selectCategory(index: number, animate = true) {
     const category = solutionCategories[index];
     if (!category || category.id === activeCategory) return;
 
     const panels = panelsRef.current;
     if (
       panels &&
+      animate &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       previousHeightRef.current = panels.getBoundingClientRect().height;
@@ -86,6 +87,10 @@ export function SolutionsSection() {
     );
     if (!selectedPanel) return;
 
+    const reset = () => {
+      panels.style.height = "";
+      delete panels.dataset.resizing;
+    };
     panels.style.height = `${startHeight}px`;
     panels.dataset.resizing = "true";
     const topPadding =
@@ -94,10 +99,6 @@ export function SolutionsSection() {
     const frame = window.requestAnimationFrame(() => {
       panels.style.height = `${endHeight}px`;
     });
-    const reset = () => {
-      panels.style.height = "";
-      delete panels.dataset.resizing;
-    };
     const fallback = window.setTimeout(reset, 360);
     const handleTransitionEnd = (event: TransitionEvent) => {
       if (event.target !== panels || event.propertyName !== "height") return;
@@ -110,6 +111,7 @@ export function SolutionsSection() {
       window.cancelAnimationFrame(frame);
       window.clearTimeout(fallback);
       panels.removeEventListener("transitionend", handleTransitionEnd);
+      reset();
     };
   }, [activeCategory]);
 
@@ -129,7 +131,7 @@ export function SolutionsSection() {
     if (nextIndex === null) return;
 
     event.preventDefault();
-    selectCategory(nextIndex);
+    selectCategory(nextIndex, false);
     tabRefs.current[nextIndex]?.focus();
   }
 
@@ -173,7 +175,7 @@ export function SolutionsSection() {
               aria-controls={`golden-solution-panel-${category.id}`}
               aria-selected={activeCategory === category.id}
               tabIndex={activeCategory === category.id ? 0 : -1}
-              onClick={() => selectCategory(index)}
+              onClick={(event) => selectCategory(index, event.detail !== 0)}
               onKeyDown={(event) => handleTabKeyDown(event, index)}
             >
               <span className="golden-solutions-tab-topline">

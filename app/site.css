@@ -894,7 +894,7 @@ animation-name: reduced-fade !important;
 }
 .golden-menu-toggle,
 .golden-mobile-nav {
-transition-duration: 120ms;
+transition: none !important;
     transform: none !important;
 }
 .golden-orbit-track {
@@ -2786,6 +2786,13 @@ opacity: 0;
 html[data-scroll-reveal-ready="true"] [data-scroll-reveal-state="visible"] {
 opacity: 1;
   transform: translateY(0);
+}
+html[data-scroll-reveal-ready="true"] .golden-solutions-panels[data-scroll-reveal-state="visible"][data-resizing="true"] {
+  transition:
+    opacity 480ms var(--golden-ease-out),
+    transform 480ms var(--golden-ease-out),
+    height 260ms var(--golden-ease-out);
+  transition-delay: 0ms;
 }
 html[data-scroll-reveal-ready="true"] [data-scroll-reveal-state="pending"]:focus-within {
 opacity: 1;
@@ -4796,7 +4803,21 @@ html[data-mobile-menu-open="true"] .golden-whatsapp-shortcut {
 
 @media (prefers-reduced-motion: reduce) {
   .golden-mobile-nav {
-    transition-duration: 120ms;
+    transition: none !important;
     transform: none !important;
   }
+}
+
+html[data-golden-input-modality="keyboard"] .golden-menu-toggle,
+html[data-golden-input-modality="keyboard"] .golden-mobile-nav {
+  transition: none !important;
+}
+
+html[data-golden-input-modality="keyboard"] .golden-solutions-panels,
+html[data-golden-input-modality="keyboard"] .golden-solution-panel[data-selected="true"] {
+  transition: none !important;
+}
+
+html[data-golden-input-modality="keyboard"] .golden-solution-panel[data-selected="true"] {
+  animation: none !important;
 }

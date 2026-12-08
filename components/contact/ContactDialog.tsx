@@ -212,16 +212,17 @@ function WhatsAppShortcut({ hidden }: { hidden: boolean }) {
   }, []);
 
   return (
-    <a
-      className={`golden-whatsapp-shortcut${entering ? " is-entering" : ""}`}
-      href={institutionalLinks.whatsapp}
-      target="_blank"
-      rel="noreferrer noopener"
-      aria-label="Conversar com a Golden pelo WhatsApp (abre em nova aba)"
-      hidden={hidden || contactAreaVisible}
-    >
-      <Image src="/brand/whatsapp-mark-white.svg" alt="" width={30} height={30} />
-    </a>
+    <aside aria-label="Contato rápido" hidden={hidden || contactAreaVisible}>
+      <a
+        className={`golden-whatsapp-shortcut${entering ? " is-entering" : ""}`}
+        href={institutionalLinks.whatsapp}
+        target="_blank"
+        rel="noreferrer noopener"
+        aria-label="Conversar com a Golden pelo WhatsApp (abre em nova aba)"
+      >
+        <Image src="/brand/whatsapp-mark-white.svg" alt="" width={30} height={30} />
+      </a>
+    </aside>
   );
 }
 

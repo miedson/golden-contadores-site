@@ -20,7 +20,7 @@ export function SiteFooter() {
       <div className="golden-footer-inner">
         <div className="golden-footer-grid" data-scroll-reveal-stagger>
           <section className="golden-footer-brand" data-scroll-reveal-item>
-            <a className="golden-footer-logo" href="#inicio" aria-label="Golden Contadores — voltar ao início">
+            <a className="golden-footer-logo" href="#inicio">
               <Image src="/logo_only_white.svg" alt="" width={48} height={48} />
               <span>
                 <strong>GOLDEN</strong>

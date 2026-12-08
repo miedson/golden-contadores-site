@@ -57,7 +57,6 @@ button {
   border-radius: 8px;
   color: #fff;
   background: #041d42;
-  transition: top 160ms ease;
 }
 
 .skip-link:focus {
