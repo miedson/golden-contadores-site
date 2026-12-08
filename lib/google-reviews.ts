@@ -60,7 +60,7 @@ export async function getFreshGoogleReviewsSnapshot(input: {
     });
     if (!snapshot || snapshot.formatVersion !== 1 || snapshot.expiresAt.getTime() <= now.getTime()) return null;
     const age = now.getTime() - snapshot.fetchedAt.getTime();
-    if (age < -5 * 60 * 1_000 || age >= 30 * 24 * 60 * 60 * 1_000) return null;
+    if (age < -5 * 60 * 1_000 || age >= 29 * 24 * 60 * 60 * 1_000) return null;
 
     const parsed = snapshotSchema.safeParse(snapshot.snapshot);
     if (!parsed.success) return null;

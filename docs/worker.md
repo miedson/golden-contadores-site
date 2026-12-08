@@ -61,7 +61,7 @@ Uma transação curta seleciona até a capacidade livre com `FOR UPDATE SKIP LOC
 
 Cada conclusão, falha e renovação confere estado, worker, token e `locked_until > clock_timestamp()`. `locked_by` é diagnóstico; o token prova a propriedade da reserva. Renovação ocorre a cada 30s para um lease inicial de 120s. Perder ou não conseguir confirmar a renovação sinaliza cancelamento ao handler. Um efeito externo já iniciado talvez não possa ser cancelado; seu resultado exige idempotência ou reconciliação do próprio provedor.
 
-Ao buscar a fila, o worker recupera leases expirados. Tarefa abaixo do limite volta a `PENDING`; tarefa que consumiu o limite fica `FAILED`. A reserva expirada é observável como `LEASE_EXPIRED`. Se o worker cair, o registro permanece no banco até a recuperação. Workers futuros podem operar em paralelo: locks de linha e token, não memória local, protegem a reserva.
+Ao buscar a fila, o worker recupera leases expirados. Tarefa abaixo do limite volta a `PENDING`; tarefa que consumiu o limite fica `FAILED`. A reserva expirada é observável como `LEASE_EXPIRED`. Para `CONTACT_NOTIFICATION`, a mesma transação reconcilia tentativas de e-mail ainda ativas: `RESERVED` é encerrada como rejeitada antes do envio com a cota liberada; `STARTED` vira `INDETERMINATE` com cota preservada, pois a chamada externa pode ter sido aceita. Consulte [email-delivery.md](email-delivery.md) antes de qualquer decisão manual; estado indeterminado não deve ser reenviado sem confirmação do provedor. Se o worker cair, o registro permanece no banco até a recuperação. Workers futuros podem operar em paralelo: locks de linha e token, não memória local, protegem a reserva.
 
 ## LISTEN, polling e ciclo de vida
 
@@ -149,7 +149,7 @@ Para rollback, desabilite a rotina Google e pare todas as instâncias do worker 
 
 Execute `scripts/sql/jobs-queue-readonly.sql` e `scripts/sql/google-reviews-readonly.sql` como identidade administrativa autorizada. As consultas mostram estado, datas, tentativas e códigos sanitizados, sem payload, chave de idempotência, textos de reviews, autores, tokens ou URLs. O worker registra reservas, conclusão, retry, falha, expiração, perda de lease, snapshot atualizado, limpeza e próxima execução sem conteúdo pessoal ou resposta externa.
 
-Jobs Google terminais podem permanecer para auditoria operacional e não contêm conteúdo de avaliação. O snapshot é uma única linha temporária com retenção de até 30 dias e é limpo pelo worker; o endpoint verifica `expires_at` independentemente da limpeza. A tabela UNLOGGED é um cache descartável: o schedule e a fila continuam duráveis e o worker repõe o cache quando estiver ausente.
+Jobs Google terminais podem permanecer para auditoria operacional e não contêm conteúdo de avaliação. O snapshot é uma única linha temporária com validade configurada de 29 dias, com margem abaixo do teto de 30 dias descrito na política consultada e é limpo pelo worker; o endpoint verifica `expires_at` independentemente da limpeza. A tabela UNLOGGED é um cache descartável: o schedule e a fila continuam duráveis e o worker repõe o cache quando estiver ausente.
 
 ## Próxima etapa
 

@@ -120,3 +120,49 @@ test("the global submission limit spans clients and remains separate from per-su
     `;
   }
 });
+
+test("the global attempt bucket persists all 600 allowed attempts and the limiting hit", async () => {
+  await admin.$executeRaw`
+    DELETE FROM public.contact_rate_limit_buckets
+    WHERE scope = 'attempt' AND subject_hash = ${CONTACT_GLOBAL_RATE_LIMIT_SUBJECT}
+  `;
+
+  try {
+    await admin.$executeRaw`
+      INSERT INTO public.contact_rate_limit_buckets (scope, subject_hash, window_start, hit_count, expires_at)
+      SELECT 'attempt', ${CONTACT_GLOBAL_RATE_LIMIT_SUBJECT},
+        date_bin('10 minutes', clock_timestamp(), TIMESTAMPTZ 'epoch'),
+        599, date_bin('10 minutes', clock_timestamp(), TIMESTAMPTZ 'epoch') + INTERVAL '20 minutes'
+    `;
+
+    const lastAllowed = await consumeContactRateLimit(
+      "attempt",
+      CONTACT_GLOBAL_RATE_LIMIT_SUBJECT,
+      600,
+      web
+    );
+    assert.equal(lastAllowed.allowed, true);
+    assert.ok(lastAllowed.retryAfter >= 1 && lastAllowed.retryAfter <= 600);
+
+    const firstLimited = await consumeContactRateLimit(
+      "attempt",
+      CONTACT_GLOBAL_RATE_LIMIT_SUBJECT,
+      600,
+      secondWeb
+    );
+    assert.equal(firstLimited.allowed, false);
+    assert.ok(firstLimited.retryAfter >= 1 && firstLimited.retryAfter <= 600);
+
+    const [bucket] = await admin.$queryRaw<Array<{ hitCount: number }>>`
+      SELECT hit_count AS "hitCount"
+      FROM public.contact_rate_limit_buckets
+      WHERE scope = 'attempt' AND subject_hash = ${CONTACT_GLOBAL_RATE_LIMIT_SUBJECT}
+    `;
+    assert.equal(bucket?.hitCount, 601);
+  } finally {
+    await admin.$executeRaw`
+      DELETE FROM public.contact_rate_limit_buckets
+      WHERE scope = 'attempt' AND subject_hash = ${CONTACT_GLOBAL_RATE_LIMIT_SUBJECT}
+    `;
+  }
+});

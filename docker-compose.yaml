@@ -26,6 +26,10 @@ services:
       CONTACT_IDEMPOTENCY_SECRET: ${CONTACT_IDEMPOTENCY_SECRET:-}
       CONTACT_IDEMPOTENCY_PREVIOUS_SECRET: ${CONTACT_IDEMPOTENCY_PREVIOUS_SECRET:-}
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     ports:
       - "${SITE_PORT:-3006}:3000"
     networks:
@@ -41,6 +45,10 @@ services:
     environment:
       MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-}
     restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     networks:
       - postgres-private
 
@@ -88,6 +96,10 @@ services:
     init: true
     restart: unless-stopped
     stop_grace_period: 45s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     mem_limit: 384m
     cpus: 0.50
     networks:

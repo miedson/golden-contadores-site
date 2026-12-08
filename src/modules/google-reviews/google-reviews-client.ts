@@ -4,6 +4,8 @@ import type { GoogleReviewsEnvironment } from "../../config/google-reviews-env";
 const OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const REVIEWS_URL = "https://mybusiness.googleapis.com/v4";
 const REQUEST_TIMEOUT_MS = 15_000;
+const MAX_OAUTH_RESPONSE_BYTES = 16 * 1024;
+const MAX_REVIEWS_RESPONSE_BYTES = 1024 * 1024;
 
 const oauthResponseSchema = z.object({
   access_token: z.string().min(1).optional(),
@@ -107,6 +109,49 @@ function safeApiError(status: number, retryAt: Date | null) {
   return new GoogleReviewsApiError(`GOOGLE_HTTP_${status}`, "permanent");
 }
 
+async function readBoundedJson(response: Response, maxBytes: number): Promise<unknown | null> {
+  const contentLength = response.headers.get("content-length");
+  if (contentLength && /^\d+$/.test(contentLength) && Number(contentLength) > maxBytes) {
+    await response.body?.cancel().catch(() => undefined);
+    return null;
+  }
+  const reader = response.body?.getReader();
+  if (!reader) return null;
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const next = await reader.read();
+      if (next.done) break;
+      total += next.value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return null;
+      }
+      chunks.push(next.value);
+    }
+  } catch {
+    return null;
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // The response stream can still be settling after cancellation.
+    }
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch {
+    return null;
+  }
+}
+
 async function requestJson<T>(input: {
   url: string;
   init: RequestInit;
@@ -139,13 +184,9 @@ async function requestJson<T>(input: {
     const retryAt = retryAtFromHeader(response.headers.get("retry-after"));
     let oauthError = "";
     if (input.oauth) {
-      try {
-        const body: unknown = await response.json();
-        const parsed = oauthResponseSchema.safeParse(body);
-        if (parsed.success) oauthError = parsed.data.error ?? "";
-      } catch {
-        // The response body is intentionally not retained or logged.
-      }
+      const body = await readBoundedJson(response, MAX_OAUTH_RESPONSE_BYTES);
+      const parsed = oauthResponseSchema.safeParse(body);
+      if (parsed.success) oauthError = parsed.data.error ?? "";
     } else {
       await response.body?.cancel().catch(() => undefined);
     }
@@ -155,12 +196,11 @@ async function requestJson<T>(input: {
     throw safeApiError(response.status, retryAt);
   }
 
-  let body: unknown;
-  try {
-    body = await response.json();
-  } catch {
-    throw new GoogleReviewsApiError("GOOGLE_INVALID_RESPONSE", "permanent");
-  }
+  const body = await readBoundedJson(
+    response,
+    input.oauth ? MAX_OAUTH_RESPONSE_BYTES : MAX_REVIEWS_RESPONSE_BYTES
+  );
+  if (body === null) throw new GoogleReviewsApiError("GOOGLE_INVALID_RESPONSE", "permanent");
   try {
     return input.parse(body);
   } catch {

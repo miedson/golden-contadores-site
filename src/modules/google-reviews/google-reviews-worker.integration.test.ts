@@ -99,7 +99,10 @@ async function seedSnapshot(fetchedAt: Date) {
       establishmentKey: GOOGLE_REVIEWS_ESTABLISHMENT_KEY,
       snapshot: initialSnapshot,
       fetchedAt,
-      expiresAt: new Date(Date.now() + 20 * 24 * 60 * 60 * 1_000),
+      expiresAt: new Date(Math.min(
+        Date.now() + 20 * 24 * 60 * 60 * 1_000,
+        fetchedAt.getTime() + 29 * 24 * 60 * 60 * 1_000
+      )),
       formatVersion: 1
     }
   });
@@ -172,6 +175,55 @@ test("multiple worker monitors persist one due job and collapse several missed d
   assert.ok(schedule?.currentCycleId);
   assert.ok(schedule!.nextRunAt.getTime() < Date.now() - 2 * 24 * 60 * 60 * 1_000);
   assert.equal(Number(pendingJobs[0]?.count), 1);
+});
+
+test("a completed Google job without a published snapshot is recovered into cooldown", async () => {
+  await resetState();
+  const monitor = createGoogleReviewsScheduleMonitor({ prisma: worker, config });
+  await monitor();
+
+  const job = await claimOne();
+  assert.ok(job);
+  assert.equal(await completeJob(worker, job!), true);
+
+  const [stalled] = await admin.$queryRaw<Array<{ currentCycleId: string | null }>>`
+    SELECT current_cycle_id::text AS "currentCycleId"
+    FROM public.google_reviews_schedules
+    WHERE establishment_key = ${GOOGLE_REVIEWS_ESTABLISHMENT_KEY}
+  `;
+  assert.ok(stalled?.currentCycleId);
+
+  await monitor();
+  const [recovered] = await admin.$queryRaw<Array<{
+    state: string;
+    currentCycleId: string | null;
+    attemptsInCycle: number;
+    consecutiveFailures: number;
+    lastErrorCode: string | null;
+    nextRunAt: Date;
+  }>>`
+    SELECT state, current_cycle_id::text AS "currentCycleId",
+           attempts_in_cycle AS "attemptsInCycle",
+           consecutive_failures AS "consecutiveFailures",
+           last_error_code AS "lastErrorCode", next_run_at AS "nextRunAt"
+    FROM public.google_reviews_schedules
+    WHERE establishment_key = ${GOOGLE_REVIEWS_ESTABLISHMENT_KEY}
+  `;
+  assert.equal(recovered?.state, "COOLDOWN");
+  assert.equal(recovered?.currentCycleId, null);
+  assert.equal(recovered?.attemptsInCycle, 0);
+  assert.equal(recovered?.consecutiveFailures, 1);
+  assert.equal(recovered?.lastErrorCode, "GOOGLE_JOB_FAILED");
+  assert.ok(recovered!.nextRunAt.getTime() > Date.now() + 23 * 60 * 60 * 1_000);
+
+  await monitor();
+  const [activeJobs] = await admin.$queryRaw<Array<{ count: bigint }>>`
+    SELECT count(*) AS count FROM public.jobs
+    WHERE job_type = 'GOOGLE_REVIEWS_SYNC'::public.job_type
+      AND status IN ('PENDING'::public.job_status, 'PROCESSING'::public.job_status)
+      AND payload->>'establishmentKey' = ${GOOGLE_REVIEWS_ESTABLISHMENT_KEY}
+  `;
+  assert.equal(Number(activeJobs?.count), 0);
 });
 
 test("a fresh snapshot avoids an immediate call after schedule recreation; frequency changes and disablement persist", async () => {
@@ -313,7 +365,7 @@ test("a valid sync atomically replaces one snapshot and restart does not call Go
     FROM public.google_reviews_snapshots WHERE establishment_key = ${GOOGLE_REVIEWS_ESTABLISHMENT_KEY}
   `;
   assert.equal(stored?.snapshot.reviews[0]?.text, "  Synthetic replacement text  ");
-  assert.ok(stored!.expiresAt.getTime() - stored!.fetchedAt.getTime() <= 30 * 24 * 60 * 60 * 1_000);
+  assert.ok(stored!.expiresAt.getTime() - stored!.fetchedAt.getTime() <= 29 * 24 * 60 * 60 * 1_000);
   const [schedule] = await admin.$queryRaw<Array<{ nextRunAt: Date; lastSuccessAt: Date | null; currentCycleId: string | null }>>`
     SELECT next_run_at AS "nextRunAt", last_success_at AS "lastSuccessAt", current_cycle_id::text AS "currentCycleId"
     FROM public.google_reviews_schedules WHERE establishment_key = ${GOOGLE_REVIEWS_ESTABLISHMENT_KEY}
@@ -421,7 +473,8 @@ test("expired cache content is removed while one refresh job is persisted", asyn
   await seedSnapshot(fetchedAt);
   await admin.$executeRaw`
     UPDATE public.google_reviews_snapshots
-    SET fetched_at = ${fetchedAt}, expires_at = clock_timestamp() - INTERVAL '1 second'
+    SET fetched_at = ${fetchedAt},
+        expires_at = ${new Date(fetchedAt.getTime() + 29 * 24 * 60 * 60 * 1_000)}
     WHERE establishment_key = ${GOOGLE_REVIEWS_ESTABLISHMENT_KEY}
   `;
 
@@ -437,6 +490,65 @@ test("expired cache content is removed while one refresh job is persisted", asyn
   `;
   assert.equal(Number(snapshotRows?.count), 0);
   assert.equal(Number(activeJobs?.count), 1);
+});
+
+test("a lost UNLOGGED snapshot triggers one controlled refresh before a future schedule", async () => {
+  await resetState();
+  await seedSnapshot(new Date(Date.now() - 2 * 60 * 60 * 1_000));
+  const monitor = createGoogleReviewsScheduleMonitor({ prisma: worker, config });
+  await monitor();
+  await admin.$executeRaw`
+    UPDATE public.google_reviews_schedules
+    SET state = 'IDLE', current_cycle_id = NULL, active_job_lock_token = NULL,
+        next_run_at = clock_timestamp() + INTERVAL '10 hours'
+    WHERE establishment_key = ${GOOGLE_REVIEWS_ESTABLISHMENT_KEY}
+  `;
+  await admin.$executeRaw`DELETE FROM public.google_reviews_snapshots WHERE establishment_key = ${GOOGLE_REVIEWS_ESTABLISHMENT_KEY}`;
+
+  const restartedMonitor = createGoogleReviewsScheduleMonitor({ prisma: worker, config });
+  await restartedMonitor();
+  await restartedMonitor();
+  const [afterLoss] = await admin.$queryRaw<Array<{ count: bigint }>>`
+    SELECT count(*) AS count FROM public.jobs
+    WHERE job_type = 'GOOGLE_REVIEWS_SYNC'::public.job_type
+      AND status IN ('PENDING'::public.job_status, 'PROCESSING'::public.job_status)
+      AND payload->>'establishmentKey' = ${GOOGLE_REVIEWS_ESTABLISHMENT_KEY}
+  `;
+  assert.equal(Number(afterLoss?.count), 1);
+
+  await admin.$executeRaw`
+    DELETE FROM public.jobs
+    WHERE job_type = 'GOOGLE_REVIEWS_SYNC'::public.job_type
+      AND payload->>'establishmentKey' = ${GOOGLE_REVIEWS_ESTABLISHMENT_KEY}
+  `;
+  await admin.$executeRaw`
+    UPDATE public.google_reviews_schedules
+    SET state = 'COOLDOWN', current_cycle_id = NULL, active_job_lock_token = NULL,
+        next_run_at = clock_timestamp() + INTERVAL '6 hours'
+    WHERE establishment_key = ${GOOGLE_REVIEWS_ESTABLISHMENT_KEY}
+  `;
+  await restartedMonitor();
+  const [duringCooldown] = await admin.$queryRaw<Array<{ count: bigint }>>`
+    SELECT count(*) AS count FROM public.jobs
+    WHERE job_type = 'GOOGLE_REVIEWS_SYNC'::public.job_type
+      AND status IN ('PENDING'::public.job_status, 'PROCESSING'::public.job_status)
+      AND payload->>'establishmentKey' = ${GOOGLE_REVIEWS_ESTABLISHMENT_KEY}
+  `;
+  assert.equal(Number(duringCooldown?.count), 0);
+});
+
+test("the database rejects a Google snapshot expiry beyond its 29-day maximum", async () => {
+  await resetState();
+  const fetchedAt = new Date();
+  await seedSnapshot(fetchedAt);
+
+  await assert.rejects(
+    admin.googleReviewsSnapshot.update({
+      where: { establishmentKey: GOOGLE_REVIEWS_ESTABLISHMENT_KEY },
+      data: { expiresAt: new Date(fetchedAt.getTime() + 30 * 24 * 60 * 60 * 1_000) }
+    }),
+    /google_reviews_snapshots_maximum_ttl/
+  );
 });
 
 test("Retry-After delays a rate-limited cycle; invalid_grant does not retry", async () => {

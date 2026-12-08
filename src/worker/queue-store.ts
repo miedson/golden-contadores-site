@@ -93,6 +93,97 @@ export async function claimJobs(
         job.status::text AS status
     `;
 
+    const terminalContactJobs = recoveredRows.filter(
+      (job) => job.jobType === "CONTACT_NOTIFICATION" && job.status === "FAILED"
+    );
+    if (terminalContactJobs.length > 0) {
+      await transaction.$executeRaw(Prisma.sql`
+        WITH terminal_deliveries AS MATERIALIZED (
+          SELECT delivery.id
+          FROM public.email_deliveries AS delivery
+          JOIN public.jobs AS job ON job.id = delivery.job_id
+          WHERE job.id IN (${Prisma.join(terminalContactJobs.map((job) => Prisma.sql`${job.id}::uuid`))})
+            AND job.job_type = 'CONTACT_NOTIFICATION'::public.job_type
+            AND job.status = 'FAILED'::public.job_status
+            AND delivery.status = 'PROCESSING'::public.email_delivery_status
+          FOR UPDATE OF delivery
+        ), active_attempts AS MATERIALIZED (
+          SELECT
+            attempt.id,
+            attempt.delivery_id,
+            attempt.quota_reservation_id,
+            attempt.status = 'STARTED'::public.email_attempt_status AS transmission_started
+          FROM public.email_delivery_attempts AS attempt
+          JOIN terminal_deliveries AS delivery ON delivery.id = attempt.delivery_id
+          WHERE attempt.status IN (
+            'RESERVED'::public.email_attempt_status,
+            'STARTED'::public.email_attempt_status
+          )
+          FOR UPDATE OF attempt
+        ), finalized_attempts AS (
+          UPDATE public.email_delivery_attempts AS attempt
+          SET status = CASE
+                WHEN active.transmission_started THEN 'INDETERMINATE'::public.email_attempt_status
+                ELSE 'REJECTED'::public.email_attempt_status
+              END,
+              result_class = CASE
+                WHEN active.transmission_started THEN 'worker_lease_expired_after_send_start'
+                ELSE 'worker_lease_expired_before_send'
+              END,
+              error_code = 'JOB_LEASE_EXPIRED',
+              started_at = CASE
+                WHEN active.transmission_started THEN COALESCE(attempt.started_at, attempt.created_at)
+                ELSE attempt.started_at
+              END,
+              completed_at = clock_timestamp()
+          FROM active_attempts AS active
+          WHERE attempt.id = active.id
+          RETURNING attempt.delivery_id, attempt.quota_reservation_id, attempt.status
+        ), finalized_reservations AS (
+          UPDATE public.email_quota_reservations AS reservation
+          SET status = CASE
+                WHEN finalized.status = 'INDETERMINATE'::public.email_attempt_status
+                  THEN 'INDETERMINATE'::public.email_quota_reservation_status
+                ELSE 'RELEASED'::public.email_quota_reservation_status
+              END,
+              updated_at = clock_timestamp()
+          FROM finalized_attempts AS finalized
+          WHERE reservation.id = finalized.quota_reservation_id
+          RETURNING reservation.id
+        )
+        UPDATE public.email_deliveries AS delivery
+        SET status = CASE
+              WHEN EXISTS (
+                SELECT 1 FROM finalized_attempts AS finalized
+                WHERE finalized.delivery_id = delivery.id
+                  AND finalized.status = 'INDETERMINATE'::public.email_attempt_status
+              ) THEN 'INDETERMINATE'::public.email_delivery_status
+              ELSE 'FAILED'::public.email_delivery_status
+            END,
+            reconciliation_at = CASE
+              WHEN EXISTS (
+                SELECT 1 FROM finalized_attempts AS finalized
+                WHERE finalized.delivery_id = delivery.id
+                  AND finalized.status = 'INDETERMINATE'::public.email_attempt_status
+              ) THEN clock_timestamp()
+              ELSE NULL
+            END,
+            last_error_code = 'JOB_LEASE_EXPIRED',
+            failed_at = CASE
+              WHEN EXISTS (
+                SELECT 1 FROM finalized_attempts AS finalized
+                WHERE finalized.delivery_id = delivery.id
+                  AND finalized.status = 'INDETERMINATE'::public.email_attempt_status
+              ) THEN NULL
+              ELSE clock_timestamp()
+            END,
+            updated_at = clock_timestamp()
+        FROM terminal_deliveries AS terminal
+        CROSS JOIN (SELECT count(*) FROM finalized_reservations) AS reservation_guard
+        WHERE delivery.id = terminal.id
+      `);
+    }
+
     const jobs = await transaction.$queryRaw<ClaimedJobRow[]>(Prisma.sql`
       WITH candidates AS (
         SELECT id

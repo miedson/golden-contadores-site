@@ -25,6 +25,8 @@ type ContactRow = ContactNotificationData & { id: string };
 type DeliveryRow = { id: string; status: string; externalMessageId: string | null };
 type DeferredCode = Extract<JobHandlerResult, { kind: "deferred" }>["code"];
 const reconciliationCheckDelayMs = 24 * 60 * 60_000;
+const DAY_MS = 24 * 60 * 60_000;
+const RESEND_MONTHLY_ACCOUNTING_WINDOW_MS = 32 * DAY_MS;
 
 function resendReplayRunAt(replayCount: number) {
   return new Date(Date.now() + reconciliationDelayMs("RESEND", replayCount));
@@ -32,6 +34,24 @@ function resendReplayRunAt(replayCount: number) {
 
 function indeterminateRunAt(provider: EmailProviderName) {
   return new Date(Date.now() + reconciliationDelayMs(provider));
+}
+
+function providerRetryAt(provider: EmailProviderName, code: string, retryAfterMs?: number, now = Date.now()) {
+  if (retryAfterMs !== undefined) return new Date(now + Math.max(30_000, retryAfterMs));
+  if (code === "PROVIDER_DAILY_QUOTA_EXHAUSTED") {
+    if (provider === "RESEND") {
+      return new Date(Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth(), new Date(now).getUTCDate() + 1));
+    }
+    return new Date(now + DAY_MS);
+  }
+  if (code === "PROVIDER_MONTHLY_QUOTA_EXHAUSTED") {
+    return new Date(now + RESEND_MONTHLY_ACCOUNTING_WINDOW_MS);
+  }
+  if (code === "PROVIDER_QUOTA_EXHAUSTED") {
+    return new Date(now + (provider === "BREVO" ? DAY_MS : RESEND_MONTHLY_ACCOUNTING_WINDOW_MS));
+  }
+  if (code === "PROVIDER_RATE_LIMIT") return new Date(now + 60_000);
+  return new Date(now + 30 * 60_000);
 }
 
 async function findContact(prisma: PrismaClient, contactRequestId: string) {
@@ -376,9 +396,12 @@ export function createContactNotificationHandler(input: {
               quotaObservation: result.quotaObservation,
               durationMs,
               breakerFailure: result.kind === "indeterminate",
-              providerCooldownMs: result.kind === "rejected" && result.code === "PROVIDER_RATE_LIMIT"
-                ? (result.retryAfterMs ?? 60_000)
-                : 30 * 60_000,
+              providerCooldownMs: Math.max(30_000, providerRetryAt(
+                providerName,
+                result.code,
+                result.kind === "rejected" ? result.retryAfterMs : undefined,
+                Date.now()
+              ).getTime() - Date.now()),
               breakerThreshold: input.config.circuitFailureThreshold,
               breakerCooldownMs: input.config.circuitCooldownMs
             });
@@ -419,17 +442,11 @@ export function createContactNotificationHandler(input: {
       }
       if (result.code === "PROVIDER_RATE_LIMIT") {
         sawRateLimit = true;
-        blocked.push({ nextAvailableAt: new Date(Date.now() + (result.retryAfterMs ?? 60_000)) });
+        blocked.push({ nextAvailableAt: providerRetryAt(providerName, result.code, result.retryAfterMs) });
       } else if (result.code === "PROVIDER_DAILY_QUOTA_EXHAUSTED") {
-        const now = new Date();
-        blocked.push({ nextAvailableAt: result.retryAfterMs === undefined
-          ? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1))
-          : new Date(now.getTime() + result.retryAfterMs) });
+        blocked.push({ nextAvailableAt: providerRetryAt(providerName, result.code, result.retryAfterMs) });
       } else if (result.code === "PROVIDER_MONTHLY_QUOTA_EXHAUSTED" || result.code === "PROVIDER_QUOTA_EXHAUSTED") {
-        const now = new Date();
-        blocked.push({ nextAvailableAt: result.retryAfterMs === undefined
-          ? new Date(now.getTime() + (result.code === "PROVIDER_QUOTA_EXHAUSTED" ? 24 : 30) * 24 * 60 * 60_000)
-          : new Date(now.getTime() + result.retryAfterMs) });
+        blocked.push({ nextAvailableAt: providerRetryAt(providerName, result.code, result.retryAfterMs) });
       }
 
       workerLog("warn", "email_provider_fallback", {

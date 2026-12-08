@@ -32,6 +32,10 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Preserve the established commercial guidance for dentistry and service to companies across all sectors. Carry forward security fixes already made on `main`.
 - Continue using the installed design and motion skills as engineering references regardless of the frontend implementation stack.
 - Before building or changing UI, read `DESIGN.md`.
+- Keep contact intake fail-closed until privacy approval. The public POST path must enforce a 16 KiB body ceiling, a 10-second body deadline, a persistent 600-attempt global limit per 10-minute window before Siteverify, and the existing per-address limits. This database limiter does not replace edge controls needed to protect the connection pool.
+- Bound and validate JSON read from every external provider response. Keep integration URLs fixed, HTTPS-only, redirect-rejecting, and time-limited. Treat a provider acceptance as acceptance only; never retry or fail over an indeterminate email result automatically.
+- Preserve the 10% default email quota margin. Because Resend's Free monthly renewal boundary is not documented precisely, count local monthly reservations over 32 days and recheck official quota documentation before changing that window. A confirmed provider quota/rate-limit rejection must persist a cooldown so the worker does not probe once per backlog item.
+- Google review snapshots expire after 29 days. UNLOGGED storage does not prove backup or snapshot expiry; do not enable production sync until the real logical/physical backup and restore policy is checked in Etapa 08D.
 
 ## Generated validation output
 

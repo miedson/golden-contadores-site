@@ -37,6 +37,7 @@ Campos desconhecidos, status, UUIDs internos, dados de tarefa, tentativas, desti
 | `415` | `UNSUPPORTED_MEDIA_TYPE` | Tipo de conteúdo não aceito |
 | `422` | `INVALID_CONTACT_FIELDS` | Dados não passam pelo schema Zod |
 | `429` | `RATE_LIMITED` | Limite persistente atingido; inclui `Retry-After` |
+| `408` | `REQUEST_TIMEOUT` | Corpo não chegou por completo dentro de dez segundos |
 | `503` | `CONTACT_UNAVAILABLE`, `CONTACT_SUBMISSION_IN_PROGRESS` | Funcionalidade ou dependência temporariamente indisponível |
 
 Todas as respostas são `no-store`, não retornam dados pessoais nem identificadores internos e não incluem detalhes do Prisma, SQL ou infraestrutura.
@@ -44,13 +45,14 @@ Todas as respostas são `no-store`, não retornam dados pessoais nem identificad
 ## Fluxo e garantias
 
 1. O servidor verifica flag, configuração operacional e aprovação de privacidade. Com uma dessas condições falsa, não faz chamada ao Turnstile nem ao PostgreSQL.
-2. Valida `Origin`, metadados de fetch, identidade de rede confiável e limite de tentativas.
-3. Faz leitura limitada do stream, valida JSON e rejeita propriedades extras. `Content-Length` é apenas uma verificação antecipada; o stream é contado até o teto de 16 KiB mesmo quando o header não existe.
-4. Normaliza e valida os campos com Zod. O fingerprint HMAC usa apenas a representação canônica normalizada, sem token, timestamp ou headers.
-5. Reserva a chave no PostgreSQL por 30 segundos. Uma repetição confirmada com conteúdo equivalente retorna `200` antes de chamar Siteverify, inclusive quando o token original já foi usado. Conteúdo diferente gera `409`; uma reserva concorrente em andamento retorna `503` com `Retry-After`.
-6. Para uma nova solicitação, valida o token com o Siteverify oficial, hostname derivado de uma origem permitida, action `contact_request` e timestamp dentro da validade de cinco minutos. A chamada tem timeout de cinco segundos.
-7. Uma transação PostgreSQL aplica o limite global e os limites por identidade, e grava `ContactRequest`, `Job` `CONTACT_NOTIFICATION`, o estado idempotente confirmado e `pg_notify`. O sinal é emitido na transação e só é entregue depois do commit. O envio assíncrono posterior é descrito em [email-delivery.md](email-delivery.md); nenhuma chamada de e-mail ocorre na requisição HTTP.
-8. O HTTP só responde sucesso depois do commit. A repetição idempotente não cria tarefa nem emite outra notificação. Falha durante a gravação reverte contato, job e estado confirmado juntos.
+2. Valida `Origin` e metadados de fetch. Aplica primeiro o limite persistente global de 600 tentativas por janela de dez minutos, antes de derivar a identidade de rede, ler o corpo ou chamar Siteverify.
+3. Deriva o endereço somente de `CF-Connecting-IP`, valida o IP e aplica até 20 tentativas por identidade de rede. Sem um endereço confiável, responde `503`.
+4. Faz leitura limitada do stream, com teto de 16 KiB e prazo total de dez segundos, valida JSON e rejeita propriedades extras. `Content-Length` é apenas uma verificação antecipada; o stream é contado mesmo quando o header não existe.
+5. Normaliza e valida os campos com Zod. O fingerprint HMAC usa apenas a representação canônica normalizada, sem token, timestamp ou headers.
+6. Reserva a chave no PostgreSQL por 30 segundos. Uma repetição confirmada com conteúdo equivalente retorna `200` antes de chamar Siteverify, inclusive quando o token original já foi usado. Conteúdo diferente gera `409`; uma reserva concorrente em andamento retorna `503` com `Retry-After`.
+7. Para uma nova solicitação, valida o token com o Siteverify oficial, hostname derivado de uma origem permitida, action `contact_request` e timestamp dentro da validade de cinco minutos. A chamada tem timeout de cinco segundos.
+8. Uma transação PostgreSQL aplica até cinco novos contatos por identidade de rede e até 100 novos contatos globalmente por janela de dez minutos, e grava `ContactRequest`, `Job` `CONTACT_NOTIFICATION`, o estado idempotente confirmado e `pg_notify`. O sinal é emitido na transação e só é entregue depois do commit. O envio assíncrono posterior é descrito em [email-delivery.md](email-delivery.md); nenhuma chamada de e-mail ocorre na requisição HTTP.
+9. O HTTP só responde sucesso depois do commit. A repetição idempotente não cria tarefa nem emite outra notificação. Falha durante a gravação reverte contato, job e estado confirmado juntos.
 
 Os registros de idempotência armazenam HMAC e chave UUID, sem copiar os campos pessoais. Expiram após sete dias; uma chave antiga pode representar uma nova solicitação depois desse período. A remoção oportunística é limitada a cem registros por submissão. A garantia de repetição cobre essa janela de sete dias.
 
@@ -79,8 +81,9 @@ A CSP permite `https://challenges.cloudflare.com` em `script-src`, `frame-src` e
 
 O backend mantém buckets fixos de dez minutos no PostgreSQL, compartilhados por todas as instâncias:
 
-- até 20 tentativas por identidade de rede, incluindo JSON ou validação inválidos;
-- até cinco novos contatos por identidade de rede; a cota é consumida na mesma transação do contato e job e reverte se a transação falhar;
+- até 600 tentativas globais por janela de dez minutos, verificadas primeiro depois da validação de origem e antes da identidade de rede, leitura do corpo e Siteverify;
+- até 20 tentativas por identidade de rede, verificadas em seguida e incluindo JSON ou validação inválidos;
+- até cinco novos contatos por identidade de rede e 100 globalmente por janela de dez minutos; as cotas são consumidas na mesma transação do contato e job e revertem se a transação falhar;
 - replays idempotentes passam pelo limite de tentativas, mas não consomem a cota de novos contatos.
 
 IPv4 é limitado por endereço; IPv6 é agrupado em prefixo `/64`. O endereço bruto é usado somente em memória para derivar HMAC com `CONTACT_RATE_LIMIT_SECRET`; o PostgreSQL armazena o HMAC de finalidade específica, o escopo, a janela e o contador. Buckets expiram 20 minutos após o início da janela. A limpeza oportunística apaga no máximo cem linhas expiradas por execução. Esses identificadores HMAC são pseudônimos e devem continuar sendo tratados como dados pessoais.
@@ -93,6 +96,8 @@ O código confia somente em `CF-Connecting-IP`. Ignora `X-Forwarded-For` e `X-Re
 4. não mapeie `X-Forwarded-For` nem `X-Real-IP` para uma identidade de cliente confiável sem uma cadeia de proxies explicitamente configurada.
 
 Enquanto essa topologia não estiver confirmada, a proteção de origem de rede não deve ser considerada resistente a spoofing. Não foi configurada uma regra WAF ou rate limit administrativo; a implementação não depende de recursos pagos ou de controles avançados da Cloudflare.
+
+Os buckets persistentes exigem consultas ao PostgreSQL para cada tentativa e, por si só, não protegem o pool de conexões contra um flood distribuído. A regra de rate limit na borda e o bloqueio de acesso direto à origem precisam ser verificados em 08D; os limites do handler reduzem parsing, chamadas ao Turnstile e novas gravações, mas não substituem esse controle operacional.
 
 O formulário coleta nome e WhatsApp obrigatórios, além de e-mail e mensagem opcionais, para que a Golden responda à solicitação. Também guarda assunto, serviço e origem. Turnstile recebe dados técnicos necessários para validar o desafio. A operação de abuso usa pseudônimos HMAC de IP e fingerprints HMAC dos dados normalizados. Não foram definidos prazo de retenção de contatos/jobs, base legal, canal de direitos dos titulares nem política pública aprovada. A análise e aprovação desses pontos continuam pendentes; nenhuma captação pública deve ser ativada antes disso. Não foi adicionado checkbox de consentimento.
 

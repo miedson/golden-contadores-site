@@ -7,10 +7,15 @@ import { contactRequestInputSchema } from "./contact-request-schema";
 import { fingerprintContactRequest } from "./contact-fingerprint";
 import { contactRateLimitSubjectHash, isAllowedContactOrigin, trustedCloudflareClientAddress } from "./contact-security";
 import { verifyContactTurnstile } from "./contact-turnstile";
-import type { ContactRateLimitScope } from "./contact-rate-limit";
+import {
+  CONTACT_GLOBAL_ATTEMPT_RATE_LIMIT,
+  CONTACT_GLOBAL_RATE_LIMIT_SUBJECT,
+  type ContactRateLimitScope
+} from "./contact-rate-limit";
 import type { ContactSubmissionClaim } from "./contact-request";
 
 export const CONTACT_REQUEST_MAX_BYTES = 16 * 1024;
+export const CONTACT_REQUEST_BODY_TIMEOUT_MS = 10_000;
 const attemptRateLimit = 20;
 
 const contactEnvelopeSchema = z.object({
@@ -96,9 +101,9 @@ function parseContentType(request: Request) {
   return mediaType === "application/json" && parameters.every((parameter) => parameter === "charset=utf-8");
 }
 
-async function readLimitedJson(request: Request): Promise<
+async function readLimitedJsonWithTimeout(request: Request, timeoutMs: number): Promise<
   | { ok: true; value: unknown }
-  | { ok: false; reason: "too_large" | "invalid" }
+  | { ok: false; reason: "too_large" | "too_slow" | "invalid" }
 > {
   const contentLength = request.headers.get("content-length");
   if (contentLength !== null) {
@@ -110,21 +115,38 @@ async function readLimitedJson(request: Request): Promise<
 
   const chunks: Uint8Array[] = [];
   let total = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      reject(new Error("CONTACT_REQUEST_BODY_TIMEOUT"));
+    }, timeoutMs);
+  });
   try {
     while (true) {
-      const next = await reader.read();
+      const next = await Promise.race([reader.read(), timeout]);
       if (next.done) break;
       total += next.value.byteLength;
       if (total > CONTACT_REQUEST_MAX_BYTES) {
-        await reader.cancel();
+        void reader.cancel().catch(() => undefined);
         return { ok: false, reason: "too_large" };
       }
       chunks.push(next.value);
     }
   } catch {
+    if (timedOut) {
+      void reader.cancel().catch(() => undefined);
+      return { ok: false, reason: "too_slow" };
+    }
     return { ok: false, reason: "invalid" };
   } finally {
-    reader.releaseLock();
+    if (timer !== undefined) clearTimeout(timer);
+    try {
+      reader.releaseLock();
+    } catch {
+      // Cancellation of a stalled request can leave the underlying stream settling.
+    }
   }
 
   const bytes = new Uint8Array(total);
@@ -151,7 +173,10 @@ function fieldsFromIssues(issues: Array<{ field: string; message: string }>) {
   return fields;
 }
 
-export function createContactPostHandler(dependencies: ContactRouteDependencies) {
+export function createContactPostHandler(
+  dependencies: ContactRouteDependencies,
+  requestBodyTimeoutMs = CONTACT_REQUEST_BODY_TIMEOUT_MS
+) {
   return async function POST(request: Request) {
     const requestId = dependencies.requestId();
     const startedAt = Date.now();
@@ -174,6 +199,25 @@ export function createContactPostHandler(dependencies: ContactRouteDependencies)
       logResult = "origin_rejected";
       dependencies.logger("contact.origin_rejected", requestId, 403, Date.now() - startedAt);
       return respond(403, { ok: false, code: "CONTACT_ORIGIN_REJECTED", message: "Não foi possível validar a origem desta solicitação." });
+    }
+
+    let globalAttemptLimit: RateLimitResult;
+    try {
+      globalAttemptLimit = await dependencies.consumeRateLimit(
+        "attempt",
+        CONTACT_GLOBAL_RATE_LIMIT_SUBJECT,
+        CONTACT_GLOBAL_ATTEMPT_RATE_LIMIT
+      );
+    } catch {
+      dependencies.logger("contact.rate_limit_unavailable", requestId, 503, Date.now() - startedAt);
+      return unavailable(requestId);
+    }
+    if (!globalAttemptLimit.allowed) {
+      logResult = "global_attempt_rate_limited";
+      if (Math.random() < 0.1) dependencies.logger("contact.rate_limited", requestId, 429, Date.now() - startedAt);
+      return respond(429, { ok: false, code: "RATE_LIMITED", message: "Muitas tentativas foram realizadas. Tente novamente mais tarde." }, {
+        "Retry-After": String(globalAttemptLimit.retryAfter)
+      });
     }
 
     const address = dependencies.getAddress(request);
@@ -203,11 +247,15 @@ export function createContactPostHandler(dependencies: ContactRouteDependencies)
       return respond(415, { ok: false, code: "UNSUPPORTED_MEDIA_TYPE", message: "Não foi possível processar esta solicitação." });
     }
 
-    const body = await readLimitedJson(request);
+    const body = await readLimitedJsonWithTimeout(request, requestBodyTimeoutMs);
     if (!body.ok) {
       if (body.reason === "too_large") {
         logResult = "payload_too_large";
         return respond(413, { ok: false, code: "PAYLOAD_TOO_LARGE", message: "A solicitação excede o tamanho permitido." });
+      }
+      if (body.reason === "too_slow") {
+        logResult = "request_body_timeout";
+        return respond(408, { ok: false, code: "REQUEST_TIMEOUT", message: "A solicitação demorou demais. Tente novamente." });
       }
       logResult = "invalid_json";
       return respond(400, { ok: false, code: "INVALID_REQUEST", message: "Confira os dados e tente novamente." });

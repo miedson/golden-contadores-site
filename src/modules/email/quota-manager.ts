@@ -28,6 +28,7 @@ export type ReservationResult = ReservedAttempt
 
 type ReservationRow = { createdAt: Date; recipientUnits: number; status: string };
 type TimeRow = { now: Date };
+const RESEND_MONTHLY_ACCOUNTING_WINDOW_MS = 32 * 24 * 60 * 60 * 1_000;
 
 export function reconciliationDelayMs(provider: EmailProviderName, replayCount = 0) {
   return provider === "RESEND" && replayCount < 2 ? 5 * 60_000 : 24 * 60 * 60_000;
@@ -83,15 +84,15 @@ function nextQuotaTime(input: {
     ? input.now
     : input.effectiveMonthlyUsed + input.units <= effectiveLimit(input.limits.monthlyLimit, input.limits.marginPercent)
       ? input.now
-      : capacityAvailableAt(input.monthly, input.units, effectiveLimit(input.limits.monthlyLimit, input.limits.marginPercent), 30 * 24 * 60 * 60 * 1000, input.now);
+      : capacityAvailableAt(input.monthly, input.units, effectiveLimit(input.limits.monthlyLimit, input.limits.marginPercent), RESEND_MONTHLY_ACCOUNTING_WINDOW_MS, input.now);
   if (
     input.provider === "RESEND"
     && input.limits.monthlyLimit !== undefined
     && input.effectiveMonthlyUsed + input.units > effectiveLimit(input.limits.monthlyLimit, input.limits.marginPercent)
   ) {
     const observedRelease = input.monthlyQuotaObservedAt
-      ? new Date(input.monthlyQuotaObservedAt.getTime() + 30 * 24 * 60 * 60 * 1000)
-      : new Date(input.now.getTime() + 30 * 24 * 60 * 60 * 1000);
+      ? new Date(input.monthlyQuotaObservedAt.getTime() + RESEND_MONTHLY_ACCOUNTING_WINDOW_MS)
+      : new Date(input.now.getTime() + RESEND_MONTHLY_ACCOUNTING_WINDOW_MS);
     monthlyAt = monthlyAt ? new Date(Math.max(monthlyAt.getTime(), observedRelease.getTime())) : observedRelease;
   }
   if (!dailyAt || !monthlyAt) return null;
@@ -124,7 +125,7 @@ async function getReservations(transaction: Prisma.TransactionClient, provider: 
     FROM public.email_quota_reservations
     WHERE provider = ${provider}::public.email_provider
       AND status <> 'RELEASED'::public.email_quota_reservation_status
-      AND created_at > clock_timestamp() - INTERVAL '30 days'
+      AND created_at > clock_timestamp() - INTERVAL '32 days'
     ORDER BY created_at
   `);
 }
@@ -245,19 +246,21 @@ export async function reserveProviderAttempt(
       dailyQuotaObservedAt: Date | null;
       observedMonthlyQuota: number | null;
       monthlyQuotaObservedAt: Date | null;
+      lastErrorCode: string | null;
     }>>(Prisma.sql`
       SELECT circuit_state::text AS "circuitState", open_until AS "openUntil",
         probe_lease_until AS "probeLeaseUntil", observed_daily_quota AS "observedDailyQuota",
         daily_quota_observed_at AS "dailyQuotaObservedAt",
         observed_monthly_quota AS "observedMonthlyQuota",
-        monthly_quota_observed_at AS "monthlyQuotaObservedAt"
+        monthly_quota_observed_at AS "monthlyQuotaObservedAt",
+        last_error_code AS "lastErrorCode"
       FROM public.email_provider_state WHERE provider = ${input.provider}::public.email_provider
       FOR UPDATE
     `);
     const state = stateRows[0];
     const utcDayStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
     const dailyWindowStart = input.provider === "RESEND" ? utcDayStart : now.getTime() - 24 * 60 * 60 * 1000;
-    const monthlyWindowStart = now.getTime() - 30 * 24 * 60 * 60 * 1000;
+    const monthlyWindowStart = now.getTime() - RESEND_MONTHLY_ACCOUNTING_WINDOW_MS;
     const dailyRelevant = daily.filter((row) => row.createdAt.getTime() >= dailyWindowStart);
     const monthlyRelevant = monthly.filter((row) => row.createdAt.getTime() >= monthlyWindowStart);
     const dailyObservationIsCurrent = input.provider === "RESEND"
@@ -304,10 +307,15 @@ export async function reserveProviderAttempt(
       ? Number.POSITIVE_INFINITY
       : effectiveLimit(input.limits.monthlyLimit, input.limits.marginPercent);
     if (dailyUsed + input.recipientUnits > dailyCapacity || monthlyUsed + input.recipientUnits > monthlyCapacity) {
-      return { kind: "quota", nextAvailableAt: availableAt ?? new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000) };
+      return { kind: "quota", nextAvailableAt: availableAt ?? new Date(now.getTime() + RESEND_MONTHLY_ACCOUNTING_WINDOW_MS) };
     }
     if (!state) return { kind: "circuit", nextAvailableAt: new Date(now.getTime() + 60_000) };
     if (state.circuitState === "OPEN" && state.openUntil && state.openUntil > now) {
+      if (state.lastErrorCode === "PROVIDER_DAILY_QUOTA_EXHAUSTED"
+        || state.lastErrorCode === "PROVIDER_MONTHLY_QUOTA_EXHAUSTED"
+        || state.lastErrorCode === "PROVIDER_QUOTA_EXHAUSTED") {
+        return { kind: "quota", nextAvailableAt: state.openUntil };
+      }
       return { kind: "circuit", nextAvailableAt: state.openUntil };
     }
     if (state.circuitState === "HALF_OPEN" && state.probeLeaseUntil && state.probeLeaseUntil > now) {
@@ -600,6 +608,32 @@ export async function finishProviderAttempt(
               updated_at = clock_timestamp()
           WHERE provider = ${attempt.provider}::public.email_provider
         `);
+      } else if ([
+        "PROVIDER_RATE_LIMIT",
+        "PROVIDER_DAILY_QUOTA_EXHAUSTED",
+        "PROVIDER_MONTHLY_QUOTA_EXHAUSTED",
+        "PROVIDER_QUOTA_EXHAUSTED"
+      ].includes(input.errorCode ?? "")) {
+        await transaction.$executeRaw(Prisma.sql`
+          UPDATE public.email_provider_state
+          SET circuit_state = 'OPEN'::public.email_circuit_state,
+              consecutive_errors = 0,
+              last_error_code = ${input.errorCode},
+              open_until = clock_timestamp() + (${Math.max(30_000, input.providerCooldownMs ?? 60_000)} * INTERVAL '1 millisecond'),
+              probe_lease_until = NULL,
+              updated_at = clock_timestamp()
+          WHERE provider = ${attempt.provider}::public.email_provider
+        `);
+      } else if (input.errorCode === "PROVIDER_REJECTED") {
+        await transaction.$executeRaw(Prisma.sql`
+          UPDATE public.email_provider_state
+          SET circuit_state = 'CLOSED'::public.email_circuit_state,
+              consecutive_errors = 0, open_until = NULL, probe_lease_until = NULL,
+              last_error_code = NULL,
+              updated_at = clock_timestamp()
+          WHERE provider = ${attempt.provider}::public.email_provider
+            AND circuit_state = 'HALF_OPEN'::public.email_circuit_state
+        `);
       }
     } else {
       await transaction.$executeRaw(Prisma.sql`
@@ -651,7 +685,7 @@ export async function finishProviderAttempt(
       await transaction.$executeRaw(Prisma.sql`
         UPDATE public.email_provider_state
         SET observed_monthly_quota = CASE
-              WHEN monthly_quota_observed_at > clock_timestamp() - INTERVAL '30 days'
+              WHEN monthly_quota_observed_at > clock_timestamp() - INTERVAL '32 days'
                 THEN GREATEST(observed_monthly_quota, ${input.quotaObservation.monthlyUsed})
               ELSE ${input.quotaObservation.monthlyUsed}
             END,

@@ -7,6 +7,7 @@ import {
   CONTACT_REQUEST_MAX_BYTES,
   type ContactRouteDependencies
 } from "./contact-http";
+import { CONTACT_GLOBAL_RATE_LIMIT_SUBJECT } from "./contact-rate-limit";
 
 const environment = readContactEnvironment({
   CONTACT_FORM_ENABLED: "true",
@@ -32,19 +33,28 @@ const validPayload = {
 function createHarness() {
   const submissions = new Map<string, { fingerprint: string; state: "verifying" | "committed"; token: string }>();
   const events: string[] = [];
-  const counters = { verify: 0, persist: 0, attemptLimits: 0, submissionLimits: 0 };
+  const counters = { verify: 0, persist: 0, attemptLimits: 0, globalAttemptLimits: 0, addressAttemptLimits: 0, addressReads: 0, submissionLimits: 0 };
   let nextLimit: { allowed: boolean; retryAfter: number } = { allowed: true, retryAfter: 600 };
+  let nextGlobalLimit = nextLimit;
   let enabled = true;
   let capabilities = { notificationHandlerOperational: true, notificationChannelConfigured: true, privacyApproved: true };
 
   const dependencies: ContactRouteDependencies = {
     readEnvironment: () => enabled ? environment : { requested: false, configured: true },
     capabilities: () => capabilities,
-    getAddress: () => "198.51.100.7",
+    getAddress: () => { counters.addressReads += 1; return "198.51.100.7"; },
     hashAddress: () => "a".repeat(64),
-    consumeRateLimit: async (scope) => {
-      if (scope === "attempt") counters.attemptLimits += 1;
-      else counters.submissionLimits += 1;
+    consumeRateLimit: async (scope, subjectHash) => {
+      if (scope === "attempt" && subjectHash === CONTACT_GLOBAL_RATE_LIMIT_SUBJECT) {
+        counters.globalAttemptLimits += 1;
+        return nextGlobalLimit;
+      }
+      if (scope === "attempt") {
+        counters.attemptLimits += 1;
+        counters.addressAttemptLimits += 1;
+      } else {
+        counters.submissionLimits += 1;
+      }
       return nextLimit;
     },
     fingerprint: (data) => JSON.stringify(data),
@@ -78,11 +88,13 @@ function createHarness() {
   };
 
   return {
-    post: createContactPostHandler(dependencies),
+    post: (request: Request) => createContactPostHandler(dependencies, 10)(request),
     events,
     counters,
     submissions,
-    setLimit(result: { allowed: boolean; retryAfter: number }) { nextLimit = result; },
+    setLimit(result: { allowed: boolean; retryAfter: number }) { nextLimit = result; nextGlobalLimit = result; },
+    setGlobalLimit(result: { allowed: boolean; retryAfter: number }) { nextGlobalLimit = result; },
+    setAddressLimit(result: { allowed: boolean; retryAfter: number }) { nextLimit = result; },
     disable() { enabled = false; },
     setCapabilities(value: typeof capabilities) { capabilities = value; }
   };
@@ -144,6 +156,46 @@ test("rejects malformed JSON, unsupported content types, oversized streams and u
   assert.equal((await responseJson(unexpected)).code, "UNEXPECTED_FIELDS");
 });
 
+test("body deadlines return promptly when cancelling a slow or oversized stream stalls", async () => {
+  const headers = new Headers({
+    "content-type": "application/json",
+    origin: "https://golden.example",
+    "sec-fetch-site": "same-origin",
+    "cf-connecting-ip": "198.51.100.7",
+    "idempotency-key": randomUUID()
+  });
+  const stalled = new ReadableStream<Uint8Array>({
+    pull: () => new Promise<void>(() => undefined),
+    cancel: () => new Promise<void>(() => undefined)
+  });
+  const slowRequest = new Request("https://golden.example/api/contact", {
+    method: "POST",
+    headers,
+    body: stalled,
+    duplex: "half"
+  } as RequestInit);
+  const slowStartedAt = Date.now();
+  const slowResponse = await createHarness().post(slowRequest);
+  assert.equal(slowResponse.status, 408);
+  assert.ok(Date.now() - slowStartedAt < 1_000);
+
+  const oversized = new ReadableStream<Uint8Array>({
+    start: (controller) => controller.enqueue(new Uint8Array(CONTACT_REQUEST_MAX_BYTES + 1)),
+    pull: () => new Promise<void>(() => undefined),
+    cancel: () => new Promise<void>(() => undefined)
+  });
+  const oversizedRequest = new Request("https://golden.example/api/contact", {
+    method: "POST",
+    headers: new Headers({ ...Object.fromEntries(headers.entries()), "idempotency-key": randomUUID() }),
+    body: oversized,
+    duplex: "half"
+  } as RequestInit);
+  const oversizedStartedAt = Date.now();
+  const oversizedResponse = await createHarness().post(oversizedRequest);
+  assert.equal(oversizedResponse.status, 413);
+  assert.ok(Date.now() - oversizedStartedAt < 1_000);
+});
+
 test("validates catalog values and rejects external origins and honeypot submissions", async () => {
   const invalidFields = await createHarness().post(makeRequest({ ...validPayload, reasonId: "made-up-topic" }));
   assert.equal(invalidFields.status, 422);
@@ -196,11 +248,24 @@ test("requires Turnstile for new contacts and permits a fresh token after reject
 
 test("rate limiting returns Retry-After and feature controls fail closed", async () => {
   const limited = createHarness();
-  limited.setLimit({ allowed: false, retryAfter: 87 });
+  limited.setGlobalLimit({ allowed: false, retryAfter: 87 });
   const rateLimited = await limited.post(makeRequest());
   assert.equal(rateLimited.status, 429);
   assert.equal(rateLimited.headers.get("retry-after"), "87");
   assert.equal(limited.counters.verify, 0);
+  assert.equal(limited.counters.globalAttemptLimits, 1);
+  assert.equal(limited.counters.addressAttemptLimits, 0);
+  assert.equal(limited.counters.addressReads, 0);
+
+  const addressLimited = createHarness();
+  addressLimited.setGlobalLimit({ allowed: true, retryAfter: 600 });
+  addressLimited.setAddressLimit({ allowed: false, retryAfter: 87 });
+  const addressResponse = await addressLimited.post(makeRequest());
+  assert.equal(addressResponse.status, 429);
+  assert.equal(addressResponse.headers.get("retry-after"), "87");
+  assert.equal(addressLimited.counters.addressAttemptLimits, 1);
+  assert.equal(addressLimited.counters.globalAttemptLimits, 1);
+  assert.equal(addressLimited.counters.addressReads, 1);
 
   const disabled = createHarness();
   disabled.disable();
@@ -211,4 +276,35 @@ test("rate limiting returns Retry-After and feature controls fail closed", async
   missingCapability.setCapabilities({ notificationHandlerOperational: false, notificationChannelConfigured: true, privacyApproved: true });
   assert.equal((await missingCapability.post(makeRequest())).status, 503);
   assert.equal(missingCapability.counters.persist, 0);
+});
+
+test("slow request bodies are cancelled after the body deadline", async () => {
+  const harness = createHarness();
+  let cancelled = false;
+  const body = new ReadableStream<Uint8Array>({
+    pull() {
+      return new Promise<void>(() => undefined);
+    },
+    cancel() {
+      cancelled = true;
+    }
+  });
+  const request = new Request("https://golden.example/api/contact", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      origin: "https://golden.example",
+      "sec-fetch-site": "same-origin",
+      "cf-connecting-ip": "198.51.100.7",
+      "idempotency-key": randomUUID()
+    },
+    body,
+    duplex: "half"
+  } as RequestInit);
+
+  const response = await harness.post(request);
+  assert.equal(response.status, 408);
+  assert.equal((await responseJson(response)).code, "REQUEST_TIMEOUT");
+  assert.equal(cancelled, true);
+  assert.equal(harness.counters.verify, 0);
 });

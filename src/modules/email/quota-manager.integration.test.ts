@@ -196,6 +196,16 @@ test("450 synthetic notifications respect Brevo priority, Resend fallback, and r
       WHERE delivery.contact_request_id IN (${Prisma.join(fixtures.map((item) => Prisma.sql`${item.contactId}::uuid`))})
     `;
     assert.deepEqual(summary, { deliveries: 450, accepted: 400, waiting: 50, attempts: 400, brevo: 300, resend: 100 });
+    const deferredFixtures = fixtures.filter((_, index) => results[index]?.kind === "deferred");
+    assert.equal(deferredFixtures.length, 50);
+    const waitingBeforeResume = await worker!.$queryRaw<Array<{ id: string; status: string }>>(Prisma.sql`
+      SELECT id::text AS id, status::text AS status
+      FROM public.email_deliveries
+      WHERE contact_request_id IN (${Prisma.join(deferredFixtures.map((item) => Prisma.sql`${item.contactId}::uuid`))})
+      ORDER BY contact_request_id
+    `);
+    assert.equal(waitingBeforeResume.length, 50);
+    assert.ok(waitingBeforeResume.every((delivery) => delivery.status === "WAITING_QUOTA"));
 
     await admin!.$executeRaw(Prisma.sql`
       UPDATE public.email_quota_reservations AS reservation
@@ -206,12 +216,31 @@ test("450 synthetic notifications respect Brevo priority, Resend fallback, and r
         AND attempt.provider = 'BREVO'::public.email_provider
         AND delivery.contact_request_id IN (${Prisma.join(fixtures.map((item) => Prisma.sql`${item.contactId}::uuid`))})
     `);
-    const firstDeferredIndex = results.findIndex((result) => result.kind === "deferred");
-    const firstDeferredFixture = fixtures[firstDeferredIndex];
-    assert.ok(firstDeferredFixture);
-    const resumed = await execute(handler, firstDeferredFixture);
-    assert.deepEqual(resumed, { kind: "complete" });
-    assert.deepEqual(counts, { BREVO: 301, RESEND: 100 });
+    const restartedHandler = handlerFor(operationalConfig, counts);
+    const resumed = await Promise.all(deferredFixtures.map((fixture) => execute(restartedHandler, fixture)));
+    assert.equal(resumed.filter((result) => result.kind === "complete").length, 50);
+    assert.deepEqual(counts, { BREVO: 350, RESEND: 100 });
+    const deliveriesAfterResume = await worker!.$queryRaw<Array<{ id: string; status: string }>>(Prisma.sql`
+      SELECT id::text AS id, status::text AS status
+      FROM public.email_deliveries
+      WHERE contact_request_id IN (${Prisma.join(deferredFixtures.map((item) => Prisma.sql`${item.contactId}::uuid`))})
+      ORDER BY contact_request_id
+    `);
+    assert.deepEqual(deliveriesAfterResume.map((delivery) => delivery.id), waitingBeforeResume.map((delivery) => delivery.id));
+    assert.ok(deliveriesAfterResume.every((delivery) => delivery.status === "ACCEPTED"));
+    const [finalSummary] = await worker!.$queryRaw<Array<{ deliveries: number; accepted: number; attempts: number; brevo: number; resend: number }>>`
+      SELECT
+        count(DISTINCT delivery.id)::int AS deliveries,
+        count(*) FILTER (WHERE delivery.status = 'ACCEPTED')::int AS accepted,
+        (SELECT count(*)::int FROM public.email_delivery_attempts AS attempt
+         JOIN public.email_deliveries AS item ON item.id = attempt.delivery_id
+         WHERE item.contact_request_id IN (${Prisma.join(fixtures.map((item) => Prisma.sql`${item.contactId}::uuid`))})) AS attempts,
+        count(*) FILTER (WHERE delivery.status = 'ACCEPTED' AND delivery.provider = 'BREVO')::int AS brevo,
+        count(*) FILTER (WHERE delivery.status = 'ACCEPTED' AND delivery.provider = 'RESEND')::int AS resend
+      FROM public.email_deliveries AS delivery
+      WHERE delivery.contact_request_id IN (${Prisma.join(fixtures.map((item) => Prisma.sql`${item.contactId}::uuid`))})
+    `;
+    assert.deepEqual(finalSummary, { deliveries: 450, accepted: 450, attempts: 450, brevo: 350, resend: 100 });
   } finally {
     await cleanup(fixtures);
   }
@@ -235,6 +264,19 @@ test("concurrent workers reserve only one monthly Resend unit and safely use it 
     await admin!.$executeRaw(Prisma.sql`
       UPDATE public.email_quota_reservations AS reservation
       SET created_at = clock_timestamp() - INTERVAL '31 days', updated_at = clock_timestamp()
+      FROM public.email_delivery_attempts AS attempt
+      JOIN public.email_deliveries AS delivery ON delivery.id = attempt.delivery_id
+      WHERE reservation.id = attempt.quota_reservation_id
+        AND attempt.provider = 'RESEND'::public.email_provider
+        AND delivery.contact_request_id IN (${Prisma.join(fixtures.map((item) => Prisma.sql`${item.contactId}::uuid`))})
+    `);
+    const stillWithinConservativeWindow = await execute(handler, deferredFixture);
+    assert.equal(stillWithinConservativeWindow.kind, "deferred");
+    assert.deepEqual(counts, { BREVO: 1, RESEND: 1 });
+
+    await admin!.$executeRaw(Prisma.sql`
+      UPDATE public.email_quota_reservations AS reservation
+      SET created_at = clock_timestamp() - INTERVAL '33 days', updated_at = clock_timestamp()
       FROM public.email_delivery_attempts AS attempt
       JOIN public.email_deliveries AS delivery ON delivery.id = attempt.delivery_id
       WHERE reservation.id = attempt.quota_reservation_id
@@ -386,10 +428,10 @@ test("an indeterminate Resend send is not replayed after notification content ch
   }
 });
 
-test("repeated explicit provider quota rejections keep the delivery pending", {
+test("explicit provider quota rejections cool down across the notification backlog", {
   skip: !admin || !worker
 }, async () => {
-  const fixtures = await seedJobs(1, randomUUID());
+  const fixtures = await seedJobs(3, randomUUID());
   try {
     await resetProviderState();
     const counts = { BREVO: 0, RESEND: 0 };
@@ -412,18 +454,28 @@ test("repeated explicit provider quota rejections keep the delivery pending", {
       }
     };
     const handler = createContactNotificationHandler({ prisma: worker!, config: operationalConfig, providers });
-    for (let attempt = 0; attempt < 6; attempt += 1) {
-      assert.equal((await execute(handler, fixtures[0]!)).kind, "deferred");
-    }
-    const [delivery] = await worker!.$queryRaw<Array<{ status: string; attemptCount: number }>>`
+    const firstResult = await execute(handler, fixtures[0]!);
+    const remainingResults = await Promise.all(fixtures.slice(1).map((fixture) => execute(handler, fixture)));
+    const results = [firstResult, ...remainingResults];
+    assert.ok(results.every((result) => result.kind === "deferred"));
+    const [brevoState] = await worker!.$queryRaw<Array<{ remainingSeconds: number }>>`
+      SELECT EXTRACT(EPOCH FROM (open_until - clock_timestamp()))::int AS "remainingSeconds"
+      FROM public.email_provider_state
+      WHERE provider = 'BREVO'::public.email_provider
+    `;
+    assert.ok(brevoState!.remainingSeconds <= 24 * 60 * 60);
+    assert.ok(brevoState!.remainingSeconds > 0);
+    const deliveries = await worker!.$queryRaw<Array<{ status: string; attemptCount: number }>>(Prisma.sql`
       SELECT delivery.status::text AS status, count(attempt.id)::int AS "attemptCount"
       FROM public.email_deliveries AS delivery
       LEFT JOIN public.email_delivery_attempts AS attempt ON attempt.delivery_id = delivery.id
-      WHERE delivery.job_id = ${fixtures[0]!.jobId}::uuid
+      WHERE delivery.job_id IN (${Prisma.join(fixtures.map((item) => Prisma.sql`${item.jobId}::uuid`))})
       GROUP BY delivery.id
-    `;
-    assert.deepEqual(counts, { BREVO: 6, RESEND: 6 });
-    assert.deepEqual(delivery, { status: "WAITING_QUOTA", attemptCount: 12 });
+    `);
+    assert.deepEqual(counts, { BREVO: 1, RESEND: 1 });
+    assert.equal(deliveries.length, 3);
+    assert.ok(deliveries.every((delivery) => delivery.status === "WAITING_QUOTA"));
+    assert.deepEqual(deliveries.map((delivery) => delivery.attemptCount).sort((a, b) => a - b), [0, 0, 2]);
   } finally {
     await cleanup(fixtures);
   }

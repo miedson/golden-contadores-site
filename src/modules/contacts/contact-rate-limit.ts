@@ -5,6 +5,7 @@ import { getPrismaClient } from "../../database/prisma";
 type RateLimitWriter = Pick<PrismaClient, "$queryRaw">;
 export type ContactRateLimitScope = "attempt" | "submission" | "global";
 export const CONTACT_SUBMISSION_RATE_LIMIT = 5;
+export const CONTACT_GLOBAL_ATTEMPT_RATE_LIMIT = 600;
 export const CONTACT_GLOBAL_SUBMISSION_RATE_LIMIT = 100;
 export const CONTACT_GLOBAL_RATE_LIMIT_SUBJECT = "0".repeat(64);
 

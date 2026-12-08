@@ -32,6 +32,50 @@ export type EmailProviderAdapter = {
 const messageResponse = z.object({ messageId: z.string().min(1).max(255) }).passthrough();
 const resendResponse = z.object({ id: z.string().min(1).max(255) }).passthrough();
 const errorResponse = z.object({ name: z.string().optional(), code: z.string().optional() }).passthrough();
+const MAX_PROVIDER_RESPONSE_BYTES = 16 * 1024;
+
+async function readBoundedJson(response: Response): Promise<unknown | null> {
+  const contentLength = response.headers.get("content-length");
+  if (contentLength && /^\d+$/.test(contentLength) && Number(contentLength) > MAX_PROVIDER_RESPONSE_BYTES) {
+    await response.body?.cancel().catch(() => undefined);
+    return null;
+  }
+  const reader = response.body?.getReader();
+  if (!reader) return null;
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const next = await reader.read();
+      if (next.done) break;
+      total += next.value.byteLength;
+      if (total > MAX_PROVIDER_RESPONSE_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        return null;
+      }
+      chunks.push(next.value);
+    }
+  } catch {
+    return null;
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // The response stream can still be settling after cancellation.
+    }
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch {
+    return null;
+  }
+}
 
 function retryAfterMs(retryAfter: string | null, resetSeconds: string | null) {
   for (const header of [retryAfter, resetSeconds]) {
@@ -88,14 +132,11 @@ async function sendRequest(input: {
   const withObservation = <T extends ProviderSendResult>(result: T): T =>
     (Object.keys(observation).length > 0 ? { ...result, quotaObservation: observation } : result) as T;
 
+  const responseBody = await readBoundedJson(response);
   let providerErrorCode = "";
   if (!response.ok) {
-    try {
-      const parsed = errorResponse.safeParse(await response.clone().json());
-      if (parsed.success) providerErrorCode = (parsed.data.name ?? parsed.data.code ?? "").toLowerCase();
-    } catch {
-      // HTTP status remains authoritative when a provider omits a structured error body.
-    }
+    const parsed = errorResponse.safeParse(responseBody);
+    if (parsed.success) providerErrorCode = (parsed.data.name ?? parsed.data.code ?? "").toLowerCase();
   }
 
   if (providerErrorCode === "not_enough_credits") {
@@ -109,15 +150,11 @@ async function sendRequest(input: {
   }
 
   if (response.ok) {
-    try {
-      const parsed = input.successSchema.safeParse(await response.json());
-      const messageId = parsed.success ? parsed.data.messageId ?? parsed.data.id : undefined;
-      return withObservation(messageId
-        ? { kind: "accepted", messageId }
-        : { kind: "indeterminate", code: "INVALID_PROVIDER_RESPONSE" });
-    } catch {
-      return withObservation({ kind: "indeterminate", code: "INVALID_PROVIDER_RESPONSE" });
-    }
+    const parsed = input.successSchema.safeParse(responseBody);
+    const messageId = parsed.success ? parsed.data.messageId ?? parsed.data.id : undefined;
+    return withObservation(messageId
+      ? { kind: "accepted", messageId }
+      : { kind: "indeterminate", code: "INVALID_PROVIDER_RESPONSE" });
   }
 
   if (response.status === 429) {

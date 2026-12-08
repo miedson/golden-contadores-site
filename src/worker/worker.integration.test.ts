@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { after, test, type TestContext } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../generated/prisma/client";
+import { Prisma, PrismaClient } from "../generated/prisma/client";
 import { readWorkerEnvironment } from "../config/worker-env";
 import { createPrismaClient } from "../database/prisma-client";
 import { getPrismaClient } from "../database/prisma";
@@ -77,12 +77,21 @@ function registryFor(handler: JobHandler<unknown>, timeoutMs = 5_000): JobRegist
 function trackRows(testContext: TestContext, prisma: PrismaClient) {
   const contactIds: string[] = [];
   const jobIds: string[] = [];
+  const emailDeliveryIds: string[] = [];
+  const emailReservationIds: string[] = [];
   testContext.after(async () => {
+    if (emailDeliveryIds.length) {
+      await admin.$executeRaw`DELETE FROM public.email_delivery_attempts WHERE delivery_id = ANY(${emailDeliveryIds}::uuid[])`;
+      await admin.$executeRaw`DELETE FROM public.email_deliveries WHERE id = ANY(${emailDeliveryIds}::uuid[])`;
+    }
+    if (emailReservationIds.length) {
+      await admin.$executeRaw`DELETE FROM public.email_quota_reservations WHERE id = ANY(${emailReservationIds}::uuid[])`;
+    }
     if (jobIds.length) await admin.job.deleteMany({ where: { id: { in: jobIds } } });
     if (contactIds.length) await admin.contactRequest.deleteMany({ where: { id: { in: contactIds } } });
     await prisma.$disconnect();
   });
-  return { contactIds, jobIds };
+  return { contactIds, jobIds, emailDeliveryIds, emailReservationIds };
 }
 
 async function createContact(contactIds: string[]) {
@@ -357,6 +366,126 @@ test("expired leases are recovered, last attempts fail, and old tokens cannot wr
   const failedTask = await admin.job.findUnique({ where: { id: lastAttemptTask.id } });
   assert.equal(failedTask?.status, "FAILED");
   assert.equal(failedTask?.lastErrorCode, "LEASE_EXPIRED");
+});
+
+test("terminal contact lease recovery preserves uncertain sends and releases pre-send reservations", async (testContext) => {
+  const workerA = await createWorkerDb();
+  const workerB = await createWorkerDb();
+  const { contactIds, jobIds, emailDeliveryIds, emailReservationIds } = trackRows(testContext, workerA);
+  testContext.after(async () => workerB.$disconnect());
+  const testRegistry = registryFor(async () => undefined);
+  const tasks = [await createTask(contactIds, jobIds, 1), await createTask(contactIds, jobIds, 1)];
+  const firstClaim = await claimJobs(workerA, {
+    workerId: "terminal-email-recovery-worker",
+    capacity: 2,
+    leaseDurationMs: 250,
+    maxAttempts: 1,
+    registry: testRegistry
+  });
+  assert.equal(firstClaim.jobs.length, 2);
+
+  const sendStartedFixture = {
+    deliveryId: randomUUID(),
+    reservationId: randomUUID(),
+    attemptId: randomUUID(),
+    task: tasks[0]!
+  };
+  const sendNotStartedFixture = {
+    deliveryId: randomUUID(),
+    reservationId: randomUUID(),
+    attemptId: randomUUID(),
+    task: tasks[1]!
+  };
+  emailDeliveryIds.push(sendStartedFixture.deliveryId, sendNotStartedFixture.deliveryId);
+  emailReservationIds.push(sendStartedFixture.reservationId, sendNotStartedFixture.reservationId);
+
+  for (const fixture of [sendStartedFixture, sendNotStartedFixture]) {
+    await admin.$executeRaw(Prisma.sql`
+      INSERT INTO public.email_quota_reservations (id, provider, recipient_units, status)
+      VALUES (
+        ${fixture.reservationId}::uuid,
+        'BREVO'::public.email_provider,
+        1,
+        ${fixture === sendStartedFixture ? "STARTED" : "RESERVED"}::public.email_quota_reservation_status
+      )
+    `);
+    await admin.$executeRaw(Prisma.sql`
+      INSERT INTO public.email_deliveries
+        (id, notification_type, contact_request_id, job_id, idempotency_key,
+         status, provider, template_version)
+      VALUES (
+        ${fixture.deliveryId}::uuid,
+        'CONTACT_NOTIFICATION',
+        ${fixture.task.contactRequestId}::uuid,
+        ${fixture.task.id}::uuid,
+        ${`delivery:${fixture.deliveryId}`},
+        'PROCESSING'::public.email_delivery_status,
+        'BREVO'::public.email_provider,
+        'contact-notification-v1'
+      )
+    `);
+    await admin.$executeRaw(Prisma.sql`
+      INSERT INTO public.email_delivery_attempts
+        (id, delivery_id, provider, attempt_number, idempotency_key, payload_fingerprint,
+         status, quota_reservation_id, started_at)
+      VALUES (
+        ${fixture.attemptId}::uuid,
+        ${fixture.deliveryId}::uuid,
+        'BREVO'::public.email_provider,
+        1,
+        ${`delivery:${fixture.deliveryId}:attempt:1`},
+        repeat('a', 64),
+        ${fixture === sendStartedFixture ? "STARTED" : "RESERVED"}::public.email_attempt_status,
+        ${fixture.reservationId}::uuid,
+        CASE WHEN ${fixture === sendStartedFixture} THEN clock_timestamp() ELSE NULL END
+      )
+    `);
+  }
+
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  const terminal = await claimJobs(workerB, {
+    workerId: "terminal-email-recovery-reclaimer",
+    capacity: 2,
+    leaseDurationMs: 10_000,
+    maxAttempts: 1,
+    registry: testRegistry
+  });
+  assert.equal(terminal.jobs.length, 0);
+  assert.equal(terminal.recovered.filter((job) => job.status === "FAILED").length, 2);
+
+  const outcomes = await admin.$queryRaw<Array<{
+    deliveryStatus: string;
+    deliveryError: string | null;
+    attemptStatus: string;
+    attemptError: string | null;
+    reservationStatus: string;
+  }>>(Prisma.sql`
+    SELECT delivery.status::text AS "deliveryStatus", delivery.last_error_code AS "deliveryError",
+      attempt.status::text AS "attemptStatus", attempt.error_code AS "attemptError",
+      reservation.status::text AS "reservationStatus"
+    FROM public.email_deliveries AS delivery
+    JOIN public.email_delivery_attempts AS attempt ON attempt.delivery_id = delivery.id
+    JOIN public.email_quota_reservations AS reservation ON reservation.id = attempt.quota_reservation_id
+    WHERE delivery.id IN (${Prisma.join([sendStartedFixture.deliveryId, sendNotStartedFixture.deliveryId].map((id) => Prisma.sql`${id}::uuid`))})
+    ORDER BY delivery.id
+  `);
+  assert.equal(outcomes.length, 2);
+  const startedOutcome = outcomes.find((outcome) => outcome.deliveryStatus === "INDETERMINATE");
+  const unstartedOutcome = outcomes.find((outcome) => outcome.deliveryStatus === "FAILED");
+  assert.deepEqual(startedOutcome, {
+    deliveryStatus: "INDETERMINATE",
+    deliveryError: "JOB_LEASE_EXPIRED",
+    attemptStatus: "INDETERMINATE",
+    attemptError: "JOB_LEASE_EXPIRED",
+    reservationStatus: "INDETERMINATE"
+  });
+  assert.deepEqual(unstartedOutcome, {
+    deliveryStatus: "FAILED",
+    deliveryError: "JOB_LEASE_EXPIRED",
+    attemptStatus: "REJECTED",
+    attemptError: "JOB_LEASE_EXPIRED",
+    reservationStatus: "RELEASED"
+  });
 });
 
 test("retry scheduling respects runAt and permanent or indeterminate results do not retry", async (testContext) => {

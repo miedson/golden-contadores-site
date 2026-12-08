@@ -68,7 +68,7 @@ test("GET /api/reviews returns the existing empty state for missing and expired 
       establishmentKey,
       snapshot: { rating: null, userRatingsTotal: 0, reviews: [] },
       fetchedAt,
-      expiresAt: new Date(Date.now() - 1_000),
+      expiresAt: new Date(fetchedAt.getTime() + 29 * 24 * 60 * 60 * 1_000),
       formatVersion: 1
     }
   });

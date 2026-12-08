@@ -119,3 +119,17 @@ test("server errors and malformed success responses remain indeterminate", async
     kind: "indeterminate", code: "PROVIDER_IDEMPOTENCY_CONFLICT"
   });
 });
+
+test("oversized provider responses are bounded and cannot be treated as accepted", async () => {
+  const adapter = createBrevoAdapter({ apiKey: "secret-test-key", timeoutMs: 1000 });
+  const oversized = JSON.stringify({ messageId: "brevo-message-1", detail: "x".repeat(16 * 1024) });
+  globalThis.fetch = async () => new Response(oversized, { status: 201 });
+  assert.deepEqual(await adapter.send({ message, idempotencyKey: "large-success" }), {
+    kind: "indeterminate", code: "INVALID_PROVIDER_RESPONSE"
+  });
+
+  globalThis.fetch = async () => new Response(oversized, { status: 429 });
+  assert.deepEqual(await adapter.send({ message, idempotencyKey: "large-error" }), {
+    kind: "rejected", code: "PROVIDER_RATE_LIMIT"
+  });
+});

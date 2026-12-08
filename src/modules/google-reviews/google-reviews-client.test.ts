@@ -87,6 +87,25 @@ test("invalid and incomplete GBP responses are rejected before publication", asy
   );
 });
 
+test("oversized Google API responses are rejected within their byte budgets", async () => {
+  const reviewResponse = fakeFetcher([
+    tokenResponse(),
+    new Response("x".repeat(1024 * 1024 + 1), { status: 200 })
+  ]);
+  await assert.rejects(
+    createGoogleReviewsClient({ config, fetcher: reviewResponse.fetcher }).fetchSnapshot(new AbortController().signal),
+    (error: unknown) => error instanceof GoogleReviewsApiError && error.code === "GOOGLE_INVALID_RESPONSE"
+  );
+
+  const oauthResponse = fakeFetcher([
+    Response.json({ error: "invalid_grant", details: "x".repeat(16 * 1024) }, { status: 400 })
+  ]);
+  await assert.rejects(
+    createGoogleReviewsClient({ config, fetcher: oauthResponse.fetcher }).fetchSnapshot(new AbortController().signal),
+    (error: unknown) => error instanceof GoogleReviewsApiError && error.code === "GOOGLE_HTTP_400"
+  );
+});
+
 test("rate limit parses Retry-After and 5xx is classified transient", async () => {
   const limited = fakeFetcher([tokenResponse(), new Response(null, { status: 429, headers: { "Retry-After": "60" } })]);
   await assert.rejects(

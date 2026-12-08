@@ -7,7 +7,7 @@ import { createGoogleReviewsClient, GoogleReviewsApiError } from "./google-revie
 import { workerLog } from "../../worker/logger";
 
 export const GOOGLE_REVIEWS_ESTABLISHMENT_KEY = "golden-contadores";
-const SNAPSHOT_TTL_MS = 30 * 24 * 60 * 60 * 1_000;
+const SNAPSHOT_TTL_MS = 29 * 24 * 60 * 60 * 1_000;
 const MAX_ATTEMPTS_PER_CYCLE = 5;
 const RETRY_BASE_MS = 5_000;
 const RETRY_MAX_MS = 60_000;
@@ -93,7 +93,10 @@ async function recoverTerminalCycle(client: PrismaClient) {
        AND job.payload->>'cycleId' = schedule.current_cycle_id::text
       WHERE schedule.establishment_key = ${GOOGLE_REVIEWS_ESTABLISHMENT_KEY}
         AND schedule.current_cycle_id IS NOT NULL
-        AND (job.id IS NULL OR job.status = 'FAILED'::public.job_status)
+        AND (
+          job.id IS NULL
+          OR job.status IN ('FAILED'::public.job_status, 'COMPLETED'::public.job_status)
+        )
       FOR UPDATE OF schedule SKIP LOCKED
     )
     UPDATE public.google_reviews_schedules AS schedule

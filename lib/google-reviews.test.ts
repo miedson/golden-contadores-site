@@ -32,7 +32,7 @@ function row(input: {
       }]
     },
     fetchedAt: input.fetchedAt ?? new Date("2026-12-06T12:00:00.000Z"),
-    expiresAt: input.expiresAt ?? new Date("2027-01-05T12:00:00.000Z"),
+    expiresAt: input.expiresAt ?? new Date("2027-01-04T12:00:00.000Z"),
     formatVersion: 1
   };
 }
@@ -64,6 +64,14 @@ test("website rejects expired, future-dated, malformed, and unsupported cache ro
     now
   }), null);
   assert.equal(await getFreshGoogleReviewsSnapshot({ client: fakeClient({ ...row(), formatVersion: 2 }), now }), null);
+});
+
+test("website rejects a snapshot older than its configured 29-day lifetime even if expiry is in the future", async () => {
+  const snapshot = row({
+    fetchedAt: new Date(now.getTime() - 29 * 24 * 60 * 60 * 1_000),
+    expiresAt: new Date(now.getTime() + 60_000)
+  });
+  assert.equal(await getFreshGoogleReviewsSnapshot({ client: fakeClient(snapshot), now }), null);
 });
 
 test("website omits unsafe photo URLs and fails quietly when PostgreSQL is unavailable", async () => {
