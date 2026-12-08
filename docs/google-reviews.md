@@ -9,10 +9,10 @@ As páginas oficiais consultadas não esclarecem expressamente se a publicação
 
 - API: Google Business Profile API v4, `accounts.locations.reviews.list`, em `https://mybusiness.googleapis.com/v4/{account}/locations/{location}/reviews`.
 - Autenticação: OAuth 2.0 com o refresh token existente e scope `https://www.googleapis.com/auth/business.manage`. Não usa API key. Esta etapa não gera tokens nem altera o método de autenticação.
-- Estabelecimento: conta/localização configuradas pelos nomes ou IDs existentes em `GOOGLE_BUSINESS_ACCOUNT_NAME`/`ID` e `GOOGLE_BUSINESS_LOCATION_NAME`/`ID`. Nenhum identificador real está versionado.
+- Estabelecimento: resource name completo da localização atual, `accounts/{account}/locations/{location}`, em `GOOGLE_BUSINESS_LOCATION_NAME`. Nenhum identificador real está versionado.
 - Consulta: até 24 reviews em uma página, `orderBy=updateTime desc`; não acompanha `nextPageToken` e não acrescenta chamadas por visitante.
 - Conta e local: os nomes de recurso ou IDs existentes são obrigatórios quando a rotina está habilitada. O worker não descobre contas nem locais chamando outras APIs; a integração usa OAuth e o endpoint GBP v4 `reviews.list`.
-- Frequência: uma sincronização a cada 24 horas após sucesso. Configuração controlada de 6–168 horas; não altera o padrão.
+- Frequência: uma sincronização a cada 24 horas após sucesso, como política interna.
 - Atributos do site: `GET /api/reviews`, carregamento sob demanda ao aproximar a seção da viewport, `Cache-Control: private, no-store`, atribuição Google e estado vazio sem nota/contagem fictícia.
 
 Não se usa Places API, scraping, widget de terceiros ou outro estabelecimento. O mecanismo de OAuth e a finalidade não foram ampliados.
@@ -64,16 +64,10 @@ Não exclua contatos, jobs, entregas, tentativas, cotas ou tabelas do schedule. 
 
 ## Variáveis e permissões
 
-Preservam-se os nomes existentes:
+Configuração externa mínima do worker:
 
 ```text
 GOOGLE_REVIEWS_SYNC_ENABLED=false
-GOOGLE_REVIEWS_SYNC_INTERVAL_HOURS=24
-GOOGLE_REVIEWS_TARGET_COUNT=24
-GOOGLE_PLACE_NAME=Golden Contadores
-GOOGLE_BUSINESS_ACCOUNT_ID=
-GOOGLE_BUSINESS_ACCOUNT_NAME=
-GOOGLE_BUSINESS_LOCATION_ID=
 GOOGLE_BUSINESS_LOCATION_NAME=
 GOOGLE_BUSINESS_CLIENT_ID=
 GOOGLE_BUSINESS_CLIENT_SECRET=
@@ -82,7 +76,9 @@ GOOGLE_BUSINESS_REFRESH_TOKEN=
 
 O Compose passa estas variáveis apenas a `golden-contadores-worker`. O website recebe `DATABASE_URL`; migrations recebem `MIGRATION_DATABASE_URL`; worker recebe `WORKER_DATABASE_URL`. Não compartilhe URLs, client secrets ou refresh tokens. Nunca use `NEXT_PUBLIC_*`, argumentos de build, bundle cliente ou logs.
 
-Quando o sync estiver habilitado, configure `GOOGLE_BUSINESS_ACCOUNT_ID` ou `GOOGLE_BUSINESS_ACCOUNT_NAME` e `GOOGLE_BUSINESS_LOCATION_ID` ou `GOOGLE_BUSINESS_LOCATION_NAME` para os mesmos recursos já usados pela integração. O worker não faz descoberta automática de recursos nem chama as APIs de gerenciamento de contas/localizações.
+Quando o sync estiver habilitado, configure `GOOGLE_BUSINESS_LOCATION_NAME` com o resource name completo já usado pela integração e as três credenciais OAuth no worker. O nome da Golden, o limite de 24 avaliações e a frequência diária são constantes internas. Conta e localização separadas por ID/nome eram redundantes porque o endpoint de reviews precisa apenas do resource name completo. O worker não faz descoberta automática de recursos nem chama as APIs de gerenciamento de contas/localizações.
+
+Na Etapa 08D, confira o resource name atualmente cadastrado no Coolify antes de remover as variáveis antigas de conta/localização; não altere nem migre segredos nesta etapa.
 
 `website_web` tem somente `SELECT` nas colunas `establishment_key`, `snapshot`, `fetched_at`, `expires_at` e `format_version`. Não lê nem escreve schedule, conteúdo operacional ou jobs Google. `website_worker` gerencia snapshot e schedule, insere o job Google e mantém as permissões já necessárias para contatos/e-mails; triggers impedem web de criar job Google e worker de criar notificação de contato. Nenhuma role runtime administra schema, roles ou `_prisma_migrations`.
 

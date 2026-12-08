@@ -105,13 +105,13 @@ O circuit breaker persistente abre depois de cinco resultados indeterminados con
 
 Os defaults seguros estão em `.env.example` e `docker-compose.yaml`.
 
-| Serviço | Variáveis |
+| Serviço | Configuração |
 | --- | --- |
-| Website | `CONTACT_FORM_ENABLED=false`, `CONTACT_NOTIFICATION_CHANNEL_CONFIGURED=false`, variáveis Turnstile e contato já documentadas em [contact-intake.md](contact-intake.md). Não recebe nenhuma API key de e-mail. |
-| Worker | `WORKER_DATABASE_URL`, `EMAIL_NOTIFICATIONS_ENABLED=false`, `EMAIL_NOTIFICATION_TO`, `EMAIL_FROM_ADDRESS`, `EMAIL_FROM_NAME`, `BREVO_API_KEY`, `RESEND_API_KEY`, `BREVO_DAILY_LIMIT=300`, `RESEND_DAILY_LIMIT=100`, `RESEND_MONTHLY_LIMIT=3000`, `EMAIL_QUOTA_MARGIN_PERCENT=10`, `EMAIL_PROVIDER_TIMEOUT_MS=10000`, `EMAIL_CIRCUIT_FAILURE_THRESHOLD=5`, `EMAIL_CIRCUIT_COOLDOWN_MS=300000`. |
+| Website | `CONTACT_FORM_ENABLED=false`, `CONTACT_NOTIFICATION_CHANNEL_CONFIGURED=false`, `SITE_URL` e as variáveis Turnstile/contato de [contact-intake.md](contact-intake.md). Não recebe nenhuma API key de e-mail. |
+| Worker | `WORKER_DATABASE_URL`, `EMAIL_NOTIFICATIONS_ENABLED=false`, `EMAIL_NOTIFICATION_TO`, `EMAIL_FROM_ADDRESS`, `BREVO_API_KEY` e `RESEND_API_KEY`. |
 | Migrations | Somente `MIGRATION_DATABASE_URL`; nenhuma credencial de e-mail. |
 
-No worker, habilite `EMAIL_NOTIFICATIONS_ENABLED=true` somente depois de configurar destinatários internos aprovados, remetente verificado e ao menos uma API key válida. Brevo e Resend são opcionais individualmente; quando ambos estão configurados, Brevo é primário. O limite diário/mensal pode ser reduzido, nunca aumentado além dos limites validados por Zod. Não adicione variáveis `NEXT_PUBLIC_*` para estes valores.
+No worker, habilite `EMAIL_NOTIFICATIONS_ENABLED=true` somente depois de configurar destinatários internos aprovados, remetente verificado e ao menos uma API key válida. Brevo e Resend são opcionais individualmente; quando ambos estão configurados, Brevo é primário. O remetente institucional, as franquias gratuitas, a margem de 10%, o timeout e o circuito são políticas internas em `src/config/email-env.ts`; não precisam ser configurados no Coolify. Testes continuam podendo passar cotas sintéticas ao gerenciador. Não adicione variáveis `NEXT_PUBLIC_*` para estes valores.
 
 `CONTACT_NOTIFICATION_CHANNEL_CONFIGURED=true` é um sinal administrativo sem segredo entregue ao web, configurado somente depois de verificar worker, destinatário, remetente e ao menos uma credencial. Ele não testa disponibilidade nem bloqueia temporariamente o intake se o worker/provedor estiver desligado; o outbox pode aguardar. `CONTACT_PRIVACY_NOTICE_APPROVED` continua `false` até aprovação em código. Não ativar o formulário nesta etapa.
 

@@ -5,6 +5,7 @@ import { after, test } from "node:test";
 import { Client } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../generated/prisma/client";
+import { requireLocalTestDatabaseUrl } from "../../config/test-database-env";
 import { getPrismaClient } from "../../database/prisma";
 import {
   beginContactSubmission,
@@ -16,10 +17,8 @@ import {
 import { fingerprintContactRequest } from "./contact-fingerprint";
 import { contactRequestInputSchema } from "./contact-request-schema";
 
-const adminUrl = process.env.TEST_DATABASE_ADMIN_URL;
-if (!adminUrl) {
-  throw new Error("TEST_DATABASE_ADMIN_URL é necessária para os testes locais de persistência.");
-}
+const adminUrl = requireLocalTestDatabaseUrl("TEST_DATABASE_ADMIN_URL");
+requireLocalTestDatabaseUrl("DATABASE_URL");
 
 const admin = new PrismaClient({ adapter: new PrismaPg({ connectionString: adminUrl }) });
 const createdIds: string[] = [];

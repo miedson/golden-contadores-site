@@ -4,6 +4,7 @@ import {
   readMigrationDatabaseEnvironment,
   readWebDatabaseEnvironment
 } from "./database-env";
+import { getLocalTestDatabaseUrl } from "./test-database-env";
 
 const webUrl = "postgresql://website_web:local-only@127.0.0.1:55432/golden_website_local";
 const migrationUrl = "postgresql://website_migrator:local-only@127.0.0.1:55432/golden_website_local";
@@ -65,4 +66,19 @@ test("configuration errors identify variable names without echoing secrets", () 
       return true;
     }
   );
+});
+
+test("integration test database URLs are restricted to loopback and the synthetic local database", () => {
+  assert.equal(getLocalTestDatabaseUrl("TEST_DATABASE_ADMIN_URL", {
+    TEST_DATABASE_ADMIN_URL: "postgresql://golden_test_admin:local@127.0.0.1:55432/golden_website_local"
+  }), "postgresql://golden_test_admin:local@127.0.0.1:55432/golden_website_local");
+  for (const unsafe of [
+    "postgresql://golden_test_admin:secret@production-db.example/golden_website_local",
+    "postgresql://golden_test_admin:secret@127.0.0.1:5432/golden_website",
+    "postgresql://website_web:secret@127.0.0.1:5432/golden_website_local"
+  ]) {
+    assert.throws(() => getLocalTestDatabaseUrl("TEST_DATABASE_ADMIN_URL", {
+      TEST_DATABASE_ADMIN_URL: unsafe
+    }), /TEST_DATABASE_ADMIN_URL/);
+  }
 });

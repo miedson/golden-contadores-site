@@ -73,35 +73,17 @@ SIGTERM e SIGINT param novas reservas e timers de busca, mantêm renovações du
 
 O heartbeat em `/tmp/golden-contadores-worker-health.json` registra `running`, `reconnecting`, `degraded` ou `stopping`, sem abrir porta HTTP. A healthcheck aceita reconexão transitória enquanto o loop continua atualizando o heartbeat. Um loop sem progresso por 90s ou erro interno persistente fica unhealthy. A indisponibilidade temporária do PostgreSQL é tratada pelo processo e não termina o container.
 
-## Configurações do worker
+## Configuração do worker
 
-As variáveis são validadas por Zod em `src/config/worker-env.ts`, `src/config/email-env.ts` e `src/config/google-reviews-env.ts`. Banco, OAuth Google e provedores de e-mail são segredos que pertencem somente ao worker.
+Somente configurações que variam entre ambientes ou exigem uma decisão operacional ficam fora do código. Os parâmetros de fila ficam centralizados em `src/config/worker-env.ts`: concorrência 3, polling de 30 segundos, lease de 120 segundos, renovação de 30 segundos, cinco tentativas, backoff de 15 segundos a 15 minutos e shutdown de 30 segundos. Testes passam ajustes sintéticos explicitamente a `readWorkerEnvironment`; variáveis de processo antigas são ignoradas.
 
-| Variável | Default | Limites |
-| --- | ---: | --- |
-| `WORKER_CONCURRENCY` | `3` | 1–16 |
-| `WORKER_POLL_INTERVAL_MS` | `30000` | 100–300000 |
-| `WORKER_LEASE_DURATION_MS` | `120000` | 1000–900000 |
-| `WORKER_LEASE_RENEW_INTERVAL_MS` | `30000` | pelo menos 3× menor que o lease |
-| `WORKER_MAX_ATTEMPTS` | `5` | 1–100 |
-| `WORKER_RETRY_BASE_DELAY_MS` | `15000` | 100–900000 |
-| `WORKER_RETRY_MAX_DELAY_MS` | `900000` | entre o base e 900000 |
-| `WORKER_SHUTDOWN_TIMEOUT_MS` | `30000` | 1000–300000 |
+O worker recebe `WORKER_DATABASE_URL`, `EMAIL_NOTIFICATIONS_ENABLED`, `EMAIL_NOTIFICATION_TO`, `EMAIL_FROM_ADDRESS`, `BREVO_API_KEY`, `RESEND_API_KEY`, `GOOGLE_REVIEWS_SYNC_ENABLED`, `GOOGLE_BUSINESS_LOCATION_NAME`, `GOOGLE_BUSINESS_CLIENT_ID`, `GOOGLE_BUSINESS_CLIENT_SECRET` e `GOOGLE_BUSINESS_REFRESH_TOKEN`. As flags de envio e sync são controles operacionais deliberados e permanecem desligadas por padrão.
 
-| Variável Google | Default | Limites / destino |
-| --- | ---: | --- |
-| `GOOGLE_REVIEWS_SYNC_ENABLED` | `false` | `true` ou `false`; ativação operacional no worker |
-| `GOOGLE_REVIEWS_SYNC_INTERVAL_HOURS` | `24` | 6–168 horas |
-| `GOOGLE_REVIEWS_TARGET_COUNT` | `24` | 1–24; máximo original preservado |
-| `GOOGLE_BUSINESS_ACCOUNT_ID` / `NAME` | vazio | identificador já usado pela integração |
-| `GOOGLE_BUSINESS_LOCATION_ID` / `NAME` | vazio | identificador já usado pela integração |
-| `GOOGLE_BUSINESS_CLIENT_ID` | vazio | somente worker |
-| `GOOGLE_BUSINESS_CLIENT_SECRET` | vazio | somente worker |
-| `GOOGLE_BUSINESS_REFRESH_TOKEN` | vazio | somente worker; scope autorizado existente `business.manage` |
+Políticas de e-mail ficam centralizadas no código: remetente `Golden Contadores`, Brevo 300/dia, Resend 100/dia e 3.000/mês, margem de 10%, timeout de 10 segundos e circuit breaker com cinco falhas e cooldown de cinco minutos. O Resend mantém a janela conservadora de 32 dias e as reservas persistentes. Testes de quota continuam injetando limites sintéticos diretamente no gerenciador.
 
-`GOOGLE_*` não é lido no site ou no serviço one-shot de migrations. Em ambientes locais e testes, mantenha a sincronização desligada e não configure credenciais. Alterar o intervalo não cria chamadas imediatas; o valor passa a valer no próximo sucesso ou ciclo agendado.
+Google usa frequência diária, limite de 24 avaliações e o nome institucional `Golden Contadores`. A localização é configurada uma vez como resource name completo `accounts/{account}/locations/{location}`; IDs e nomes de conta/localização em campos separados eram redundantes. `GOOGLE_*` não é lido no site ou em migrations. Em ambientes locais e testes, sync permanece desligado e não recebe credenciais.
 
-`max_attempts` e o tipo persistem a política usada na criação. `WORKER_MAX_ATTEMPTS` atua como limite operacional adicional; configure o mesmo valor em todas as instâncias.
+`max_attempts` persiste o limite usado na criação do job. As políticas internas do worker mantêm a recuperação de jobs existentes e dispensam configuração externa em cada deploy.
 
 ## Permissões PostgreSQL
 
@@ -123,9 +105,9 @@ Use o PostgreSQL existente em rede privada; não crie outro banco ou role. Defin
 
 Serviços e targets:
 
-- `golden-contadores-site`: `Dockerfile` target `runner`, recebe apenas `DATABASE_URL`;
+  - `golden-contadores-site`: `Dockerfile` target `runner`, recebe `SITE_URL`, `DATABASE_URL` e os controles/segredos de contato;
 - `golden-contadores-migrations`: target `migrations`, serviço one-shot com apenas `MIGRATION_DATABASE_URL`;
-- `golden-contadores-worker`: target `worker`, perfil Compose `worker`, recebe `WORKER_DATABASE_URL`, `WORKER_*`, credenciais Brevo/Resend e, quando operacionalmente habilitado, credenciais Google;
+  - `golden-contadores-worker`: target `worker`, perfil Compose `worker`, recebe `WORKER_DATABASE_URL`, flags e credenciais Brevo/Resend/Google;
 - PostgreSQL existente: não recriar banco, roles, senhas ou volumes.
 
 Sequência de deploy:
@@ -134,9 +116,9 @@ Sequência de deploy:
 2. Revise as migrations aditivas e os resultados administrativos anteriores.
 3. Execute o serviço one-shot de migrations: `docker compose --profile migrations run --build --rm golden-contadores-migrations`.
 4. Aplique `scripts/sql/03-production-permissions-after-migrations.sql` como `website_migrator` e confira `04`/`05` como administrador autorizado.
-5. Configure `DATABASE_URL` somente no site, `MIGRATION_DATABASE_URL` somente no one-shot e `WORKER_DATABASE_URL` somente no worker. Configure `GOOGLE_*`, `BREVO_API_KEY` e `RESEND_API_KEY` apenas no ambiente do worker; o Compose mantém os dois canais desativados por padrão.
+5. Configure `SITE_URL` nos argumentos de build e runtime do site. Configure `DATABASE_URL` somente no site, `MIGRATION_DATABASE_URL` somente no one-shot e `WORKER_DATABASE_URL` somente no worker. Configure secrets de providers e Google apenas no worker; o Compose mantém envio e sync desativados por padrão.
 6. Implante o site e o worker com `GOOGLE_REVIEWS_SYNC_ENABLED=false`. Confirme healthcheck, serviço único de worker, permissões e leituras do endpoint sem cache; a home permanece pré-renderizada e sem dependência do banco.
-7. Quando a ativação operacional estiver autorizada, habilite `GOOGLE_REVIEWS_SYNC_ENABLED=true` no worker e mantenha `GOOGLE_REVIEWS_SYNC_INTERVAL_HOURS=24`. Sem cache válido, ocorre uma sincronização inicial; depois o schedule persistido executa a cada 24h. Não faça a primeira sincronização por visitante nem importe JSON automaticamente.
+7. Quando a ativação operacional estiver autorizada, habilite `GOOGLE_REVIEWS_SYNC_ENABLED=true` no worker. A política diária é interna. Sem cache válido, ocorre uma sincronização inicial; depois o schedule persistido executa a cada 24 horas. Não faça a primeira sincronização por visitante nem importe JSON automaticamente.
 8. Confira containers e healthcheck com `docker compose ps` e `docker compose --profile worker logs --tail=100 golden-contadores-worker`. O worker não publica portas.
 
 O worker também recebe `EMAIL_*`, `BREVO_API_KEY` e `RESEND_API_KEY`; essas variáveis não pertencem ao site ou migrations. Os limites, a chave de ativação pública sem segredo e a preparação de DNS estão em [email-delivery.md](email-delivery.md).

@@ -17,7 +17,7 @@
     "db:migrate:dev": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:migrate:status": "prisma migrate status",
-    "test:config": "node --conditions=react-server --import tsx --test src/config/database-env.test.ts src/config/worker-env.test.ts src/config/contact-env.test.ts src/config/google-reviews-env.test.ts",
+    "test:config": "node --conditions=react-server --import tsx --test src/config/database-env.test.ts src/config/worker-env.test.ts src/config/contact-env.test.ts src/config/email-env.test.ts src/config/google-reviews-env.test.ts src/config/site.test.ts",
     "test:contacts:validation": "node --conditions=react-server --import tsx --test src/modules/contacts/contact-request-schema.test.ts",
     "test:contacts:http": "node --conditions=react-server --import tsx --test src/modules/contacts/contact-http.test.ts src/modules/contacts/contact-security.test.ts src/modules/contacts/contact-turnstile.test.ts",
     "test:contacts:integration": "node --conditions=react-server --import tsx --test src/modules/contacts/contact-request-persistence.test.ts",

@@ -21,14 +21,8 @@ RUN pnpm install --frozen-lockfile
 
 FROM base AS builder
 WORKDIR /app
-ARG NEXT_PUBLIC_SITE_URL=https://goldencontadores.com.br
-ARG SITE_STAGE=staging
-ARG SITE_INDEXING_ENABLED=false
-ARG INSTITUTIONAL_METRICS_CONFIRMED=false
-ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL} \
-    SITE_STAGE=${SITE_STAGE} \
-    SITE_INDEXING_ENABLED=${SITE_INDEXING_ENABLED} \
-    INSTITUTIONAL_METRICS_CONFIRMED=${INSTITUTIONAL_METRICS_CONFIRMED}
+ARG SITE_URL=http://localhost:3006
+ENV SITE_URL=${SITE_URL}
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN pnpm prisma generate

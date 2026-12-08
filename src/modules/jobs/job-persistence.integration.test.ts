@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../generated/prisma/client";
+import { requireLocalTestDatabaseUrl } from "../../config/test-database-env";
 import { getPrismaClient } from "../../database/prisma";
 import {
   enqueueJob,
@@ -11,8 +12,8 @@ import {
   JobPersistenceError
 } from "./job-persistence";
 
-const adminUrl = process.env.TEST_DATABASE_ADMIN_URL;
-if (!adminUrl) throw new Error("TEST_DATABASE_ADMIN_URL é necessária para a integração da fila.");
+const adminUrl = requireLocalTestDatabaseUrl("TEST_DATABASE_ADMIN_URL");
+requireLocalTestDatabaseUrl("DATABASE_URL");
 
 const admin = new PrismaClient({ adapter: new PrismaPg({ connectionString: adminUrl }) });
 const web = getPrismaClient();

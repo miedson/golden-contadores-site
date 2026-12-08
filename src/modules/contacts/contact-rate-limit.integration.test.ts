@@ -4,6 +4,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../generated/prisma/client";
+import { requireLocalTestDatabaseUrl } from "../../config/test-database-env";
 import { getPrismaClient } from "../../database/prisma";
 import {
   consumeContactRateLimit,
@@ -11,11 +12,8 @@ import {
   CONTACT_GLOBAL_SUBMISSION_RATE_LIMIT
 } from "./contact-rate-limit";
 
-const adminUrl = process.env.TEST_DATABASE_ADMIN_URL;
-const webUrl = process.env.DATABASE_URL;
-if (!adminUrl || !webUrl) {
-  throw new Error("TEST_DATABASE_ADMIN_URL e DATABASE_URL são necessárias para os testes locais de rate limit.");
-}
+const adminUrl = requireLocalTestDatabaseUrl("TEST_DATABASE_ADMIN_URL");
+const webUrl = requireLocalTestDatabaseUrl("DATABASE_URL");
 
 const admin = new PrismaClient({ adapter: new PrismaPg({ connectionString: adminUrl }) });
 const web = getPrismaClient();

@@ -1,39 +1,8 @@
 import { Buffer } from "node:buffer";
 import { z } from "zod";
+import { getContactAllowedOrigins } from "./site";
 
 type Environment = Record<string, string | undefined>;
-
-const originsSchema = z.string().min(1).transform((value, context) => {
-  const origins: string[] = [];
-
-  for (const candidate of value.split(",").map((origin) => origin.trim()).filter(Boolean)) {
-    try {
-      const url = new URL(candidate);
-      const isLocalHttp = url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-      if (
-        (!isLocalHttp && url.protocol !== "https:") ||
-        url.username ||
-        url.password ||
-        url.pathname !== "/" ||
-        url.search ||
-        url.hash
-      ) {
-        throw new Error("invalid origin");
-      }
-      origins.push(url.origin);
-    } catch {
-      context.addIssue({ code: "custom", message: "CONTACT_ALLOWED_ORIGINS inválido." });
-      return z.NEVER;
-    }
-  }
-
-  const uniqueOrigins = [...new Set(origins)];
-  if (uniqueOrigins.length === 0) {
-    context.addIssue({ code: "custom", message: "CONTACT_ALLOWED_ORIGINS inválido." });
-    return z.NEVER;
-  }
-  return uniqueOrigins;
-});
 
 function secretSchema(name: string) {
   return z.string().min(43).max(128).regex(/^[A-Za-z0-9_+/=-]+$/).refine(
@@ -52,12 +21,20 @@ function optionalSecretSchema(name: string) {
 const enabledContactEnvironmentSchema = z.object({
   CONTACT_TURNSTILE_SITE_KEY: z.string().min(20).max(128).regex(/^[A-Za-z0-9_-]+$/),
   CONTACT_TURNSTILE_SECRET_KEY: z.string().min(20).max(128).regex(/^[A-Za-z0-9_-]+$/),
-  CONTACT_ALLOWED_ORIGINS: originsSchema,
+  SITE_URL: z.string().min(1),
   CONTACT_RATE_LIMIT_SECRET: secretSchema("CONTACT_RATE_LIMIT_SECRET"),
   CONTACT_IDEMPOTENCY_SECRET: secretSchema("CONTACT_IDEMPOTENCY_SECRET"),
   CONTACT_IDEMPOTENCY_PREVIOUS_SECRET: optionalSecretSchema("CONTACT_IDEMPOTENCY_PREVIOUS_SECRET"),
   NODE_ENV: z.string().optional()
 }).superRefine((value, context) => {
+  try {
+    if (getContactAllowedOrigins(value.SITE_URL, value.NODE_ENV).length === 0) {
+      throw new Error("invalid production origin");
+    }
+  } catch {
+    context.addIssue({ code: "custom", path: ["SITE_URL"], message: "SITE_URL inválida para o formulário." });
+  }
+
   if (value.NODE_ENV === "production" && /^[123]x/.test(value.CONTACT_TURNSTILE_SITE_KEY)) {
     context.addIssue({
       code: "custom",
@@ -106,7 +83,7 @@ export function readContactEnvironment(environment: Environment = process.env): 
     configured: true,
     siteKey: parsed.data.CONTACT_TURNSTILE_SITE_KEY,
     secretKey: parsed.data.CONTACT_TURNSTILE_SECRET_KEY,
-    allowedOrigins: parsed.data.CONTACT_ALLOWED_ORIGINS,
+    allowedOrigins: getContactAllowedOrigins(parsed.data.SITE_URL, parsed.data.NODE_ENV),
     rateLimitSecret: parsed.data.CONTACT_RATE_LIMIT_SECRET,
     idempotencySecret: parsed.data.CONTACT_IDEMPOTENCY_SECRET,
     ...(parsed.data.CONTACT_IDEMPOTENCY_PREVIOUS_SECRET

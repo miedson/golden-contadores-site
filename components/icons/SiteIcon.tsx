@@ -4,34 +4,22 @@ export type IconName =
   | "arrow-right"
   | "arrow-down"
   | "arrow-up"
-  | "chevron-down"
   | "plus"
   | "close"
-  | "people"
   | "users-round"
   | "user-round"
   | "shield-check"
-  | "message"
-  | "message-circle"
-  | "messages-square"
-  | "handshake"
-  | "eye"
-  | "award"
-  | "building"
-  | "building-2"
-  | "trend-up"
-  | "chart-no-axes-combined"
+  | "calculator"
   | "chart-pie"
   | "file-check"
-  | "calculator"
   | "heart-pulse"
-  | "shopping-bag"
-  | "briefcase-business"
-  | "truck"
-  | "check"
-  | "workflow"
+  | "chart-no-axes-combined"
+  | "handshake"
+  | "building-2"
+  | "message-circle"
+  | "eye"
+  | "award"
   | "mail"
-  | "phone"
   | "map-pin"
   | "star";
 
@@ -46,34 +34,22 @@ const iconFiles: Record<Exclude<IconName, "star">, string> = {
   "arrow-right": "arrow-right",
   "arrow-down": "arrow-down",
   "arrow-up": "arrow-up",
-  "chevron-down": "chevron-down",
   plus: "plus",
   close: "x",
-  people: "users-round",
   "users-round": "users-round",
   "user-round": "user-round",
   "shield-check": "shield-check",
-  message: "message-circle",
-  "message-circle": "message-circle",
-  "messages-square": "messages-square",
-  handshake: "handshake",
-  eye: "eye",
-  award: "award",
-  building: "building",
-  "building-2": "building",
-  "trend-up": "trending-up",
-  "chart-no-axes-combined": "chart-no-axes-combined",
+  calculator: "calculator",
   "chart-pie": "chart-pie",
   "file-check": "file-check",
-  calculator: "calculator",
   "heart-pulse": "heart-pulse",
-  "shopping-bag": "shopping-bag",
-  "briefcase-business": "briefcase-business",
-  truck: "truck",
-  check: "check",
-  workflow: "workflow",
+  "chart-no-axes-combined": "chart-no-axes-combined",
+  handshake: "handshake",
+  "building-2": "building",
+  "message-circle": "message-circle",
+  eye: "eye",
+  award: "award",
   mail: "mail",
-  phone: "phone",
   "map-pin": "map-pin",
 };
 

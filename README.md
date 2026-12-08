@@ -13,6 +13,7 @@ Projeto Next.js institucional da Golden Contadores.
 - O worker também executa a sincronização recorrente das avaliações: uma página, até 24 reviews ordenados por `updateTime desc`, frequência padrão de 24 horas, retries limitados a cinco por ciclo e sem chamadas por visitante. A rotina real fica desabilitada por padrão.
 - O formulário está integrado a `POST /api/contact`, com validação server-side, idempotência, Turnstile e rate limit PostgreSQL. A captação pública continua bloqueada por `CONTACT_FORM_ENABLED=false`, `CONTACT_NOTIFICATION_CHANNEL_CONFIGURED=false` e aprovação de privacidade desligada no código. Não adicionar Redis, RabbitMQ, Kafka, BullMQ, Fastify, integração Zappy ou Instagram.
 - Mantenha os lockfiles do pnpm. Prefira recursos nativos e dependências mínimas; bibliotecas de script usadas somente localmente ficam em dependências de desenvolvimento.
+- A instalação pnpm bloqueia dependências exóticas transitivas, exige um dia de maturidade para novas versões e rejeita queda no nível de confiança de publicação. Builds e cópias limpas usam `pnpm install --frozen-lockfile`.
 - Screenshots, métricas, traces e relatórios gerados ficam sob `artifacts/`, ignorado pelo Git.
 
 ## Uso
@@ -53,7 +54,7 @@ O projeto fixa Node.js `24.23.0` em `.nvmrc` e usa a imagem oficial `node:24.23.
 
 Prisma 8 ainda está em release candidate; esta etapa fixa a linha estável Prisma ORM 7.10.1. O Prisma 7 para PostgreSQL usa o adapter oficial `@prisma/adapter-pg` com o driver `pg`.
 
-Em 7 de dezembro de 2026, `v24.23.0` era o release LTS mais recente da linha 24, publicado em 30 de novembro e não marcado como security release na [lista oficial](https://nodejs.org/dist/index.json). O [aviso oficial de segurança](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases) agenda correções HIGH para 9 de dezembro ou logo depois; o patch corrigido ainda não estava disponível. Atualize todas as imagens afetadas assim que a versão oficial for publicada. Consulte também [docs/contact-intake.md](docs/contact-intake.md), o [calendário de suporte do Node.js](https://nodejs.org/en/about/previous-releases) e o [status do Prisma](https://www.prisma.io/docs/orm/release-status).
+Em 8 de dezembro de 2026, `v24.23.0` continua sendo o release LTS mais recente da linha 24, publicado em 30 de novembro e não marcado como security release na [lista oficial](https://nodejs.org/dist/index.json). O [aviso oficial de segurança](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases) agenda correções HIGH para 9 de dezembro ou logo depois; o patch corrigido ainda não está disponível. Atualize todas as imagens afetadas assim que a versão oficial for publicada. Consulte também [docs/contact-intake.md](docs/contact-intake.md), o [calendário de suporte do Node.js](https://nodejs.org/en/about/previous-releases) e o [status do Prisma](https://www.prisma.io/docs/orm/release-status).
 
 ## PostgreSQL, Prisma e contatos
 
@@ -61,13 +62,15 @@ O banco PostgreSQL de produção `golden_website` e as roles `website_migrator`,
 
 As variáveis ficam separadas por processo:
 
+- `SITE_URL`: origem HTTPS canônica; usada no build para metadados e no runtime para validar `Origin`. A indexação é derivada do host oficial e do modo de produção.
 - `DATABASE_URL`: role `website_web`, fornecida somente ao Next.js em runtime.
 - `MIGRATION_DATABASE_URL`: role `website_migrator`, fornecida somente ao comando/serviço de migrations.
 - `SHADOW_DATABASE_URL`: banco local separado usado somente por `prisma migrate dev`; a role migrator não recebe `CREATEDB`.
 - `WORKER_DATABASE_URL`: exclusiva de `golden-contadores-worker`; use conexão PostgreSQL direta ou pooler que preserve sessão para LISTEN.
 - `POSTGRES_PRIVATE_NETWORK`: nome da rede Docker privada compartilhada com o PostgreSQL existente.
 - `TEST_DATABASE_ADMIN_URL`, `TEST_MIGRATION_DATABASE_URL` e `TEST_WORKER_DATABASE_URL`: somente para testes locais isolados; nunca configurar no Coolify.
-- Credenciais `GOOGLE_*`: pertencem somente ao worker. `GOOGLE_REVIEWS_SYNC_ENABLED=false` por padrão em ambiente local/teste; configure tokens existentes apenas quando a ativação operacional for escolhida. Veja [docs/google-reviews.md](docs/google-reviews.md).
+- `CONTACT_*`: somente o website. As origens autorizadas são derivadas de `SITE_URL`; o alias `www` é aceito apenas para o domínio oficial atual.
+- Credenciais `EMAIL_*`, `BREVO_*`, `RESEND_*` e `GOOGLE_*`: pertencem somente ao worker. Os parâmetros de fila, cotas e sincronização são políticas internas. Envio e sync Google permanecem desativados por flags operacionais até aprovação; veja [docs/email-delivery.md](docs/email-delivery.md) e [docs/google-reviews.md](docs/google-reviews.md).
 
 Nenhuma URL de conexão é `NEXT_PUBLIC_*`, argumento de build ou valor escrito na imagem. A imagem web recebe somente `DATABASE_URL` no ambiente de execução. O endpoint de contatos está implementado, mas a coleta pública permanece fechada até que o handler operacional e a aprovação de privacidade estejam prontos.
 
@@ -77,7 +80,7 @@ A tabela `jobs` guarda tarefas persistentes; tarefas de contato referenciam `con
 
 ### Desenvolvimento local
 
-1. Copie `.env.example` para `.env` e substitua os placeholders por senhas sintéticas locais distintas. Não reutilize credenciais de staging ou produção.
+1. Copie `.env.development.example` para `.env` e substitua os placeholders por senhas sintéticas locais distintas. Não reutilize credenciais de staging ou produção. Para integrações, copie também as URLs sintéticas de `.env.test.example` para o mesmo `.env` quando executar os testes de banco.
 2. Crie a rede privada local `golden-postgres-private` se ela ainda não existir.
 3. Inicie o PostgreSQL de desenvolvimento, ligado ao loopback e à rede privada:
 
@@ -106,12 +109,12 @@ A tabela `jobs` guarda tarefas persistentes; tarefas de contato referenciam `con
    pnpm test:google:integration
    ```
 
-Os testes de integração e permissões usam somente o banco local descartável, com usuários de teste separados; `DATABASE_URL` durante esses testes deve usar a role local `website_web`. As chamadas de teste Google usam `fetch` simulado e não chamam o Google real. Para criar migrations futuras em desenvolvimento, use `pnpm db:migrate:dev --name nome_da_mudanca`; o `SHADOW_DATABASE_URL` deve apontar ao banco local separado. Não use `db push` para implantação.
+Os testes de integração validam que todas as URLs de banco apontem para loopback e para o banco local dedicado antes de conectar. `DATABASE_URL` durante esses testes deve usar a role local `website_web`; `TEST_DATABASE_ADMIN_URL`, `TEST_MIGRATION_DATABASE_URL` e `TEST_WORKER_DATABASE_URL` usam roles sintéticas separadas. As chamadas de teste Google usam `fetch` simulado e não chamam o Google real. Para criar migrations futuras em desenvolvimento, use `pnpm db:migrate:dev --name nome_da_mudanca`; o `SHADOW_DATABASE_URL` deve apontar ao banco local separado. Não use `db push` para implantação.
 
-Para descartar todos os dados sintéticos locais, pare o perfil e remova seu volume:
+Para parar o banco local sem remover dados:
 
 ```bash
-docker compose --profile development down --volumes
+docker compose --profile development stop golden-contadores-postgres-development
 ```
 
 ### Permissões PostgreSQL
@@ -161,20 +164,17 @@ O projeto já sai com:
 - `manifest.webmanifest`
 - dados estruturados `JSON-LD` para serviço contábil
 
-As variáveis de indexação são lidas durante o build. Para preparar a avaliação em staging, configure no ambiente de build do Coolify:
+`SITE_URL` é lida no build para canonical, Open Graph, sitemap e `X-Robots-Tag`, e no runtime para validar a origem do formulário. Para staging, configure a URL HTTPS própria do ambiente como argumento de build e variável de runtime:
 
 ```bash
-NEXT_PUBLIC_SITE_URL=https://<dominio-de-staging>
-SITE_STAGE=staging
-SITE_INDEXING_ENABLED=false
-INSTITUTIONAL_METRICS_CONFIRMED=false
+SITE_URL=https://<dominio-de-staging>
 ```
 
-O Compose envia essas opções para o build Docker e para o processo em execução. Se o serviço for configurado diretamente no Coolify com Dockerfile, defina as quatro variáveis tanto como argumentos de build quanto no ambiente de execução. Troque a URL de exemplo pelo domínio HTTPS de staging confirmado pela equipe.
+O Compose envia essa única opção ao build e ao runtime. Se o serviço usar Dockerfile diretamente no Coolify, configure `SITE_URL` nos argumentos de build e no ambiente de runtime. Não use uma URL informada por request headers.
 
-Com `SITE_INDEXING_ENABLED=false`, o HTML recebe `noindex`, as respostas HTTP incluem `X-Robots-Tag: noindex, nofollow`, `robots.txt` bloqueia a indexação e o sitemap não lista URLs. A opção padrão também é `false`.
+Somente `https://goldencontadores.com.br` em build de produção pode indexar. Outros domínios, HTTP e build de desenvolvimento recebem `noindex`, `X-Robots-Tag: noindex, nofollow`, `robots.txt` bloqueando e sitemap vazio. O alias `www` é normalizado para o canonical apex. A regra impede que staging seja indexado por uma flag configurada incorretamente.
 
-Para uma futura publicação oficial, use `SITE_STAGE=production` e habilite `SITE_INDEXING_ENABLED=true` somente após configurar o domínio oficial. Os indicadores são omitidos em produção enquanto `INSTITUTIONAL_METRICS_CONFIRMED` não for `true`. No staging, aparecem sem aviso de status na interface; confirme os valores internamente antes da publicação oficial.
+Os indicadores permanecem visíveis em staging e ocultos no domínio oficial até que `INSTITUTIONAL_METRICS_CONFIRMED` seja alterada no código após confirmação institucional. O valor não é configuração cotidiana de deploy.
 
 ## Deploy com Coolify
 
@@ -192,13 +192,83 @@ O Compose mantém estes serviços:
 
 O PostgreSQL existente continua externo ao Compose de produção. Não remova o volume Docker legado `google_reviews_data` durante a transição; ele não é montado pelo Compose novo e é mantido para rollback. O Compose tem somente o website e worker como serviços permanentes, além do serviço one-shot de migrations.
 
-Configuração de build e do serviço web:
+### Variáveis de produção no Coolify
+
+Configure cada variável somente no serviço indicado. Valores vazios só são aceitos enquanto a funcionalidade opcional correspondente permanecer desativada.
+
+| Variável | Finalidade | Obrigatoriedade / padrão | Serviço Coolify | Segredo? | Dev/teste |
+| --- | --- | --- | --- | --- | --- |
+| `SITE_URL` | Canonical, metadados, sitemap e validação de `Origin` | Obrigatória; origem HTTPS do ambiente | Website: build e runtime | Não | Sim; localhost em desenvolvimento e origem sintética nos testes |
+| `DATABASE_URL` | Conexão Prisma com role `website_web` | Obrigatória | Website: runtime | Sim | Sim; banco local descartável |
+| `CONTACT_FORM_ENABLED` | Controle independente de ativação da captação pública | `false` | Website: runtime | Não | Sim; manter `false` |
+| `CONTACT_NOTIFICATION_CHANNEL_CONFIGURED` | Confirmação operacional cross-service do canal do worker | `false`; mudar somente após conferir o worker | Website: runtime | Não | Sim; manter `false` |
+| `CONTACT_TURNSTILE_SITE_KEY` | Chave pública do widget | Necessária somente quando o formulário estiver habilitado | Website: runtime | Não | Sim; vazia ou chave sintética de teste |
+| `CONTACT_TURNSTILE_SECRET_KEY` | Verificação server-side do Turnstile | Necessária somente quando o formulário estiver habilitado | Website: runtime | Sim | Sim; vazia ou chave sintética de teste |
+| `CONTACT_RATE_LIMIT_SECRET` | HMAC dos identificadores de rate limit | Necessária somente quando o formulário estiver habilitado | Website: runtime | Sim | Sim; valor sintético independente |
+| `CONTACT_IDEMPOTENCY_SECRET` | HMAC das chaves de idempotência | Necessária somente quando o formulário estiver habilitado | Website: runtime | Sim | Sim; valor sintético independente |
+| `WORKER_DATABASE_URL` | Conexão PostgreSQL do worker, role `website_worker` | Obrigatória | Worker: runtime | Sim | Sim; banco local descartável |
+| `EMAIL_NOTIFICATIONS_ENABLED` | Controle operacional independente de envio | `false` | Worker: runtime | Não | Sim; manter `false` |
+| `EMAIL_NOTIFICATION_TO` | Destinatários internos aprovados | Necessária somente quando o envio estiver habilitado | Worker: runtime | Não; endereço operacional privado | Sim; vazio ou sintético |
+| `EMAIL_FROM_ADDRESS` | Remetente verificado | Necessária somente quando o envio estiver habilitado | Worker: runtime | Não | Sim; vazio ou sintético |
+| `BREVO_API_KEY` | Credencial do provedor primário | Opcional com envio desligado; necessária para usar Brevo | Worker: runtime | Sim | Sim; não usar credencial real |
+| `RESEND_API_KEY` | Credencial do fallback controlado | Opcional com envio desligado; necessária para usar Resend | Worker: runtime | Sim | Sim; não usar credencial real |
+| `GOOGLE_REVIEWS_SYNC_ENABLED` | Controle operacional independente de sincronização | `false` | Worker: runtime | Não | Sim; manter `false` |
+| `GOOGLE_BUSINESS_LOCATION_NAME` | Resource name da localização `accounts/{account}/locations/{location}` | Necessária somente quando o sync estiver autorizado e habilitado | Worker: runtime | Não | Sim; vazio ou sintético |
+| `GOOGLE_BUSINESS_CLIENT_ID` | Identificador OAuth da integração | Necessário somente quando o sync estiver habilitado | Worker: runtime | Não; identificador | Sim; não usar credencial real |
+| `GOOGLE_BUSINESS_CLIENT_SECRET` | Segredo OAuth | Necessário somente quando o sync estiver habilitado | Worker: runtime | Sim | Sim; não usar credencial real |
+| `GOOGLE_BUSINESS_REFRESH_TOKEN` | Refresh token OAuth | Necessário somente quando o sync estiver habilitado | Worker: runtime | Sim | Sim; não usar credencial real |
+| `MIGRATION_DATABASE_URL` | Conexão Prisma com role `website_migrator` | Obrigatória somente durante uma migration | Migrations: one-shot | Sim | Sim; banco local descartável |
+| `POSTGRES_PRIVATE_NETWORK` | Nome da rede Docker externa do PostgreSQL | `golden-postgres-private` | Compose; não é variável de aplicação | Não | Sim; rede local correspondente |
+
+`CONTACT_IDEMPOTENCY_PREVIOUS_SECRET` é uma variável secreta opcional, exclusiva de uma rotação planejada de até sete dias; não a cadastre no Coolify no uso cotidiano. `SITE_PORT` é uma opção local do Compose e não pertence ao Coolify. Não repasse segredos entre website, worker e migrations.
+
+Na Etapa 08D, retire `CONTACT_IDEMPOTENCY_PREVIOUS_SECRET` do Coolify quando não houver rotação ativa; durante a janela planejada, preserve-a até que as chaves antigas tenham expirado.
+
+Na Etapa 08D, remova do Coolify as variáveis legadas abaixo se ainda estiverem cadastradas. `NEXT_PUBLIC_SITE_URL` é substituída por `SITE_URL`; `GOOGLE_BUSINESS_ACCOUNT_ID`, `GOOGLE_BUSINESS_ACCOUNT_NAME` e `GOOGLE_BUSINESS_LOCATION_ID` são substituídas pelo resource name completo em `GOOGLE_BUSINESS_LOCATION_NAME`. Controles de worker, quotas e política agora são constantes internas. As variáveis locais e de teste ficam nos exemplos próprios e nunca devem ir para o Coolify:
+
+```text
+SITE_STAGE
+SITE_INDEXING_ENABLED
+INSTITUTIONAL_METRICS_CONFIRMED
+CONTACT_ALLOWED_ORIGINS
+WORKER_CONCURRENCY
+WORKER_POLL_INTERVAL_MS
+WORKER_LEASE_DURATION_MS
+WORKER_LEASE_RENEW_INTERVAL_MS
+WORKER_MAX_ATTEMPTS
+WORKER_RETRY_BASE_DELAY_MS
+WORKER_RETRY_MAX_DELAY_MS
+WORKER_SHUTDOWN_TIMEOUT_MS
+BREVO_DAILY_LIMIT
+RESEND_DAILY_LIMIT
+RESEND_MONTHLY_LIMIT
+EMAIL_QUOTA_MARGIN_PERCENT
+EMAIL_PROVIDER_TIMEOUT_MS
+EMAIL_CIRCUIT_FAILURE_THRESHOLD
+EMAIL_CIRCUIT_COOLDOWN_MS
+EMAIL_FROM_NAME
+GOOGLE_REVIEWS_SYNC_INTERVAL_HOURS
+GOOGLE_PLACE_NAME
+GOOGLE_REVIEWS_TARGET_COUNT
+GOOGLE_BUSINESS_ACCOUNT_ID
+GOOGLE_BUSINESS_ACCOUNT_NAME
+GOOGLE_BUSINESS_LOCATION_ID
+LOCAL_POSTGRES_PORT
+LOCAL_POSTGRES_ADMIN_PASSWORD
+LOCAL_WEBSITE_MIGRATOR_PASSWORD
+LOCAL_WEBSITE_WEB_PASSWORD
+LOCAL_WEBSITE_WORKER_PASSWORD
+SHADOW_DATABASE_URL
+TEST_DATABASE_ADMIN_URL
+TEST_MIGRATION_DATABASE_URL
+TEST_WORKER_DATABASE_URL
+NEXT_PUBLIC_SITE_URL
+```
+
+O website recebe `SITE_URL` também no build e no runtime. `SITE_PORT` é uma opção do Compose para publicação local; Coolify pode manter sua configuração de porta no serviço.
 
 ```bash
-NEXT_PUBLIC_SITE_URL=https://<dominio-de-staging>
-SITE_STAGE=staging
-SITE_INDEXING_ENABLED=false
-INSTITUTIONAL_METRICS_CONFIRMED=false
+SITE_URL=https://<dominio-de-staging>
 SITE_PORT=3006
 ```
 
@@ -206,11 +276,9 @@ Configuração operacional do worker, com Google desligado por padrão:
 
 ```bash
 GOOGLE_REVIEWS_SYNC_ENABLED=false
-GOOGLE_REVIEWS_SYNC_INTERVAL_HOURS=24
-GOOGLE_REVIEWS_TARGET_COUNT=24
 ```
 
-Quando habilitada pelo responsável operacional, configure `GOOGLE_BUSINESS_CLIENT_ID`, `GOOGLE_BUSINESS_CLIENT_SECRET`, `GOOGLE_BUSINESS_REFRESH_TOKEN`, `GOOGLE_BUSINESS_ACCOUNT_ID` e `GOOGLE_BUSINESS_LOCATION_ID` somente no worker. O sync agenda a primeira execução se não houver cache válido, respeita a frequência persistida e não repete períodos perdidos.
+Quando habilitada pelo responsável operacional, configure `GOOGLE_BUSINESS_LOCATION_NAME` no formato `accounts/{id}/locations/{id}`, além de `GOOGLE_BUSINESS_CLIENT_ID`, `GOOGLE_BUSINESS_CLIENT_SECRET` e `GOOGLE_BUSINESS_REFRESH_TOKEN`, somente no worker. Frequência diária, nome institucional e limite de 24 avaliações são políticas internas. O sync agenda a primeira execução se não houver cache válido, respeita a frequência persistida e não repete períodos perdidos.
 
 O formulário de contato não aceita solicitações enquanto os controles de ativação ou a aprovação de privacidade estiverem pendentes. Consulte [docs/contact-intake.md](docs/contact-intake.md) e [docs/email-delivery.md](docs/email-delivery.md) antes de qualquer configuração administrativa. Não inclua credenciais de provedores ou Google em variáveis `NEXT_PUBLIC_*`; segredo Google, Brevo e Resend são exclusivos do worker.
 
@@ -220,7 +288,7 @@ Para iniciar o worker depois da migration e das permissões:
 docker compose --profile worker up -d --build golden-contadores-worker
 ```
 
-O worker usa `WORKER_DATABASE_URL`, variáveis `WORKER_*`, opções `EMAIL_*`, credenciais Brevo/Resend e variáveis `GOOGLE_*`. O site recebe apenas `DATABASE_URL`; migrations recebem somente `MIGRATION_DATABASE_URL`. `EMAIL_NOTIFICATIONS_ENABLED` e `GOOGLE_REVIEWS_SYNC_ENABLED` permanecem `false` por padrão. Consulte [docs/worker.md](docs/worker.md), [docs/email-delivery.md](docs/email-delivery.md) e [docs/google-reviews.md](docs/google-reviews.md) para diagnóstico, deploy, rollback e limitações.
+O worker usa `WORKER_DATABASE_URL`, a flag `EMAIL_NOTIFICATIONS_ENABLED`, os endereços e credenciais de e-mail e a flag Google com o recurso e credenciais necessários. O site recebe apenas `DATABASE_URL` e seus próprios controles de contato; migrations recebem somente `MIGRATION_DATABASE_URL`. Consulte [docs/worker.md](docs/worker.md), [docs/email-delivery.md](docs/email-delivery.md) e [docs/google-reviews.md](docs/google-reviews.md) para diagnóstico, deploy, rollback e limitações.
 
 ### Refresh token expirado ou revogado
 

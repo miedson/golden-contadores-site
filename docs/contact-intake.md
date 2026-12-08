@@ -8,7 +8,7 @@ O modal do site envia solicitações a `POST /api/contact`. A captação públic
 
 ## Contrato
 
-`POST /api/contact` aceita `Content-Type: application/json` e corpo de até 16 KiB. O endpoint exige um `Origin` HTTPS presente em `CONTACT_ALLOWED_ORIGINS`; quando `Sec-Fetch-Site` é enviado, só aceita `same-origin` ou `same-site`. Não há CORS para outros sites.
+`POST /api/contact` aceita `Content-Type: application/json` e corpo de até 16 KiB. O endpoint exige um `Origin` presente na lista derivada de `SITE_URL`; em produção só aceita HTTPS. Para o domínio oficial, a lista inclui o apex e o alias `www`, ambos conhecidos e publicados. Nenhum valor vem de `Host` ou `X-Forwarded-Host`. Quando `Sec-Fetch-Site` é enviado, só aceita `same-origin` ou `same-site`. Não há CORS para outros sites.
 
 O corpo contém somente:
 
@@ -107,16 +107,16 @@ Configure somente no runtime do serviço web no Coolify:
 
 | Variável | Uso |
 | --- | --- |
+| `SITE_URL` | Origem canônica HTTPS; a lista `Origin` permitida é derivada desse valor. Em produção use `https://goldencontadores.com.br`; staging usa sua própria origem. |
 | `CONTACT_FORM_ENABLED` | `false` ou ausente por padrão; ativação solicitada pelo responsável |
 | `CONTACT_NOTIFICATION_CHANNEL_CONFIGURED` | `false` por padrão; sinal administrativo sem segredo, `true` somente depois de validar worker, destinatários, remetente e credenciais de pelo menos um provedor |
 | `CONTACT_TURNSTILE_SITE_KEY` | Pública; entregue ao navegador somente por `/api/contact/config` |
 | `CONTACT_TURNSTILE_SECRET_KEY` | Secret key usada somente pelo Siteverify no web |
-| `CONTACT_ALLOWED_ORIGINS` | Origens HTTPS exatas, separadas por vírgula e sem caminhos |
 | `CONTACT_RATE_LIMIT_SECRET` | HMAC para buckets de rede; 32 bytes aleatórios ou mais |
 | `CONTACT_IDEMPOTENCY_SECRET` | HMAC do fingerprint e chave de Siteverify; 32 bytes ou mais |
 | `CONTACT_IDEMPOTENCY_PREVIOUS_SECRET` | Opcional durante rotação, mantido por sete dias |
 
-Não configure essas variáveis nos serviços worker ou migrations, nem como `NEXT_PUBLIC_*`, Docker build args ou secrets de imagem. O Compose só entrega esses valores ao container web. `DATABASE_URL`, `WORKER_DATABASE_URL` e `MIGRATION_DATABASE_URL` continuam exclusivos de seus respectivos processos.
+Não configure essas variáveis nos serviços worker ou migrations, nem como `NEXT_PUBLIC_*`, Docker build args ou secrets de imagem. `SITE_URL` é a única exceção: também é argumento de build para metadados estáticos, mas não é segredo. O Compose só entrega os demais valores de contato ao container web. `DATABASE_URL`, `WORKER_DATABASE_URL` e `MIGRATION_DATABASE_URL` continuam exclusivos de seus respectivos processos.
 
 Ordem administrativa recomendada para staging:
 

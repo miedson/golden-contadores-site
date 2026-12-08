@@ -6,6 +6,7 @@ import { after, test, type TestContext } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Prisma, PrismaClient } from "../generated/prisma/client";
 import { readWorkerEnvironment } from "../config/worker-env";
+import { requireLocalTestDatabaseUrl } from "../config/test-database-env";
 import { createPrismaClient } from "../database/prisma-client";
 import { getPrismaClient } from "../database/prisma";
 import {
@@ -22,11 +23,9 @@ import { createJobProcessor } from "./processor";
 import { JobScheduler } from "./scheduler";
 import { createWorkerJobRegistry } from "./job-registry";
 
-const adminUrl = process.env.TEST_DATABASE_ADMIN_URL;
-const workerUrl = process.env.TEST_WORKER_DATABASE_URL;
-if (!adminUrl || !workerUrl) {
-  throw new Error("TEST_DATABASE_ADMIN_URL e TEST_WORKER_DATABASE_URL são necessárias para a integração do worker.");
-}
+const adminUrl = requireLocalTestDatabaseUrl("TEST_DATABASE_ADMIN_URL");
+const workerUrl = requireLocalTestDatabaseUrl("TEST_WORKER_DATABASE_URL");
+requireLocalTestDatabaseUrl("DATABASE_URL");
 
 const admin = new PrismaClient({ adapter: new PrismaPg({ connectionString: adminUrl, max: 2 }) });
 const web = getPrismaClient();
@@ -36,26 +35,16 @@ after(async () => {
 });
 
 function config(overrides: Partial<{
-  concurrency: number;
-  pollIntervalMs: number;
-  leaseDurationMs: number;
-  leaseRenewIntervalMs: number;
-  maxAttempts: number;
-  retryBaseDelayMs: number;
-  retryMaxDelayMs: number;
-  shutdownTimeoutMs: number;
+  WORKER_CONCURRENCY: number;
+  WORKER_POLL_INTERVAL_MS: number;
+  WORKER_LEASE_DURATION_MS: number;
+  WORKER_LEASE_RENEW_INTERVAL_MS: number;
+  WORKER_MAX_ATTEMPTS: number;
+  WORKER_RETRY_BASE_DELAY_MS: number;
+  WORKER_RETRY_MAX_DELAY_MS: number;
+  WORKER_SHUTDOWN_TIMEOUT_MS: number;
 }> = {}) {
-  return readWorkerEnvironment({
-    WORKER_DATABASE_URL: workerUrl!,
-    WORKER_CONCURRENCY: String(overrides.concurrency ?? 2),
-    WORKER_POLL_INTERVAL_MS: String(overrides.pollIntervalMs ?? 200),
-    WORKER_LEASE_DURATION_MS: String(overrides.leaseDurationMs ?? 120_000),
-    WORKER_LEASE_RENEW_INTERVAL_MS: String(overrides.leaseRenewIntervalMs ?? 30_000),
-    WORKER_MAX_ATTEMPTS: String(overrides.maxAttempts ?? 5),
-    WORKER_RETRY_BASE_DELAY_MS: String(overrides.retryBaseDelayMs ?? 100),
-    WORKER_RETRY_MAX_DELAY_MS: String(overrides.retryMaxDelayMs ?? 900_000),
-    WORKER_SHUTDOWN_TIMEOUT_MS: String(overrides.shutdownTimeoutMs ?? 1_000)
-  });
+  return readWorkerEnvironment({ WORKER_DATABASE_URL: workerUrl! }, overrides);
 }
 
 function registryFor(handler: JobHandler<unknown>, timeoutMs = 5_000): JobRegistry {
@@ -158,7 +147,7 @@ test("LISTEN, startup scan, NOTIFY and periodic polling all use persisted task d
     handlerStartedAt.set(contactRequestId, performance.now());
   });
   const workerId = `listener-test:${randomUUID().slice(0, 8)}`;
-  const workerConfig = config({ pollIntervalMs: 200 });
+  const workerConfig = config({ WORKER_POLL_INTERVAL_MS: 200 });
   const health = new WorkerHealth(`/tmp/golden-worker-test-${randomUUID()}.json`);
   const scheduler = new JobScheduler({
     prisma,
@@ -225,7 +214,7 @@ test("listener reconnects, registers LISTEN again, and scans work created while 
     seenContactIds.push((payload as { contactRequestId: string }).contactRequestId);
   });
   const workerId = `reconnect-test:${randomUUID().slice(0, 8)}`;
-  const workerConfig = config({ pollIntervalMs: 5_000 });
+  const workerConfig = config({ WORKER_POLL_INTERVAL_MS: 5_000 });
   const health = new WorkerHealth(`/tmp/golden-worker-test-${randomUUID()}.json`);
   const scheduler = new JobScheduler({
     prisma,
@@ -558,7 +547,7 @@ test("repeated capacity deferrals keep a one-attempt job pending without consumi
     runAt: new Date(Date.now() + 60_000),
     code: "WAITING_EMAIL_QUOTA" as const
   }));
-  const workerConfig = config({ maxAttempts: 1 });
+  const workerConfig = config({ WORKER_MAX_ATTEMPTS: 1 });
   const workerId = "capacity-deferral-worker";
   const process = createJobProcessor({ prisma, registry, config: workerConfig, workerId });
 
@@ -603,7 +592,7 @@ test("long handlers renew leases and handler timeouts become indeterminate failu
       }, { once: true });
     });
   }, 5_000);
-  const longConfig = config({ leaseDurationMs: 1_200, leaseRenewIntervalMs: 300 });
+  const longConfig = config({ WORKER_LEASE_DURATION_MS: 1_200, WORKER_LEASE_RENEW_INTERVAL_MS: 300 });
   const [claimed] = (await claimJobs(prisma, {
     workerId: "renewal-worker",
     capacity: 1,
@@ -625,7 +614,7 @@ test("long handlers renew leases and handler timeouts become indeterminate failu
       }, { once: true });
     });
   }, 100);
-  const timeoutConfig = config({ leaseDurationMs: 1_200, leaseRenewIntervalMs: 300 });
+  const timeoutConfig = config({ WORKER_LEASE_DURATION_MS: 1_200, WORKER_LEASE_RENEW_INTERVAL_MS: 300 });
   const [timeoutClaim] = (await claimJobs(prisma, {
     workerId: "timeout-worker",
     capacity: 1,
@@ -654,7 +643,7 @@ test("an unresponsive handler keeps its concurrency slot after timeout", async (
     handlerStarted?.();
     await new Promise<void>((resolve) => { releaseHandler.current = resolve; });
   }, 100);
-  const workerConfig = config({ concurrency: 1, pollIntervalMs: 100, leaseDurationMs: 1_200, leaseRenewIntervalMs: 300 });
+  const workerConfig = config({ WORKER_CONCURRENCY: 1, WORKER_POLL_INTERVAL_MS: 100, WORKER_LEASE_DURATION_MS: 1_200, WORKER_LEASE_RENEW_INTERVAL_MS: 300 });
   const workerId = `timeout-capacity:${randomUUID().slice(0, 8)}`;
   const scheduler = new JobScheduler({
     prisma,
@@ -693,7 +682,7 @@ test("scheduler shutdown stops reservations and leaves an unconfirmed task lease
       context.signal.addEventListener("abort", () => resolve(), { once: true });
     });
   });
-  const workerConfig = config({ concurrency: 1, leaseDurationMs: 120_000, leaseRenewIntervalMs: 30_000 });
+  const workerConfig = config({ WORKER_CONCURRENCY: 1, WORKER_LEASE_DURATION_MS: 120_000, WORKER_LEASE_RENEW_INTERVAL_MS: 30_000 });
   const workerId = "shutdown-test-worker";
   const scheduler = new JobScheduler({
     prisma,
@@ -727,12 +716,7 @@ test("SIGTERM closes an idle worker without leaving timers or listener connectio
   const workerEnvironment: NodeJS.ProcessEnv = {
     NODE_ENV: "test",
     PATH: process.env.PATH,
-    WORKER_DATABASE_URL: workerUrl!,
-    WORKER_CONCURRENCY: "1",
-    WORKER_POLL_INTERVAL_MS: "200",
-    WORKER_LEASE_DURATION_MS: "1200",
-    WORKER_LEASE_RENEW_INTERVAL_MS: "200",
-    WORKER_SHUTDOWN_TIMEOUT_MS: "1000"
+    WORKER_DATABASE_URL: workerUrl!
   };
   const child = spawn(process.execPath, ["--import", "tsx", "src/worker/index.ts"], {
     cwd: process.cwd(),

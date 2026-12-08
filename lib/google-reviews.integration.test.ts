@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { requireLocalTestDatabaseUrl } from "../src/config/test-database-env";
 import { GET } from "../app/api/reviews/route";
 
-const adminUrl = process.env.TEST_DATABASE_ADMIN_URL;
-if (!adminUrl) throw new Error("TEST_DATABASE_ADMIN_URL é necessária para a integração HTTP de avaliações local descartável.");
+const adminUrl = requireLocalTestDatabaseUrl("TEST_DATABASE_ADMIN_URL");
+requireLocalTestDatabaseUrl("DATABASE_URL");
 
 const admin = new PrismaClient({ adapter: new PrismaPg({ connectionString: adminUrl, max: 2 }) });
 const establishmentKey = "golden-contadores";

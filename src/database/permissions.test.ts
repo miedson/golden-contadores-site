@@ -4,12 +4,11 @@ import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client";
+import { requireLocalTestDatabaseUrl } from "../config/test-database-env";
 import { getPrismaClient } from "./prisma";
 
 function requiredUrl(variable: string) {
-  const value = process.env[variable];
-  if (!value) throw new Error(`${variable} é necessária para os testes locais de permissões.`);
-  return value;
+  return requireLocalTestDatabaseUrl(variable as "TEST_DATABASE_ADMIN_URL" | "TEST_MIGRATION_DATABASE_URL" | "TEST_WORKER_DATABASE_URL");
 }
 
 const admin = new PrismaClient({
@@ -21,6 +20,7 @@ const migrator = new PrismaClient({
 const worker = new PrismaClient({
   adapter: new PrismaPg({ connectionString: requiredUrl("TEST_WORKER_DATABASE_URL") })
 });
+requireLocalTestDatabaseUrl("DATABASE_URL");
 const web = getPrismaClient();
 const probeTable = "__golden_permission_probe";
 const probeRole = "__golden_permission_probe_role";

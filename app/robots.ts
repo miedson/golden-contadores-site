@@ -1,8 +1,8 @@
 import type { MetadataRoute } from "next";
+import { getSiteConfiguration } from "@/src/config/site";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://goldencontadores.com.br";
+const { url: siteUrl, indexable: siteIndexingEnabled } = getSiteConfiguration();
 const siteHost = new URL(siteUrl).host;
-const siteIndexingEnabled = process.env.SITE_INDEXING_ENABLED === "true";
 
 export default function robots(): MetadataRoute.Robots {
   return {

@@ -8,7 +8,7 @@ const validEnvironment = () => ({
   CONTACT_NOTIFICATION_CHANNEL_CONFIGURED: "true",
   CONTACT_TURNSTILE_SITE_KEY: "0x4AAAAAAAGoldenSyntheticSiteKey",
   CONTACT_TURNSTILE_SECRET_KEY: "0x4AAAAAAAGoldenSyntheticSecretKey",
-  CONTACT_ALLOWED_ORIGINS: "https://golden.example,https://staging.golden.example",
+  SITE_URL: "https://golden.example",
   CONTACT_RATE_LIMIT_SECRET: randomBytes(32).toString("base64"),
   CONTACT_IDEMPOTENCY_SECRET: randomBytes(32).toString("base64"),
   NODE_ENV: "test"
@@ -31,7 +31,7 @@ test("enabled contact intake requires valid server-side settings but does not th
   assert.equal(configured.requested, true);
   assert.equal(configured.configured, true);
   if (configured.configured && configured.requested) {
-    assert.deepEqual(configured.allowedOrigins, ["https://golden.example", "https://staging.golden.example"]);
+    assert.deepEqual(configured.allowedOrigins, ["https://golden.example"]);
     assert.equal(configured.siteKey, "0x4AAAAAAAGoldenSyntheticSiteKey");
     assert.equal("secretKey" in configured, true);
   }
@@ -51,21 +51,36 @@ test("enabled contact intake requires valid server-side settings but does not th
   }).configured, false);
 });
 
-test("origin lists reject paths, insecure remote origins and malformed entries", () => {
-  for (const origins of [
+test("the canonical URL rejects paths, insecure remote origins and credentials", () => {
+  for (const siteUrl of [
     "https://golden.example/contact",
     "http://golden.example",
     "https://user@golden.example",
-    "https://golden.example,not-an-origin"
+    "https://golden.example?next=https://staging.example"
   ]) {
-    assert.equal(readContactEnvironment({ ...validEnvironment(), CONTACT_ALLOWED_ORIGINS: origins }).configured, false);
+    assert.equal(readContactEnvironment({ ...validEnvironment(), SITE_URL: siteUrl }).configured, false);
   }
 
   assert.equal(readContactEnvironment({
     ...validEnvironment(),
-    CONTACT_ALLOWED_ORIGINS: "http://localhost:3000",
+    SITE_URL: "http://localhost:3000",
     NODE_ENV: "development"
   }).configured, true);
+});
+
+test("the official production URL permits its live www alias without trusting request headers", () => {
+  const config = readContactEnvironment({
+    ...validEnvironment(),
+    SITE_URL: "https://goldencontadores.com.br",
+    NODE_ENV: "production"
+  });
+  assert.equal(config.configured, true);
+  if (config.configured && config.requested) {
+    assert.deepEqual(config.allowedOrigins, [
+      "https://goldencontadores.com.br",
+      "https://www.goldencontadores.com.br"
+    ]);
+  }
 });
 
 test("production refuses Cloudflare's documented test-key families", () => {

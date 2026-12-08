@@ -4,26 +4,21 @@ import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type Prisma } from "../../generated/prisma/client";
+import { requireLocalTestDatabaseUrl } from "../../config/test-database-env";
 import { createPrismaClient } from "../../database/prisma-client";
 import { readGoogleReviewsEnvironment } from "../../config/google-reviews-env";
 import { jobRegistry, type GoogleReviewsSyncPayload, type JobHandler, type JobHandlerResult, type JobRegistry } from "../jobs/job-contract";
 import { createGoogleReviewsScheduleMonitor, createGoogleReviewsSyncHandler, GOOGLE_REVIEWS_ESTABLISHMENT_KEY } from "./google-reviews-worker";
 import { claimJobs, completeJob, deferJob, type ClaimedJob, releaseUnstartedJob } from "../../worker/queue-store";
 
-const adminUrl = process.env.TEST_DATABASE_ADMIN_URL;
-const workerUrl = process.env.TEST_WORKER_DATABASE_URL;
-if (!adminUrl || !workerUrl) {
-  throw new Error("TEST_DATABASE_ADMIN_URL e TEST_WORKER_DATABASE_URL são necessárias para a integração Google local descartável.");
-}
+const adminUrl = requireLocalTestDatabaseUrl("TEST_DATABASE_ADMIN_URL");
+const workerUrl = requireLocalTestDatabaseUrl("TEST_WORKER_DATABASE_URL");
 
 const admin = new PrismaClient({ adapter: new PrismaPg({ connectionString: adminUrl, max: 2 }) });
 const worker = createPrismaClient(workerUrl);
 const config = readGoogleReviewsEnvironment({
   GOOGLE_REVIEWS_SYNC_ENABLED: "true",
-  GOOGLE_REVIEWS_SYNC_INTERVAL_HOURS: "24",
-  GOOGLE_REVIEWS_TARGET_COUNT: "24",
-  GOOGLE_BUSINESS_ACCOUNT_ID: "synthetic-account",
-  GOOGLE_BUSINESS_LOCATION_ID: "synthetic-location",
+  GOOGLE_BUSINESS_LOCATION_NAME: "accounts/synthetic-account/locations/synthetic-location",
   GOOGLE_BUSINESS_CLIENT_ID: "synthetic-client-id",
   GOOGLE_BUSINESS_CLIENT_SECRET: "synthetic-client-secret",
   GOOGLE_BUSINESS_REFRESH_TOKEN: "synthetic-refresh-token"

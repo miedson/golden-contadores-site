@@ -13,7 +13,7 @@ const environment = readContactEnvironment({
   CONTACT_FORM_ENABLED: "true",
   CONTACT_TURNSTILE_SITE_KEY: "0x4AAAAAAAGoldenSyntheticSiteKey",
   CONTACT_TURNSTILE_SECRET_KEY: "0x4AAAAAAAGoldenSyntheticSecretKey",
-  CONTACT_ALLOWED_ORIGINS: "https://golden.example",
+  SITE_URL: "https://golden.example",
   CONTACT_RATE_LIMIT_SECRET: Buffer.alloc(32, 1).toString("base64"),
   CONTACT_IDEMPOTENCY_SECRET: Buffer.alloc(32, 2).toString("base64"),
   NODE_ENV: "test"

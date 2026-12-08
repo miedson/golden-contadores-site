@@ -3,6 +3,9 @@ packages:
   - packages/job-worker
 
 injectWorkspacePackages: true
+blockExoticSubdeps: true
+minimumReleaseAge: 1440
+trustPolicy: no-downgrade
 
 onlyBuiltDependencies:
   - '@prisma/engines'

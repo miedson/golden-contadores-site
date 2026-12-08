@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Prisma, PrismaClient } from "../../generated/prisma/client";
+import { getLocalTestDatabaseUrl } from "../../config/test-database-env";
 import type { EmailEnvironment } from "../../config/email-env";
 import { createContactNotificationHandler } from "./contact-notification-handler";
 import type { EmailProviderAdapter, EmailProviderName } from "./providers";
@@ -15,8 +16,8 @@ type FixtureJob = {
   lockedBy: string;
 };
 
-const adminUrl = process.env.TEST_DATABASE_ADMIN_URL;
-const workerUrl = process.env.TEST_WORKER_DATABASE_URL;
+const adminUrl = getLocalTestDatabaseUrl("TEST_DATABASE_ADMIN_URL");
+const workerUrl = getLocalTestDatabaseUrl("TEST_WORKER_DATABASE_URL");
 const admin = adminUrl ? new PrismaClient({ adapter: new PrismaPg({ connectionString: adminUrl }) }) : null;
 const worker = workerUrl ? new PrismaClient({ adapter: new PrismaPg({ connectionString: workerUrl }) }) : null;
 const originalConsole = { log: console.log, warn: console.warn, error: console.error };

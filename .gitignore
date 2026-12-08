@@ -17,6 +17,9 @@ yarn-error.log*
 
 # env
 .env
+.env.development
+.env.test
+.env.production
 .env.local
 .env.development.local
 .env.test.local
@@ -38,3 +41,9 @@ coverage
 *.tsbuildinfo
 runtime-data
 data/google-reviews.json
+
+# local coding-agent configuration and installed skills
+.agents/
+.serena/
+/.skills/
+/skills-lock.json

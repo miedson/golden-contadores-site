@@ -16,15 +16,17 @@ import { site, institutionalLinks, institutionalSocialLinks, services } from "@/
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
 import { Eyebrow } from "@/components/ui/Eyebrow";
+import { getSiteConfiguration } from "@/src/config/site";
+
+const INSTITUTIONAL_METRICS_CONFIRMED = false;
 
 export function HomePage({
   showDevelopmentReviewExamples
 }: {
   showDevelopmentReviewExamples: boolean;
 }) {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://goldencontadores.com.br";
-  const metricsConfirmed = process.env.INSTITUTIONAL_METRICS_CONFIRMED === "true";
-  const showMetrics = process.env.SITE_STAGE !== "production" || metricsConfirmed;
+  const { url: siteUrl, indexable } = getSiteConfiguration();
+  const showMetrics = !indexable || INSTITUTIONAL_METRICS_CONFIRMED;
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "AccountingService",

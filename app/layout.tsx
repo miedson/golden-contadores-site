@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from "next";
+import { getSiteConfiguration } from "@/src/config/site";
 
 import "./globals.css";
 import "./site.css";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://goldencontadores.com.br";
-const siteIndexingEnabled = process.env.SITE_INDEXING_ENABLED === "true";
+const { url: siteUrl, indexable: siteIndexingEnabled } = getSiteConfiguration();
 const siteDescription =
   "Contabilidade estratégica, fiscal, societária e trabalhista para empresas, com excelência, transparência e proximidade.";
 const socialImage = "/golden-contadores-enhanced-transparent.svg";

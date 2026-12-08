@@ -7,7 +7,6 @@ const config: Extract<GoogleReviewsEnvironment, { enabled: true }> = {
   enabled: true,
   intervalHours: 24,
   targetCount: 24,
-  accountName: "accounts/account-1",
   locationName: "accounts/account-1/locations/location-1",
   placeName: "Golden Contadores",
   clientId: "synthetic-client-id",
