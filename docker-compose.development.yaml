@@ -1,0 +1,28 @@
+services:
+  golden-contadores-postgres-development:
+    profiles: ["development"]
+    image: postgres:17.7-bookworm
+    environment:
+      POSTGRES_DB: golden_website_local
+      POSTGRES_USER: golden_test_admin
+      POSTGRES_PASSWORD: ${LOCAL_POSTGRES_ADMIN_PASSWORD:?Set LOCAL_POSTGRES_ADMIN_PASSWORD in the local .env}
+      LOCAL_WEBSITE_MIGRATOR_PASSWORD: ${LOCAL_WEBSITE_MIGRATOR_PASSWORD:?Set LOCAL_WEBSITE_MIGRATOR_PASSWORD in the local .env}
+      LOCAL_WEBSITE_WEB_PASSWORD: ${LOCAL_WEBSITE_WEB_PASSWORD:?Set LOCAL_WEBSITE_WEB_PASSWORD in the local .env}
+      LOCAL_WEBSITE_WORKER_PASSWORD: ${LOCAL_WEBSITE_WORKER_PASSWORD:?Set LOCAL_WEBSITE_WORKER_PASSWORD in the local .env}
+    ports:
+      - "127.0.0.1:${LOCAL_POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - golden_postgres_development:/var/lib/postgresql/data
+      - ./scripts/postgres/init-local-roles.sh:/docker-entrypoint-initdb.d/10-golden-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - postgres-private
+
+volumes:
+  golden_postgres_development:

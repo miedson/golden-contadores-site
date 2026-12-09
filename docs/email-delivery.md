@@ -103,7 +103,7 @@ O circuit breaker persistente abre depois de cinco resultados indeterminados con
 
 ## Configuração por serviço
 
-Os defaults seguros estão em `.env.example` e `docker-compose.yaml`.
+Os defaults seguros de produção estão em `.env.example` e `docker-compose.yaml`. O Compose de produção não inclui PostgreSQL local; para desenvolvimento, use `.env.development.example` e o overlay explícito `docker-compose.development.yaml` junto ao arquivo principal.
 
 | Serviço | Configuração |
 | --- | --- |

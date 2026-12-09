@@ -101,7 +101,7 @@ PostgreSQL não tem privilégio `DENY`: confira privilégios herdados de `PUBLIC
 
 ## Coolify e implantação
 
-Use o PostgreSQL existente em rede privada; não crie outro banco ou role. Defina `POSTGRES_PRIVATE_NETWORK` como a rede Docker privada compartilhada com esse PostgreSQL. O serviço de desenvolvimento local também usa essa rede externa; crie a rede somente no ambiente local descartável ou configure o nome adequado.
+Use o PostgreSQL existente em rede privada; não crie outro banco ou role. Defina `POSTGRES_PRIVATE_NETWORK` como a rede Docker privada compartilhada com esse PostgreSQL. No Coolify, selecione apenas o `docker-compose.yaml` de produção. Para iniciar o PostgreSQL descartável local, use explicitamente os dois arquivos com `docker compose -f docker-compose.yaml -f docker-compose.development.yaml --profile development ...`; esse overlay não deve ser carregado no Coolify.
 
 Serviços e targets:
 

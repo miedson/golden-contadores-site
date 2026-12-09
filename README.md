@@ -93,7 +93,7 @@ A tabela `jobs` guarda tarefas persistentes; tarefas de contato referenciam `con
 3. Inicie o PostgreSQL de desenvolvimento, ligado ao loopback e à rede privada:
 
    ```bash
-   docker compose --profile development up -d golden-contadores-postgres-development
+   docker compose -f docker-compose.yaml -f docker-compose.development.yaml --profile development up -d golden-contadores-postgres-development
    ```
 
 4. Aplique migrations locais e gere o client:
@@ -122,7 +122,7 @@ Os testes de integração validam que todas as URLs de banco apontem para loopba
 Para parar o banco local sem remover dados:
 
 ```bash
-docker compose --profile development stop golden-contadores-postgres-development
+docker compose -f docker-compose.yaml -f docker-compose.development.yaml --profile development stop golden-contadores-postgres-development
 ```
 
 ### Permissões PostgreSQL
@@ -196,6 +196,8 @@ Arquivos usados para deploy:
 - `docker-compose.yaml`
 - `.dockerignore`
 
+No Coolify, selecione somente `docker-compose.yaml`. Ele contém website, worker e migrations e não referencia as variáveis locais de PostgreSQL. `docker-compose.development.yaml` é um overlay explícito, usado junto com o arquivo principal apenas nos comandos locais abaixo; o Coolify não deve carregá-lo.
+
 O Compose mantém estes serviços:
 
 - `golden-contadores-site`: aplicação Next.js
@@ -204,7 +206,7 @@ O Compose mantém estes serviços:
 
 O PostgreSQL existente continua externo ao Compose de produção. Não remova o volume Docker legado `google_reviews_data` durante a transição; ele não é montado pelo Compose novo e é mantido para rollback. O Compose tem somente o website e worker como serviços permanentes, além do serviço one-shot de migrations.
 
-O website publica atualmente `SITE_PORT` (padrão `3006`) em todas as interfaces do host. Antes da publicação, confirme no modo Compose real do Coolify que a porta pública de origem não fica acessível diretamente; o tráfego público deve passar pelo domínio/Traefik. O website lê `CF-Connecting-IP` para o limite por endereço, então acesso direto à origem permite falsificação desse cabeçalho. Não altere firewall global compartilhado; confirme uma regra isolada para o serviço/rota ou o encaminhamento interno do proxy.
+O Compose mapeia a porta `3006` do host para a porta interna `3000` do website. Antes da publicação, confirme no modo Compose real do Coolify que a porta pública de origem não fica acessível diretamente; o tráfego público deve passar pelo domínio/Traefik. O website lê `CF-Connecting-IP` para o limite por endereço, então acesso direto à origem permite falsificação desse cabeçalho. Não altere firewall global compartilhado; confirme uma regra isolada para o serviço/rota ou o encaminhamento interno do proxy.
 
 O target do website não define `mem_limit` ou CPUs no Compose. O worker mantém `384m` e `0.50` CPU; migrations não têm limite declarado e executam uma tarefa curta. Os 768 MiB do website na homologação eram limite do container de teste, não configuração de produção. As medições de repouso e carga da Etapa 08C não justificam redução de recursos na VPS compartilhada.
 
@@ -236,7 +238,7 @@ Configure cada variável somente no serviço indicado. Valores vazios só são a
 | `MIGRATION_DATABASE_URL` | Conexão Prisma com role `website_migrator` | Obrigatória somente durante uma migration | Migrations: one-shot | Sim | Sim; banco local descartável |
 | `POSTGRES_PRIVATE_NETWORK` | Nome da rede Docker externa do PostgreSQL | `golden-postgres-private` | Compose; não é variável de aplicação | Não | Sim; rede local correspondente |
 
-`.env.example` contém exatamente as 21 variáveis da configuração operacional padrão. `CONTACT_IDEMPOTENCY_PREVIOUS_SECRET` é uma entrada secreta adicional opcional já suportada somente durante uma rotação planejada de até sete dias; não pertence às 21 variáveis normais e não deve ficar cadastrada no Coolify fora dessa janela. `SITE_PORT` é uma opção local do Compose e não pertence ao conjunto de configuração de aplicação. Não repasse segredos entre website, worker e migrations.
+`.env.example` contém exatamente as 21 variáveis da configuração operacional padrão. `CONTACT_IDEMPOTENCY_PREVIOUS_SECRET` é uma entrada secreta adicional opcional já suportada somente durante uma rotação planejada de até sete dias; não pertence às 21 variáveis normais e não deve ficar cadastrada no Coolify fora dessa janela. Não repasse segredos entre website, worker e migrations.
 
 Na configuração operacional, retire `CONTACT_IDEMPOTENCY_PREVIOUS_SECRET` do Coolify quando não houver rotação ativa; durante a janela planejada, preserve-a até que as chaves antigas tenham expirado.
 
@@ -281,11 +283,8 @@ TEST_WORKER_DATABASE_URL
 NEXT_PUBLIC_SITE_URL
 ```
 
-O website recebe `SITE_URL` também no build e no runtime. `SITE_PORT` é uma opção do Compose para publicação local; Coolify pode manter sua configuração de porta no serviço.
-
 ```bash
 SITE_URL=https://<dominio-de-staging>
-SITE_PORT=3006
 ```
 
 Configuração operacional do worker, com Google desligado por padrão:
