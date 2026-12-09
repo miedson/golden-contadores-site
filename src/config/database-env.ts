@@ -1,20 +1,31 @@
 import { z } from "zod";
 
-function postgresUrlSchema(expectedRole: string) {
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const LOCAL_DATABASES = new Set(["golden_website_local", "golden_website_test", "golden_website_shadow"]);
+
+export function postgresUrlSchema(expectedRole: string) {
   return z.string().url().refine((value) => {
     try {
       const url = new URL(value);
+      const role = decodeURIComponent(url.username);
+      const database = decodeURIComponent(url.pathname.slice(1));
+      const stagingRole = `${expectedRole}_staging`;
+      const correctProductionTarget = role === expectedRole && (
+        database === "golden_website" ||
+        (LOCAL_HOSTS.has(url.hostname) && LOCAL_DATABASES.has(database))
+      );
+      const correctStagingTarget = role === stagingRole && database === "golden_website_staging";
       return (
         (url.protocol === "postgres:" || url.protocol === "postgresql:") &&
         Boolean(url.hostname) &&
-        decodeURIComponent(url.username) === expectedRole &&
+        (correctProductionTarget || correctStagingTarget) &&
         Boolean(url.password) &&
-        url.pathname.length > 1
+        database.length > 0
       );
     } catch {
       return false;
     }
-  }, `expected a PostgreSQL URL for role ${expectedRole}`);
+  }, `expected a PostgreSQL URL for role ${expectedRole} on golden_website or a loopback-only local database, or ${expectedRole}_staging on golden_website_staging`);
 }
 
 const webDatabaseEnvironmentSchema = z.object({

@@ -1,19 +1,7 @@
 import { z } from "zod";
+import { postgresUrlSchema } from "./database-env";
 
-const postgresWorkerUrl = z.string().url().refine((value) => {
-  try {
-    const url = new URL(value);
-    return (
-      (url.protocol === "postgres:" || url.protocol === "postgresql:") &&
-      Boolean(url.hostname) &&
-      decodeURIComponent(url.username) === "website_worker" &&
-      Boolean(url.password) &&
-      url.pathname.length > 1
-    );
-  } catch {
-    return false;
-  }
-}, "expected a PostgreSQL URL for role website_worker");
+const postgresWorkerUrl = postgresUrlSchema("website_worker");
 
 const workerEnvironmentSchema = z.object({ WORKER_DATABASE_URL: postgresWorkerUrl });
 

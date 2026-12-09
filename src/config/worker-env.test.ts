@@ -5,6 +5,9 @@ import { readWorkerEnvironment } from "./worker-env";
 const validEnvironment = {
   WORKER_DATABASE_URL: "postgresql://website_worker:local-only@127.0.0.1:55439/golden_website_local"
 };
+const stagingEnvironment = {
+  WORKER_DATABASE_URL: "postgresql://website_worker_staging:local-only@127.0.0.1:55439/golden_website_staging"
+};
 
 test("worker settings use safe internal defaults and ignore external tuning variables", () => {
   const config = readWorkerEnvironment({
@@ -41,6 +44,16 @@ test("worker accepts explicit synthetic settings for isolated tests", () => {
   assert.equal(config.WORKER_POLL_INTERVAL_MS, 200);
   assert.equal(config.WORKER_LEASE_DURATION_MS, 1200);
   assert.equal(config.WORKER_LEASE_RENEW_INTERVAL_MS, 200);
+});
+
+test("worker accepts only the matching staging role and staging database", () => {
+  assert.equal(readWorkerEnvironment(stagingEnvironment).WORKER_DATABASE_URL, stagingEnvironment.WORKER_DATABASE_URL);
+  assert.throws(() => readWorkerEnvironment({
+    WORKER_DATABASE_URL: "postgresql://website_worker_staging:local-only@127.0.0.1:55439/golden_website"
+  }), /WORKER_DATABASE_URL/);
+  assert.throws(() => readWorkerEnvironment({
+    WORKER_DATABASE_URL: "postgresql://website_worker:local-only@db.internal:5432/golden_fiscal"
+  }), /WORKER_DATABASE_URL/);
 });
 
 test("worker rejects wrong roles, unsafe capacity, invalid lease ratios and backoff", () => {

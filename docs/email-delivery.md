@@ -4,7 +4,7 @@
 
 O worker envia notificações internas de contato pelo endpoint HTTP oficial dos provedores. A aplicação web somente grava `ContactRequest` e `Job` no outbox. Não há envio na requisição HTTP, resposta automática ao visitante ou campanha.
 
-O handler `CONTACT_NOTIFICATION` está implementado, mas a captação pública continua desativada por padrão. `CONTACT_FORM_ENABLED=false`, `CONTACT_NOTIFICATION_CHANNEL_CONFIGURED=false` e `CONTACT_PRIVACY_NOTICE_APPROVED=false` (constante de código). Não altere esses controles para homologar o worker.
+O handler `CONTACT_NOTIFICATION` está implementado, mas a captação pública continua desativada por padrão. `CONTACT_FORM_ENABLED=false` e `CONTACT_NOTIFICATION_CHANNEL_CONFIGURED=false`. A constante de código `CONTACT_PRIVACY_NOTICE_APPROVED=false` também bloqueia a captação; ela não é uma variável de ambiente e só poderá mudar após aprovação explícita da Golden e revisão da política. Não altere esses controles para homologar o worker.
 
 ## Investigação oficial dos provedores
 
@@ -113,7 +113,7 @@ Os defaults seguros estão em `.env.example` e `docker-compose.yaml`.
 
 No worker, habilite `EMAIL_NOTIFICATIONS_ENABLED=true` somente depois de configurar destinatários internos aprovados, remetente verificado e ao menos uma API key válida. Brevo e Resend são opcionais individualmente; quando ambos estão configurados, Brevo é primário. O remetente institucional, as franquias gratuitas, a margem de 10%, o timeout e o circuito são políticas internas em `src/config/email-env.ts`; não precisam ser configurados no Coolify. Testes continuam podendo passar cotas sintéticas ao gerenciador. Não adicione variáveis `NEXT_PUBLIC_*` para estes valores.
 
-`CONTACT_NOTIFICATION_CHANNEL_CONFIGURED=true` é um sinal administrativo sem segredo entregue ao web, configurado somente depois de verificar worker, destinatário, remetente e ao menos uma credencial. Ele não testa disponibilidade nem bloqueia temporariamente o intake se o worker/provedor estiver desligado; o outbox pode aguardar. `CONTACT_PRIVACY_NOTICE_APPROVED` continua `false` até aprovação em código. Não ativar o formulário nesta etapa.
+`CONTACT_NOTIFICATION_CHANNEL_CONFIGURED=true` é um sinal administrativo sem segredo entregue ao web, configurado somente depois de verificar que o worker está implantado e saudável e que destinatário, remetente verificado e pelo menos uma credencial do provedor estão configurados nele. Ele não testa disponibilidade do provedor nem bloqueia temporariamente o intake se envio estiver desligado; o outbox pode aguardar. A constante `CONTACT_PRIVACY_NOTICE_APPROVED` permanece `false` até que a pessoa responsável pela Golden registre a aprovação institucional e a alteração correspondente seja revisada e implantada. Nenhuma aprovação foi concedida nesta etapa; não ativar o formulário.
 
 ## DNS e remetentes
 

@@ -9,6 +9,8 @@ import { getLocalTestDatabaseUrl } from "./test-database-env";
 const webUrl = "postgresql://website_web:local-only@127.0.0.1:55432/golden_website_local";
 const migrationUrl = "postgresql://website_migrator:local-only@127.0.0.1:55432/golden_website_local";
 const shadowUrl = "postgresql://website_migrator:local-only@127.0.0.1:55432/golden_website_shadow";
+const stagingWebUrl = "postgresql://website_web_staging:local-only@127.0.0.1:55432/golden_website_staging";
+const stagingMigrationUrl = "postgresql://website_migrator_staging:local-only@127.0.0.1:55432/golden_website_staging";
 
 test("web configuration requires only its own PostgreSQL URL", () => {
   assert.deepEqual(readWebDatabaseEnvironment({ DATABASE_URL: webUrl }), {
@@ -22,6 +24,41 @@ test("migration configuration does not require web or worker credentials", () =>
   }), {
     MIGRATION_DATABASE_URL: migrationUrl
   });
+});
+
+test("staging URLs require their independent staging role and database", () => {
+  assert.deepEqual(readWebDatabaseEnvironment({ DATABASE_URL: stagingWebUrl }), {
+    DATABASE_URL: stagingWebUrl
+  });
+  assert.deepEqual(readMigrationDatabaseEnvironment({
+    MIGRATION_DATABASE_URL: stagingMigrationUrl
+  }), {
+    MIGRATION_DATABASE_URL: stagingMigrationUrl
+  });
+  assert.throws(() => readWebDatabaseEnvironment({
+    DATABASE_URL: "postgresql://website_web_staging:local-only@127.0.0.1:55432/golden_website"
+  }), /DATABASE_URL/);
+  assert.throws(() => readWebDatabaseEnvironment({
+    DATABASE_URL: "postgresql://website_web:local-only@127.0.0.1:55432/golden_website_staging"
+  }), /DATABASE_URL/);
+});
+
+test("production roles reject unrelated databases and local databases on remote hosts", () => {
+  assert.deepEqual(readWebDatabaseEnvironment({
+    DATABASE_URL: "postgresql://website_web:local-only@db.internal:5432/golden_website"
+  }), {
+    DATABASE_URL: "postgresql://website_web:local-only@db.internal:5432/golden_website"
+  });
+  for (const unsafe of [
+    "postgresql://website_web:local-only@db.internal:5432/golden_fiscal",
+    "postgresql://website_web:local-only@db.internal:5432/golden_website_local",
+    "postgresql://website_web:local-only@db.internal:5432/golden_website_test"
+  ]) {
+    assert.throws(() => readWebDatabaseEnvironment({ DATABASE_URL: unsafe }), /DATABASE_URL/);
+  }
+  assert.throws(() => readMigrationDatabaseEnvironment({
+    MIGRATION_DATABASE_URL: "postgresql://website_migrator:local-only@db.internal:5432/golden_website_shadow"
+  }), /MIGRATION_DATABASE_URL/);
 });
 
 test("each process rejects connection URLs assigned to a different database role", () => {

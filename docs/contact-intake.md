@@ -2,7 +2,7 @@
 
 ## Estado de ativação
 
-O modal do site envia solicitações a `POST /api/contact`. A captação pública continua bloqueada: `CONTACT_FORM_ENABLED=false` e `CONTACT_NOTIFICATION_CHANNEL_CONFIGURED=false` por padrão, e `CONTACT_PRIVACY_NOTICE_APPROVED` permanece `false` no código. O handler de `CONTACT_NOTIFICATION` existe no worker, mas o envio também fica desativado até configurar `EMAIL_NOTIFICATIONS_ENABLED`. Alterar apenas uma variável no Coolify não libera o formulário.
+O modal do site envia solicitações a `POST /api/contact`. A captação pública continua bloqueada: `CONTACT_FORM_ENABLED=false` e `CONTACT_NOTIFICATION_CHANNEL_CONFIGURED=false` por padrão, e a constante de código `CONTACT_PRIVACY_NOTICE_APPROVED` permanece `false`. Ela não é uma variável de ambiente. O handler de `CONTACT_NOTIFICATION` existe no worker, mas o envio também fica desativado até configurar `EMAIL_NOTIFICATIONS_ENABLED`. A existência de credenciais e a configuração do canal não aprovam privacidade nem ativam o formulário; alterar somente uma variável no Coolify não o libera.
 
 `GET /api/contact/config` informa somente se o canal pode ser usado e, quando todas as condições forem atendidas, devolve a site key pública do Turnstile. Não consulta PostgreSQL. Se a flag, configuração, handler ou aprovação de privacidade estiverem indisponíveis, o modal oferece o WhatsApp e o site continua disponível. O endpoint de submissão não grava contatos quando bloqueado.
 
@@ -114,7 +114,7 @@ Configure somente no runtime do serviço web no Coolify:
 | `CONTACT_TURNSTILE_SECRET_KEY` | Secret key usada somente pelo Siteverify no web |
 | `CONTACT_RATE_LIMIT_SECRET` | HMAC para buckets de rede; 32 bytes aleatórios ou mais |
 | `CONTACT_IDEMPOTENCY_SECRET` | HMAC do fingerprint e chave de Siteverify; 32 bytes ou mais |
-| `CONTACT_IDEMPOTENCY_PREVIOUS_SECRET` | Opcional durante rotação, mantido por sete dias |
+| `CONTACT_IDEMPOTENCY_PREVIOUS_SECRET` | Entrada adicional opcional somente durante rotação de chave; manter no máximo sete dias. Não faz parte das 21 variáveis normais de `.env.example`. |
 
 Não configure essas variáveis nos serviços worker ou migrations, nem como `NEXT_PUBLIC_*`, Docker build args ou secrets de imagem. `SITE_URL` é a única exceção: também é argumento de build para metadados estáticos, mas não é segredo. O Compose só entrega os demais valores de contato ao container web. `DATABASE_URL`, `WORKER_DATABASE_URL` e `MIGRATION_DATABASE_URL` continuam exclusivos de seus respectivos processos.
 
@@ -122,8 +122,8 @@ Ordem administrativa recomendada para staging:
 
 1. crie um widget Turnstile Managed no painel Cloudflare, autorize o hostname HTTPS de staging e guarde as chaves no secret manager de staging;
 2. confirme a rede Cloudflare → Traefik → web e bloqueie acesso direto à origem;
-3. aplique a migration aditiva com `website_migrator` no banco isolado de staging; nunca use `prisma db push`;
-4. execute `scripts/sql/03-production-permissions-after-migrations.sql` e revise `04-production-permissions-after-check.sql` e `05-production-isolation-audit.sql` no mesmo banco;
+3. crie em staging `golden_website_staging` e roles independentes `website_migrator_staging`, `website_web_staging` e `website_worker_staging`; aplique a migration com `website_migrator_staging`; nunca use `prisma db push`;
+4. os scripts `03`–`05` usam nomes literais de produção. Para staging, transforme em memória database/roles para os nomes `_staging`, revise a saída e então execute `03` como `website_migrator_staging` e `04`/`05` como administrador; não crie cópias versionadas nem aplique permissões de produção ao banco de staging;
 5. implante a aplicação mantendo `CONTACT_FORM_ENABLED=false`; valide o CSP e a rota de configuração sem aceitar captação;
 6. mantenha as flags falsas; a Etapa 06 implementa o handler, mas a captação só pode ser ativada após teste controlado do canal e aprovação explícita da política, finalidades, base legal, retenção, transparência e atendimento a titulares.
 
@@ -133,7 +133,7 @@ Repita a configuração com banco, widget e segredos próprios para produção. 
 
 PostgreSQL, Turnstile ou configuração ausente resultam em `503` sem quebrar a página institucional. O worker desligado não afeta a renderização do site; enquanto não há handler, a própria flag de capacidade mantém a coleta fechada. Mensagens e campos pessoais nunca entram nos logs. Os logs do endpoint contêm evento estável, request ID, status HTTP e duração.
 
-No dia 7 de dezembro de 2026, a lista oficial do Node.js identifica `v24.23.0` (30 de novembro) como release não marcado como security. O advisory oficial de 9 de dezembro informa que versões corrigidas das linhas 22, 24 e 26 serão publicadas nessa data ou logo depois, para vulnerabilidade de severidade máxima HIGH. Como o patch corrigido ainda não estava disponível, as imagens Node `24.23.0` permanecem alinhadas; atualize todas as targets para o patch LTS corrigido assim que publicado.
+Consulta oficial refeita em 8 de dezembro de 2026 às 23:24 UTC: a lista de releases identifica `v24.23.0` (30 de novembro, `security: false`) como o release estável mais recente da linha 24. O advisory oficial inclui 24.x entre as linhas afetadas por vulnerabilidade HIGH e prevê releases em 9 de dezembro ou logo depois. O patch corrigido não estava disponível na consulta; reconsulte antes da publicação e atualize todas as targets Node 24 quando o release corrigido for publicado. Trate a vulnerabilidade como aplicável até então.
 
 - [Node.js 24.23.0](https://nodejs.org/en/blog/release/v24.23.0)
 - [Aviso de segurança previsto para 9 de dezembro de 2026](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)

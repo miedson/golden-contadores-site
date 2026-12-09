@@ -10,6 +10,7 @@ import { readGoogleReviewsEnvironment } from "../../config/google-reviews-env";
 import { jobRegistry, type GoogleReviewsSyncPayload, type JobHandler, type JobHandlerResult, type JobRegistry } from "../jobs/job-contract";
 import { createGoogleReviewsScheduleMonitor, createGoogleReviewsSyncHandler, GOOGLE_REVIEWS_ESTABLISHMENT_KEY } from "./google-reviews-worker";
 import { claimJobs, completeJob, deferJob, type ClaimedJob, releaseUnstartedJob } from "../../worker/queue-store";
+import { GET as getReviews } from "../../../app/api/reviews/route";
 
 const adminUrl = requireLocalTestDatabaseUrl("TEST_DATABASE_ADMIN_URL");
 const workerUrl = requireLocalTestDatabaseUrl("TEST_WORKER_DATABASE_URL");
@@ -487,7 +488,7 @@ test("expired cache content is removed while one refresh job is persisted", asyn
   assert.equal(Number(activeJobs?.count), 1);
 });
 
-test("a lost UNLOGGED snapshot triggers one controlled refresh before a future schedule", async () => {
+test("a lost UNLOGGED snapshot is restored by one simulated sync before a future schedule", async () => {
   await resetState();
   await seedSnapshot(new Date(Date.now() - 2 * 60 * 60 * 1_000));
   const monitor = createGoogleReviewsScheduleMonitor({ prisma: worker, config });
@@ -501,6 +502,7 @@ test("a lost UNLOGGED snapshot triggers one controlled refresh before a future s
   await admin.$executeRaw`DELETE FROM public.google_reviews_snapshots WHERE establishment_key = ${GOOGLE_REVIEWS_ESTABLISHMENT_KEY}`;
 
   const restartedMonitor = createGoogleReviewsScheduleMonitor({ prisma: worker, config });
+  assert.equal(await (await getReviews()).json(), null);
   await restartedMonitor();
   await restartedMonitor();
   const [afterLoss] = await admin.$queryRaw<Array<{ count: bigint }>>`
@@ -510,6 +512,44 @@ test("a lost UNLOGGED snapshot triggers one controlled refresh before a future s
       AND payload->>'establishmentKey' = ${GOOGLE_REVIEWS_ESTABLISHMENT_KEY}
   `;
   assert.equal(Number(afterLoss?.count), 1);
+
+  const simulatedProvider = successFetcher();
+  const handler = createGoogleReviewsSyncHandler({ prisma: worker, config, fetcher: simulatedProvider.fetcher });
+  assert.ok(handler);
+  const job = await claimOne(registryWith(handler));
+  assert.ok(job);
+  await handler(job.payload as GoogleReviewsSyncPayload, contextFor(job));
+  assert.deepEqual(simulatedProvider.calls, [
+    "https://oauth2.googleapis.com/token",
+    "https://mybusiness.googleapis.com/v4/accounts/synthetic-account/locations/synthetic-location/reviews?pageSize=24&orderBy=updateTime+desc"
+  ]);
+  assert.equal(await completeJob(worker, job), true);
+
+  const response = await getReviews();
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Cache-Control"), "private, no-store, max-age=0");
+  const published = await response.json() as {
+    rating: number;
+    userRatingsTotal: number;
+    reviews: Array<{ id: string; authorName: string; rating: number; relativePublishTimeDescription: string; text: string }>;
+  };
+  assert.equal(published.rating, 4.9);
+  assert.equal(published.userRatingsTotal, 25);
+  assert.deepEqual(published.reviews, [{
+    id: "google-review-0",
+    authorName: " Synthetic Reviewer ",
+    rating: 5,
+    relativePublishTimeDescription: "há 3 dias",
+    text: "  Synthetic replacement text  "
+  }]);
+  const [recoveredSchedule] = await admin.$queryRaw<Array<{ state: string; nextRunAt: Date; currentCycleId: string | null }>>`
+    SELECT state, next_run_at AS "nextRunAt", current_cycle_id::text AS "currentCycleId"
+    FROM public.google_reviews_schedules
+    WHERE establishment_key = ${GOOGLE_REVIEWS_ESTABLISHMENT_KEY}
+  `;
+  assert.equal(recoveredSchedule?.state, "IDLE");
+  assert.equal(recoveredSchedule?.currentCycleId, null);
+  assert.ok(recoveredSchedule!.nextRunAt.getTime() > Date.now() + 23 * 60 * 60 * 1_000);
 
   await admin.$executeRaw`
     DELETE FROM public.jobs
