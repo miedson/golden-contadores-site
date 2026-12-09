@@ -1,90 +1,87 @@
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
+import "server-only";
+import { z } from "zod";
+import { getPrismaClient } from "@/src/database/prisma";
 
-export type GoogleReview = {
+export type PublicGoogleReview = {
+  id: string;
   authorName: string;
-  authorUrl: string;
-  profilePhotoUrl: string;
-  rating: number;
+  profilePhotoUrl?: string;
+  rating: number | null;
   relativePublishTimeDescription: string;
   text: string;
-  translatedText?: string;
-  publishTime?: string;
-  languageCode?: string;
 };
 
-export type GoogleReviewsPayload = {
-  source?: string;
-  placeName?: string;
-  rating: number;
-  userRatingsTotal: number;
-  fetchedAt?: string;
-  reviews: GoogleReview[];
+export type PublicGoogleReviewsSnapshot = {
+  rating: number | null;
+  userRatingsTotal: number | null;
+  reviews: PublicGoogleReview[];
 };
 
-type SyncStatus = {
-  status?: "running" | "success" | "failed";
-  fetchedAt?: string;
-  message?: string;
-};
+const snapshotSchema = z.object({
+  rating: z.number().finite().min(0).max(5).nullable(),
+  userRatingsTotal: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable(),
+  reviews: z.array(z.object({
+    authorName: z.string(),
+    profilePhotoUrl: z.string().url().optional(),
+    rating: z.number().int().min(1).max(5).nullable(),
+    relativePublishTimeDescription: z.string(),
+    text: z.string()
+  }).strict()).max(24)
+}).strict();
 
-const projectRoot = process.cwd();
-const runtimeFilePath = path.resolve(
-  projectRoot,
-  process.env.GOOGLE_REVIEWS_FILE_PATH || "data/google-reviews.json"
-);
-const syncStatusFilePath = path.resolve(
-  path.dirname(runtimeFilePath),
-  process.env.GOOGLE_REVIEWS_SYNC_STATUS_FILE_PATH || "google-reviews.sync-status.json"
-);
-const seedFilePath = path.resolve(projectRoot, "data/google-reviews.seed.json");
-
-const fallbackPayload: GoogleReviewsPayload = {
-  rating: 0,
-  userRatingsTotal: 0,
-  reviews: []
-};
-
-function readJsonFile<T = GoogleReviewsPayload | SyncStatus>(filePath: string) {
-  if (!existsSync(filePath)) {
-    return null;
-  }
-
+function validGoogleProfilePhotoUrl(value: string | undefined) {
+  if (!value) return undefined;
   try {
-    return JSON.parse(readFileSync(filePath, "utf8")) as T;
+    const url = new URL(value);
+    if (
+      url.protocol !== "https:" ||
+      url.port ||
+      url.username ||
+      url.password ||
+      !url.hostname.toLowerCase().endsWith(".googleusercontent.com")
+    ) {
+      return undefined;
+    }
+    return url.toString();
   } catch {
+    return undefined;
+  }
+}
+
+/** Returns only a fresh, validated public subset of the temporary worker snapshot. */
+export async function getFreshGoogleReviewsSnapshot(input: {
+  client?: ReturnType<typeof getPrismaClient>;
+  now?: Date;
+} = {}): Promise<PublicGoogleReviewsSnapshot | null> {
+  try {
+    const now = input.now ?? new Date();
+    const snapshot = await (input.client ?? getPrismaClient()).googleReviewsSnapshot.findUnique({
+      where: { establishmentKey: "golden-contadores" }
+    });
+    if (!snapshot || snapshot.formatVersion !== 1 || snapshot.expiresAt.getTime() <= now.getTime()) return null;
+    const age = now.getTime() - snapshot.fetchedAt.getTime();
+    if (age < -5 * 60 * 1_000 || age >= 29 * 24 * 60 * 60 * 1_000) return null;
+
+    const parsed = snapshotSchema.safeParse(snapshot.snapshot);
+    if (!parsed.success) return null;
+
+    return {
+      rating: parsed.data.rating,
+      userRatingsTotal: parsed.data.userRatingsTotal,
+      reviews: parsed.data.reviews.map((review, index) => {
+        const profilePhotoUrl = validGoogleProfilePhotoUrl(review.profilePhotoUrl);
+        return {
+          id: `google-review-${index}`,
+          authorName: review.authorName,
+          rating: review.rating,
+          relativePublishTimeDescription: review.relativePublishTimeDescription,
+          text: review.text,
+          ...(profilePhotoUrl ? { profilePhotoUrl } : {})
+        };
+      })
+    };
+  } catch {
+    // The institutional home and empty-state endpoint remain available during a database outage.
     return null;
   }
-}
-
-function isValidGoogleReviewsPayload(payload: GoogleReviewsPayload | null): payload is GoogleReviewsPayload {
-  if (!payload || payload.source !== "google-business-profile-api") {
-    return false;
-  }
-
-  if (!payload.placeName || !payload.fetchedAt) {
-    return false;
-  }
-
-  if (!Array.isArray(payload.reviews) || payload.reviews.length === 0) {
-    return false;
-  }
-
-  return true;
-}
-
-export async function getGoogleReviews() {
-  const runtimePayload = readJsonFile<GoogleReviewsPayload>(runtimeFilePath);
-
-  if (isValidGoogleReviewsPayload(runtimePayload)) {
-    return runtimePayload;
-  }
-
-  const syncStatus = readJsonFile<SyncStatus>(syncStatusFilePath);
-
-  if (syncStatus?.status === "failed" || syncStatus?.status === "running" || !syncStatus) {
-    return readJsonFile<GoogleReviewsPayload>(seedFilePath) ?? fallbackPayload;
-  }
-
-  return readJsonFile<GoogleReviewsPayload>(seedFilePath) ?? fallbackPayload;
 }

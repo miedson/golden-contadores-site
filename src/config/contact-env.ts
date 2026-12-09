@@ -1,0 +1,97 @@
+import { Buffer } from "node:buffer";
+import { z } from "zod";
+import { getContactAllowedOrigins } from "./site";
+
+type Environment = Record<string, string | undefined>;
+
+function secretSchema(name: string) {
+  return z.string().min(43).max(128).regex(/^[A-Za-z0-9_+/=-]+$/).refine(
+    (value) => Buffer.from(value, "base64").byteLength >= 32,
+    `${name} deve conter pelo menos 32 bytes aleatórios.`
+  );
+}
+
+function optionalSecretSchema(name: string) {
+  return z.preprocess(
+    (value) => value === "" ? undefined : value,
+    secretSchema(name).optional()
+  );
+}
+
+const enabledContactEnvironmentSchema = z.object({
+  CONTACT_TURNSTILE_SITE_KEY: z.string().min(20).max(128).regex(/^[A-Za-z0-9_-]+$/),
+  CONTACT_TURNSTILE_SECRET_KEY: z.string().min(20).max(128).regex(/^[A-Za-z0-9_-]+$/),
+  SITE_URL: z.string().min(1),
+  CONTACT_RATE_LIMIT_SECRET: secretSchema("CONTACT_RATE_LIMIT_SECRET"),
+  CONTACT_IDEMPOTENCY_SECRET: secretSchema("CONTACT_IDEMPOTENCY_SECRET"),
+  CONTACT_IDEMPOTENCY_PREVIOUS_SECRET: optionalSecretSchema("CONTACT_IDEMPOTENCY_PREVIOUS_SECRET"),
+  NODE_ENV: z.string().optional()
+}).superRefine((value, context) => {
+  try {
+    if (getContactAllowedOrigins(value.SITE_URL, value.NODE_ENV).length === 0) {
+      throw new Error("invalid production origin");
+    }
+  } catch {
+    context.addIssue({ code: "custom", path: ["SITE_URL"], message: "SITE_URL inválida para o formulário." });
+  }
+
+  if (value.NODE_ENV === "production" && /^[123]x/.test(value.CONTACT_TURNSTILE_SITE_KEY)) {
+    context.addIssue({
+      code: "custom",
+      path: ["CONTACT_TURNSTILE_SITE_KEY"],
+      message: "Chaves oficiais de teste do Turnstile não podem ser usadas em produção."
+    });
+  }
+
+  if (value.NODE_ENV === "production" && /^[123]x/.test(value.CONTACT_TURNSTILE_SECRET_KEY)) {
+    context.addIssue({
+      code: "custom",
+      path: ["CONTACT_TURNSTILE_SECRET_KEY"],
+      message: "Chaves oficiais de teste do Turnstile não podem ser usadas em produção."
+    });
+  }
+});
+
+export type ContactEnvironment =
+  | { requested: false; configured: boolean }
+  | { requested: true; configured: false }
+  | {
+      requested: true;
+      configured: true;
+      siteKey: string;
+      secretKey: string;
+      allowedOrigins: string[];
+      rateLimitSecret: string;
+      idempotencySecret: string;
+      previousIdempotencySecret?: string;
+    };
+
+export function readContactEnvironment(environment: Environment = process.env): ContactEnvironment {
+  if (environment.CONTACT_FORM_ENABLED === undefined || environment.CONTACT_FORM_ENABLED === "false") {
+    return { requested: false, configured: true };
+  }
+
+  if (environment.CONTACT_FORM_ENABLED !== "true") {
+    return { requested: false, configured: false };
+  }
+
+  const parsed = enabledContactEnvironmentSchema.safeParse(environment);
+  if (!parsed.success) return { requested: true, configured: false };
+
+  return {
+    requested: true,
+    configured: true,
+    siteKey: parsed.data.CONTACT_TURNSTILE_SITE_KEY,
+    secretKey: parsed.data.CONTACT_TURNSTILE_SECRET_KEY,
+    allowedOrigins: getContactAllowedOrigins(parsed.data.SITE_URL, parsed.data.NODE_ENV),
+    rateLimitSecret: parsed.data.CONTACT_RATE_LIMIT_SECRET,
+    idempotencySecret: parsed.data.CONTACT_IDEMPOTENCY_SECRET,
+    ...(parsed.data.CONTACT_IDEMPOTENCY_PREVIOUS_SECRET
+      ? { previousIdempotencySecret: parsed.data.CONTACT_IDEMPOTENCY_PREVIOUS_SECRET }
+      : {})
+  };
+}
+
+export function isContactIntakeAvailable(config: ContactEnvironment) {
+  return config.requested && config.configured;
+}

@@ -1,12 +1,14 @@
 import type { MetadataRoute } from "next";
+import { getSiteConfiguration } from "@/src/config/site";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://goldencontadores.com.br";
+const { url: siteUrl, indexable: siteIndexingEnabled } = getSiteConfiguration();
 
 export default function sitemap(): MetadataRoute.Sitemap {
+  if (!siteIndexingEnabled) return [];
+
   return [
     {
       url: siteUrl,
-      lastModified: new Date(),
       changeFrequency: "weekly",
       priority: 1
     }

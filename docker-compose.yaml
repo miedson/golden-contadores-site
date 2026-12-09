@@ -1,53 +1,87 @@
+# Compose de produção/Coolify. O PostgreSQL local fica no overlay explícito
+# docker-compose.development.yaml e não deve ser selecionado no Coolify.
 services:
   golden-contadores-site:
     build:
       context: .
       dockerfile: Dockerfile
+      target: runner
+      args:
+        SITE_URL: ${SITE_URL:?Configure SITE_URL in the Coolify environment}
     environment:
       NODE_ENV: production
       PORT: 3000
-      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://goldencontadores.com.br}
-      GOOGLE_REVIEWS_FILE_PATH: /app/runtime-data/google-reviews.json
+      SITE_URL: ${SITE_URL:?Configure SITE_URL in the Coolify environment}
+      DATABASE_URL: ${DATABASE_URL:-}
+      CONTACT_FORM_ENABLED: ${CONTACT_FORM_ENABLED:-false}
+      CONTACT_TURNSTILE_SITE_KEY: ${CONTACT_TURNSTILE_SITE_KEY:-}
+      CONTACT_TURNSTILE_SECRET_KEY: ${CONTACT_TURNSTILE_SECRET_KEY:-}
+      CONTACT_RATE_LIMIT_SECRET: ${CONTACT_RATE_LIMIT_SECRET:-}
+      CONTACT_IDEMPOTENCY_SECRET: ${CONTACT_IDEMPOTENCY_SECRET:-}
+      CONTACT_IDEMPOTENCY_PREVIOUS_SECRET: ${CONTACT_IDEMPOTENCY_PREVIOUS_SECRET:-}
+    depends_on:
+      golden-contadores-migrations:
+        condition: service_completed_successfully
     restart: unless-stopped
-    ports:
-      - "${SITE_PORT:-3006}:3000"
-    volumes:
-      - google_reviews_data:/app/runtime-data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    expose:
+      - "3000"
+    networks:
+      - default
+      - postgres-private
 
-  golden-contadores-reviews-sync:
+  golden-contadores-migrations:
     build:
       context: .
       dockerfile: Dockerfile
-      target: reviews-sync
+      target: migrations
     environment:
-      GOOGLE_PLACE_NAME: ${GOOGLE_PLACE_NAME:-Golden Contadores}
-      GOOGLE_REVIEWS_TARGET_COUNT: ${GOOGLE_REVIEWS_TARGET_COUNT:-24}
-      GOOGLE_REVIEWS_FILE_PATH: /app/runtime-data/google-reviews.json
-      GOOGLE_BUSINESS_ACCOUNT_ID: ${GOOGLE_BUSINESS_ACCOUNT_ID}
-      GOOGLE_BUSINESS_ACCOUNT_NAME: ${GOOGLE_BUSINESS_ACCOUNT_NAME}
-      GOOGLE_BUSINESS_LOCATION_ID: ${GOOGLE_BUSINESS_LOCATION_ID}
-      GOOGLE_BUSINESS_LOCATION_NAME: ${GOOGLE_BUSINESS_LOCATION_NAME}
-      GOOGLE_BUSINESS_CLIENT_ID: ${GOOGLE_BUSINESS_CLIENT_ID}
-      GOOGLE_BUSINESS_CLIENT_SECRET: ${GOOGLE_BUSINESS_CLIENT_SECRET}
-      GOOGLE_BUSINESS_REFRESH_TOKEN: ${GOOGLE_BUSINESS_REFRESH_TOKEN}
-    command: >
-      sh -lc "node /app/scripts/ensure-google-reviews-file.mjs &&
-      while true; do
-        node --import tsx /app/google-reviews.ts;
-        status=$$?;
-        if [ $$status -eq 0 ]; then
-          sleep 86400;
-        elif [ $$status -eq 2 ]; then
-          echo '[GOOGLE_REVIEWS_SYNC_DISABLED] Reviews sync is paused because Google OAuth credentials are invalid. The site will keep using the last cached reviews file. Update GOOGLE_BUSINESS_REFRESH_TOKEN and restart golden-contadores-reviews-sync.' >&2;
-          while true; do sleep 86400; done;
-        else
-          echo 'Google reviews sync failed; retrying in 10 minutes.' >&2;
-          sleep 600;
-        fi;
-      done"
-    restart: unless-stopped
-    volumes:
-      - google_reviews_data:/app/runtime-data
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-}
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - postgres-private
 
-volumes:
-  google_reviews_data:
+  golden-contadores-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: worker
+    environment:
+      NODE_ENV: production
+      WORKER_DATABASE_URL: ${WORKER_DATABASE_URL:-}
+      EMAIL_NOTIFICATIONS_ENABLED: ${EMAIL_NOTIFICATIONS_ENABLED:-false}
+      EMAIL_NOTIFICATION_TO: ${EMAIL_NOTIFICATION_TO:-}
+      EMAIL_FROM_ADDRESS: ${EMAIL_FROM_ADDRESS:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      GOOGLE_REVIEWS_SYNC_ENABLED: ${GOOGLE_REVIEWS_SYNC_ENABLED:-false}
+      GOOGLE_BUSINESS_LOCATION_NAME: ${GOOGLE_BUSINESS_LOCATION_NAME:-}
+      GOOGLE_BUSINESS_CLIENT_ID: ${GOOGLE_BUSINESS_CLIENT_ID:-}
+      GOOGLE_BUSINESS_CLIENT_SECRET: ${GOOGLE_BUSINESS_CLIENT_SECRET:-}
+      GOOGLE_BUSINESS_REFRESH_TOKEN: ${GOOGLE_BUSINESS_REFRESH_TOKEN:-}
+    depends_on:
+      golden-contadores-migrations:
+        condition: service_completed_successfully
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 45s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 384m
+    cpus: 0.50
+    networks:
+      - postgres-private
+
+networks:
+  postgres-private:
+    external: true
+    name: ${POSTGRES_PRIVATE_NETWORK:-golden-postgres-private}

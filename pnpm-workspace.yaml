@@ -1,0 +1,14 @@
+packages:
+  - packages/database-migrations
+  - packages/job-worker
+
+injectWorkspacePackages: true
+blockExoticSubdeps: true
+minimumReleaseAge: 10080
+trustPolicy: no-downgrade
+
+onlyBuiltDependencies:
+  - '@prisma/engines'
+  - esbuild
+  - prisma
+  - unrs-resolver
