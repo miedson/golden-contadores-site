@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { InstitutionalMetrics } from "@/components/hero/InstitutionalMetrics";
 import { OrbitComposition } from "@/components/hero/OrbitComposition";
 import { RotatingHeadline } from "@/components/hero/RotatingHeadline";
 import { ContactDialog } from "@/components/contact/ContactDialog";
@@ -72,6 +73,12 @@ export function HomePage({
           <div className="golden-hero-visual">
             <OrbitComposition />
             <span className="golden-visual-caption"><i /> Contabilidade para empresas</span>
+          </div>
+        </section>
+
+        <section className="golden-indicators-section" aria-label="Indicadores da Golden">
+          <div className="golden-section">
+            <InstitutionalMetrics />
           </div>
         </section>
 
