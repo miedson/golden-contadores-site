@@ -64,11 +64,11 @@ const nextConfig = {
           "object-src 'none'",
           "frame-ancestors 'none'",
           "form-action 'self'",
-          "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://www.googletagmanager.com",
+          "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://static.cloudflareinsights.com https://www.googletagmanager.com",
           "style-src 'self' 'unsafe-inline'",
           "img-src 'self' data: https://*.googleusercontent.com https://www.googletagmanager.com https://*.google-analytics.com",
           "font-src 'self'",
-          "connect-src 'self' https://challenges.cloudflare.com https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com",
+          "connect-src 'self' https://challenges.cloudflare.com https://cloudflareinsights.com https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com",
           "frame-src 'self' https://challenges.cloudflare.com"
         ].join("; ")
       }

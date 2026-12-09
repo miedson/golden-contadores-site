@@ -29,8 +29,12 @@ import {
   type CookieConsentPreference,
 } from "./consent-storage";
 import { isGoogleAnalyticsMeasurementId } from "@/src/config/analytics-id";
+import { readCloudflareWebAnalyticsToken } from "@/src/config/cloudflare-analytics-token";
 
-type AnalyticsConfiguration = { measurementId: string } | null;
+type AnalyticsConfiguration = {
+  measurementId: string | null;
+  cloudflareWebAnalyticsToken: string | null;
+} | null;
 type PreferencesContextValue = { openPreferences: () => void };
 
 const PreferencesContext = createContext<PreferencesContextValue>({
@@ -39,6 +43,8 @@ const PreferencesContext = createContext<PreferencesContextValue>({
 
 const GOOGLE_TAG_SCRIPT_ID = "golden-google-analytics";
 const GOOGLE_TAG_SRC = "https://www.googletagmanager.com/gtag/js";
+const CLOUDFLARE_WEB_ANALYTICS_SCRIPT_ID = "golden-cloudflare-web-analytics";
+const CLOUDFLARE_WEB_ANALYTICS_SCRIPT_SRC = "https://static.cloudflareinsights.com/beacon.min.js";
 const LOCAL_CONSENT_CHANGE_EVENT = "golden:cookie-consent-changed";
 const ANALYTICS_BOOTSTRAP_EVENT = "golden:analytics-bootstrap-changed";
 const SERVER_CONSENT_SNAPSHOT = "__golden_server_consent_snapshot__";
@@ -110,15 +116,31 @@ async function readRuntimeConfiguration(): Promise<AnalyticsConfiguration> {
     });
     if (!response.ok) return null;
     const value: unknown = await response.json();
-    if (
-      !value || typeof value !== "object" ||
-      !("enabled" in value) || value.enabled !== true ||
-      !("measurementId" in value) ||
-      !isGoogleAnalyticsMeasurementId(value.measurementId)
-    ) {
+    if (!value || typeof value !== "object") {
       return null;
     }
-    return { measurementId: value.measurementId };
+
+    const googleAnalytics = "googleAnalytics" in value && value.googleAnalytics &&
+      typeof value.googleAnalytics === "object"
+      ? value.googleAnalytics
+      : null;
+    const measurementId = googleAnalytics && "enabled" in googleAnalytics &&
+      googleAnalytics.enabled === true && "measurementId" in googleAnalytics &&
+      isGoogleAnalyticsMeasurementId(googleAnalytics.measurementId)
+      ? googleAnalytics.measurementId
+      : null;
+
+    const cloudflareWebAnalytics = "cloudflareWebAnalytics" in value &&
+      value.cloudflareWebAnalytics && typeof value.cloudflareWebAnalytics === "object"
+      ? value.cloudflareWebAnalytics
+      : null;
+    const cloudflareWebAnalyticsToken = cloudflareWebAnalytics &&
+      "enabled" in cloudflareWebAnalytics && cloudflareWebAnalytics.enabled === true &&
+      "token" in cloudflareWebAnalytics
+      ? readCloudflareWebAnalyticsToken(cloudflareWebAnalytics.token)
+      : null;
+
+    return { measurementId, cloudflareWebAnalyticsToken };
   } catch {
     return null;
   }
@@ -216,6 +238,7 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
   const lastPageViewKeyRef = useRef<string | null>(null);
 
   const measurementId = configuration?.measurementId ?? null;
+  const cloudflareWebAnalyticsToken = configuration?.cloudflareWebAnalyticsToken ?? null;
   const analyticsAllowed = Boolean(measurementId && preference?.categories.analytics);
   const showBanner = Boolean(
     configurationLoaded && preferenceLoaded && measurementId && !preference,
@@ -391,6 +414,15 @@ export function AnalyticsProvider({ children }: { children: ReactNode }) {
 
   return (
     <PreferencesContext.Provider value={contextValue}>
+      {cloudflareWebAnalyticsToken ? (
+        <Script
+          id={CLOUDFLARE_WEB_ANALYTICS_SCRIPT_ID}
+          src={CLOUDFLARE_WEB_ANALYTICS_SCRIPT_SRC}
+          strategy="afterInteractive"
+          type="module"
+          data-cf-beacon={JSON.stringify({ token: cloudflareWebAnalyticsToken })}
+        />
+      ) : null}
       {children}
       {analyticsAllowed && bootstrapReady && !scriptFailed ? (
         <Script

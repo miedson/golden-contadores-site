@@ -1,8 +1,10 @@
-# Google Analytics 4, consentimento e privacidade
+# Analytics e privacidade: Google Analytics 4 e Cloudflare Web Analytics
 
 ## Estado e arquitetura
 
 O site usa a Google tag (`gtag.js`) diretamente, sem Google Tag Manager, worker, banco, Measurement Protocol ou dependência de terceiros para funcionar. A página principal permanece pré-renderizada. O ID é lido pelo servidor em runtime e publicado somente pela rota `GET /api/analytics/config`, sem cache, quando `NODE_ENV=production`, `SITE_URL` aponta para um domínio indexável oficial e a requisição vem de `goldencontadores.com.br` ou `www.goldencontadores.com.br`.
+
+A preferência de cookies desta página controla somente o Google Analytics 4. O Cloudflare Web Analytics tem finalidade e tratamento distintos, não é classificado como cookie essencial e não depende dessa escolha. A ativação em produção continua condicionada à validação da base legal aplicável e da transparência na política de privacidade; veja a seção [Cloudflare Web Analytics](#cloudflare-web-analytics).
 
 Configure somente `GOOGLE_ANALYTICS_MEASUREMENT_ID`, no formato `G-XXXXXXXXXX`. ID ausente ou inválido, `SITE_URL` de staging, localhost, preview, domínio não autorizado ou `NODE_ENV` diferente de produção retornam Analytics desativado. Não use `NEXT_PUBLIC_*`, argumento de build nem variável de worker. O ID não é segredo, mas só é entregue nos domínios oficiais de produção. O Compose o envia apenas ao serviço web em runtime.
 
@@ -75,7 +77,7 @@ Faça estas configurações na propriedade antes de liberar o ID no Coolify:
 
 1. Confirme que a política pública de privacidade foi aprovada e publicada e que as pendências desta página foram resolvidas.
 2. Configure `GOOGLE_ANALYTICS_MEASUREMENT_ID=G-XXXXXXXXXX` somente no runtime do serviço website. Não configure em build args, migrations ou worker. O Compose passa o valor ao container web sem incorporá-lo à imagem; reinicie/reimplante o serviço para aplicar uma mudança de ambiente, sem reconstruir a imagem por causa do ID.
-3. Valide `GET /api/analytics/config` nos domínios apex e `www` oficiais: deve retornar `enabled: true` com o ID válido e `Cache-Control: no-store`. Em localhost, staging, preview, hostname alternativo ou ID inválido deve retornar `enabled: false`.
+3. Valide `GET /api/analytics/config` nos domínios apex e `www` oficiais: `googleAnalytics.enabled` deve ser `true` com o ID válido e `Cache-Control: no-store`. Em localhost, staging, preview, hostname alternativo ou ID inválido, `googleAnalytics.enabled` deve ser `false`; o bloco Cloudflare é validado de forma independente.
 4. Sem decisão, confirme no painel Network que não há solicitação para `googletagmanager.com`, `google-analytics.com`, `analytics.google.com` ou domínios de anúncios. Recuse, recarregue e confirme que continua sem chamadas. Autorize análise somente em uma sessão controlada e verifique a `gtag.js`, o `page_view` manual e um evento de interação.
 5. Use **Google Tag Assistant** para inspecionar o carregamento e os parâmetros; confirme no **DebugView** os eventos de uma sessão de depuração e no relatório **Tempo real** a chegada de uma visita de produção autorizada. Testes automatizados devem interceptar todos os endpoints de coleta antes do envio (incluindo `google-analytics.com` e `google.com`) e usar um ID sintético, sem enviar dados à propriedade real; mocks da tag verificam somente a lógica local.
 6. Revogue pelo rodapé. Confirme `ga-disable-G-...`, remoção de `_ga` e `_ga_*`, ausência de novos eventos e permanência funcional do site. Não interprete isso como exclusão remota de dados já enviados.
@@ -95,6 +97,50 @@ O repositório não contém uma política pública aprovada nem uma URL confirma
 - **Direitos e contato:** publicar a forma de exercício dos direitos previstos na LGPD e confirmar um canal específico de privacidade. O endereço institucional `atendimento@goldencontadores.com.br` existe no site, mas não foi confirmado como canal de privacidade e não deve ser apresentado assim sem aprovação.
 
 Antes de ativar em produção, a Golden precisa aprovar finalidade e base legal; validade de 180 dias; prazo de retenção na propriedade; compartilhamento e transferências internacionais; inventário de cookies de edge/Turnstile; texto público e URL da política; canal e processo para titulares; e a orientação vigente da ANPD. Este documento não declara que nenhuma dessas aprovações ocorreu.
+
+## Cloudflare Web Analytics {#cloudflare-web-analytics}
+
+### Integração e limites de ambiente
+
+O Cloudflare Web Analytics será usado somente para estatísticas gerais de acesso e desempenho do site institucional e está disponível inclusive no plano gratuito. A documentação atual informa que o plano Free não permite regras de filtragem; por isso a instalação manual é carregada pelo site somente nos domínios oficiais, usando a validação de ambiente existente. Ela segue o snippet do painel com `type="module"`, `https://static.cloudflareinsights.com/beacon.min.js` e `data-cf-beacon` contendo o token. O token vem de `CLOUDFLARE_WEB_ANALYTICS_TOKEN` em runtime; não é embutido no build, HTML inicial ou bundle público. O valor deve ser um token hexadecimal de 32 caracteres. Ausência ou formato inválido mantém o beacon desativado.
+
+A configuração reutiliza `GET /api/analytics/config`, mas o bloco `cloudflareWebAnalytics` é independente do bloco `googleAnalytics`. A rota só entrega um token válido quando `NODE_ENV=production`, `SITE_URL` é um domínio oficial e a origem da requisição valida contra os hostnames canônicos `goldencontadores.com.br` ou `www.goldencontadores.com.br`. `fiscal.goldencontadores.com.br`, localhost, staging, preview e qualquer outro domínio recebem integração desativada. A validação combina a configuração de ambiente e a origem permitida; não confia isoladamente em `X-Forwarded-Host` ou outro cabeçalho do cliente.
+
+O Compose passa a variável somente ao serviço web. Os templates local, de teste e geral deixam o valor vazio; o `Dockerfile` não a declara como `ARG` ou `ENV`. A página inicial continua pré-renderizada. O `next/script` usa um ID estável e `afterInteractive`, preserva o tipo módulo e o atributo oficial `data-cf-beacon`, e carrega uma instância sem bloquear a página. Não há chamadas manuais de medição, IDs de visitante próprios ou dados pessoais adicionados ao beacon.
+
+### CSP e endpoint de coleta
+
+A CSP permite `https://static.cloudflareinsights.com` em `script-src`. Em `connect-src`, a origem `https://cloudflareinsights.com` é necessária para o endpoint `/cdn-cgi/rum` que o beacon manual atual usa quando o snippet contém apenas o token. O código oficial atual também pode enviar para `/cdn-cgi/rum` no próprio domínio, rota que já está coberta por `connect-src 'self'` e é documentada pelo Cloudflare para sites proxied. Nenhum wildcard foi adicionado. As origens existentes de Google Analytics e Turnstile permanecem.
+
+O endpoint efetivo deve ser confirmado no painel Network de produção após a ativação: a CSP cobre as duas formas documentadas/observadas sem permitir domínios genéricos.
+
+### Dados, consentimento e aprovação pendente
+
+O Cloudflare descreve o Web Analytics como medição client-side de desempenho baseada na Performance API do navegador. A documentação diz que o serviço coleta métricas de tempo, não coleta nem usa dados pessoais e não acompanha usuários finais entre propriedades dos clientes; a FAQ informa que query strings não são registradas atualmente. A retenção publicada pelo fornecedor é de sete dias para dados sem amostragem, seguida de agregação para armazenamento de longo prazo; o painel disponibiliza até seis meses de dados. Essas são descrições do fornecedor, não uma conclusão jurídica para a Golden.
+
+A integração não usa cookies de rastreamento e não entra na categoria de cookies essenciais ou no controle de consentimento do GA4. Isso não presume que a ausência de cookies dispense consentimento ou outra base legal. O Cloudflare documenta uma opção de configuração automática para excluir visitantes da União Europeia; essa opção pertence à instalação automática e não existe no snippet manual fornecido. Portanto, o beacon manual será executado para visitantes de todas as regiões. Não foi adicionado mecanismo de geolocalização ou identificação para reproduzir essa exclusão.
+
+O repositório ainda não contém uma política de privacidade pública aprovada nem URL confirmada, e a base legal da medição Cloudflare não foi validada. A pessoa responsável precisa aprovar ambos antes de preencher o token no serviço de produção. Não tratar este registro técnico como autorização jurídica.
+
+### Validação após a publicação
+
+Depois de aprovação, deploy e configuração de `CLOUDFLARE_WEB_ANALYTICS_TOKEN` no runtime do serviço web, valide no navegador real:
+
+1. Sem decisão sobre cookies ou com “Apenas essenciais”, confirme ausência de tráfego para GA4 e carregamento do Cloudflare independente dessa decisão.
+2. Confirme `beacon.min.js` carregado uma única vez, sem violação de CSP, e identifique se o `POST` de métricas vai para `/cdn-cgi/rum` no host oficial ou `https://cloudflareinsights.com/cdn-cgi/rum`.
+3. Aceite cookies de análise e confirme que o GA4 funciona simultaneamente com Cloudflare. Revogue o consentimento e confirme que GA4 para enquanto Cloudflare permanece independente.
+4. Teste token ausente ou malformado, host local, staging, preview e `fiscal.goldencontadores.com.br`: Cloudflare deve permanecer desabilitado. Confira também a build Docker feita sem token iniciada com token somente no runtime.
+5. Confirme recebimento das métricas no painel Cloudflare. Respostas simuladas ou testes unitários não comprovam o recebimento real.
+
+## Referências Cloudflare consultadas em 9 de dezembro de 2026
+
+- [Web Analytics — About](https://developers.cloudflare.com/web-analytics/about/) — finalidade, privacidade e declarações do fornecedor sobre dados pessoais.
+- [Get started](https://developers.cloudflare.com/web-analytics/get-started/) — opções de configuração automática, incluindo exclusão regional, e instruções de instalação manual.
+- [Data origin and collection](https://developers.cloudflare.com/web-analytics/data-metrics/data-origin-and-collection/) — Performance API e endpoints para sites proxied e não proxied.
+- [FAQs](https://developers.cloudflare.com/web-analytics/faq/) — query strings, retenção, limites e medição.
+- [Limits](https://developers.cloudflare.com/web-analytics/limits/) — limites de regras por plano, incluindo zero regras no plano Free.
+- [Beacon oficial](https://static.cloudflareinsights.com/beacon.min.js) — fallback de coleta `https://cloudflareinsights.com/cdn-cgi/rum` no snippet manual com somente o token.
+- Next.js 16.5 instalado, `node_modules/next/dist/docs/app/guides/scripts.md` e `app/api-reference/components/script.md` — `afterInteractive`, atributos `data-*` e carregamento único por layout.
 
 ## Referências oficiais consultadas em 9 de dezembro de 2026
 

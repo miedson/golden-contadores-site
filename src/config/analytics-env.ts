@@ -1,9 +1,20 @@
 import { getContactAllowedOrigins, getSiteConfiguration } from "./site";
 import { isGoogleAnalyticsMeasurementId } from "./analytics-id";
+import { readCloudflareWebAnalyticsToken } from "./cloudflare-analytics-token";
 
-export type PublicAnalyticsConfiguration =
-  | { enabled: false }
-  | { enabled: true; measurementId: string };
+export type PublicAnalyticsConfiguration = {
+  googleAnalytics:
+    | { enabled: false }
+    | { enabled: true; measurementId: string };
+  cloudflareWebAnalytics:
+    | { enabled: false }
+    | { enabled: true; token: string };
+};
+
+const DISABLED_ANALYTICS_CONFIGURATION: PublicAnalyticsConfiguration = {
+  googleAnalytics: { enabled: false },
+  cloudflareWebAnalytics: { enabled: false },
+};
 
 export function readGoogleAnalyticsMeasurementId(value?: string): string | null {
   const measurementId = value?.trim();
@@ -84,14 +95,27 @@ export function getPublicAnalyticsConfiguration(
 ): PublicAnalyticsConfiguration {
   const site = getSiteConfiguration(environment);
   if (environment.NODE_ENV !== "production" || !site.indexable) {
-    return { enabled: false };
+    return DISABLED_ANALYTICS_CONFIGURATION;
   }
 
   const allowedOrigins = getContactAllowedOrigins(site.origin, environment.NODE_ENV);
-  if (!readOfficialRequestOrigin(request, allowedOrigins)) return { enabled: false };
+  if (!readOfficialRequestOrigin(request, allowedOrigins)) {
+    return DISABLED_ANALYTICS_CONFIGURATION;
+  }
 
   const measurementId = readGoogleAnalyticsMeasurementId(
     environment.GOOGLE_ANALYTICS_MEASUREMENT_ID,
   );
-  return measurementId ? { enabled: true, measurementId } : { enabled: false };
+  const cloudflareToken = readCloudflareWebAnalyticsToken(
+    environment.CLOUDFLARE_WEB_ANALYTICS_TOKEN,
+  );
+
+  return {
+    googleAnalytics: measurementId
+      ? { enabled: true, measurementId }
+      : { enabled: false },
+    cloudflareWebAnalytics: cloudflareToken
+      ? { enabled: true, token: cloudflareToken }
+      : { enabled: false },
+  };
 }
