@@ -17,7 +17,7 @@
 
 `POST /api/contact` adapta o formulário ao módulo de contatos e usa uma reserva persistente antes do Siteverify. O fingerprint HMAC vincula a chave UUID aos dados normalizados; um replay confirmado retorna o recibo mínimo sem revalidar um token Turnstile já usado. `contact_request_submissions` mantém a deduplicação por sete dias e a limpeza apaga até cem registros expirados por execução. A rota não chama provedores de e-mail.
 
-A captação segue bloqueada: `CONTACT_FORM_ENABLED` e `CONTACT_NOTIFICATION_CHANNEL_CONFIGURED` começam `false`, e a aprovação de privacidade permanece desligada no código. O handler de notificação existe no worker, com envio desativado por padrão. A rota de configuração não consulta PostgreSQL nem recebe credenciais de provedor; o site e seu healthcheck continuam disponíveis se banco, worker ou Turnstile estiverem fora do ar. Contrato, limites, proxy confiável, Turnstile, deploy e pendências de privacidade estão em [contact-intake.md](contact-intake.md).
+A captação segue bloqueada por `CONTACT_FORM_ENABLED=false` e pela aprovação de privacidade desligada no código. O handler de notificação existe no worker, com envio desativado por padrão. A rota de configuração não consulta PostgreSQL nem recebe credenciais de provedor; o site e seu healthcheck continuam disponíveis se banco, worker ou Turnstile estiverem fora do ar. Com envio desativado, notificações persistidas aguardam no outbox. Contrato, limites, proxy confiável, Turnstile, deploy e pendências de privacidade estão em [contact-intake.md](contact-intake.md).
 
 ## Modelo e estados
 

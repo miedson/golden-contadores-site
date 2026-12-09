@@ -1,10 +1,18 @@
+import OFFICIAL_SITE_HOSTNAMES from "./src/config/official-site-hostnames.json" with { type: "json" };
+
 /** @type {import('next').NextConfig} */
 function isOfficialProductionSite() {
   try {
-    const siteUrl = new URL(process.env.SITE_URL || "http://localhost:3000");
+    const siteUrl = new URL(process.env.SITE_URL?.trim() || "http://localhost:3000");
     return process.env.NODE_ENV === "production" &&
       siteUrl.protocol === "https:" &&
-      ["goldencontadores.com.br", "www.goldencontadores.com.br"].includes(siteUrl.hostname);
+      siteUrl.port === "" &&
+      !siteUrl.username &&
+      !siteUrl.password &&
+      siteUrl.pathname === "/" &&
+      !siteUrl.search &&
+      !siteUrl.hash &&
+      OFFICIAL_SITE_HOSTNAMES.includes(siteUrl.hostname);
   } catch {
     return false;
   }

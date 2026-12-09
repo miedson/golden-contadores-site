@@ -1,5 +1,8 @@
+import OFFICIAL_SITE_HOSTNAMES from "./official-site-hostnames.json";
+
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
-const OFFICIAL_HOST = "goldencontadores.com.br";
+const OFFICIAL_HOST = OFFICIAL_SITE_HOSTNAMES[0];
+const OFFICIAL_HOSTNAME_SET = new Set<string>(OFFICIAL_SITE_HOSTNAMES);
 
 export const DEFAULT_SITE_URL = "http://localhost:3000";
 
@@ -23,14 +26,19 @@ export function readSiteUrl(value = process.env.SITE_URL): URL {
     throw new Error("SITE_URL deve ser uma origem HTTPS sem caminho, credenciais ou parâmetros.");
   }
 
-  if (url.hostname === `www.${OFFICIAL_HOST}`) url.hostname = OFFICIAL_HOST;
+  if (OFFICIAL_HOSTNAME_SET.has(url.hostname)) url.hostname = OFFICIAL_HOST;
   return url;
 }
 
 export function getSiteConfiguration(environment: NodeJS.ProcessEnv = process.env) {
-  const url = readSiteUrl(environment.SITE_URL);
+  let url: URL;
+  try {
+    url = readSiteUrl(environment.SITE_URL);
+  } catch {
+    url = new URL(DEFAULT_SITE_URL);
+  }
   const indexable = environment.NODE_ENV === "production" &&
-    url.protocol === "https:" && url.hostname === OFFICIAL_HOST;
+    url.protocol === "https:" && url.port === "" && OFFICIAL_HOSTNAME_SET.has(url.hostname);
 
   return { url: url.origin, origin: url.origin, indexable };
 }

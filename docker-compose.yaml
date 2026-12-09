@@ -14,7 +14,6 @@ services:
       SITE_URL: ${SITE_URL:?Configure SITE_URL in the Coolify environment}
       DATABASE_URL: ${DATABASE_URL:-}
       CONTACT_FORM_ENABLED: ${CONTACT_FORM_ENABLED:-false}
-      CONTACT_NOTIFICATION_CHANNEL_CONFIGURED: ${CONTACT_NOTIFICATION_CHANNEL_CONFIGURED:-false}
       CONTACT_TURNSTILE_SITE_KEY: ${CONTACT_TURNSTILE_SITE_KEY:-}
       CONTACT_TURNSTILE_SECRET_KEY: ${CONTACT_TURNSTILE_SECRET_KEY:-}
       CONTACT_RATE_LIMIT_SECRET: ${CONTACT_RATE_LIMIT_SECRET:-}
@@ -25,8 +24,8 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    ports:
-      - "${SITE_PORT:-3006}:3000"
+    expose:
+      - "3000"
     networks:
       - default
       - postgres-private

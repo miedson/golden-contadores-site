@@ -96,11 +96,9 @@ export function isContactIntakeAvailable(
   config: ContactEnvironment,
   capabilities: {
     notificationHandlerOperational: boolean;
-    notificationChannelConfigured: boolean;
     privacyApproved: boolean;
   }
 ) {
   return config.requested && config.configured &&
-    capabilities.notificationHandlerOperational && capabilities.notificationChannelConfigured &&
-    capabilities.privacyApproved;
+    capabilities.notificationHandlerOperational && capabilities.privacyApproved;
 }

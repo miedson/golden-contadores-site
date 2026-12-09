@@ -27,9 +27,7 @@
 - A mensagem institucional é “Cuidando da contabilidade com excelência, transparência e proximidade, todos os dias.” O título visual percorre continuamente “com excelência.”, “com transparência.”, “com proximidade.” e “todos os dias.” nessa ordem.
 - Mantenha a frase inicial completa no HTML renderizado no servidor e a mensagem integral acessível semanticamente. O trecho visual alternado fica oculto para tecnologias assistivas e não usa `aria-live`.
 - Preserve velocidades de digitação e apagamento de 85ms e 45ms por caractere, pausa de 2.200ms, intervalo de 220ms, largura reservada para “com transparência.” e o cursor aprovado. Pause a digitação quando o Hero sair da tela ou a aba ficar inativa; retome automaticamente. Sob movimento reduzido, mostre a primeira frase completa, sem digitação nem piscar do cursor, e pare as órbitas.
-- Os indicadores atuais são `+250`, `98%`, `24h` e `100%`; permanecem pendentes de revisão interna e confirmação da Golden antes do lançamento oficial em produção. Não apresente seu caráter provisório na interface pública. Em produção, oculte-os até que a constante `INSTITUTIONAL_METRICS_CONFIRMED` seja aprovada e alterada no código.
-- Preserve a linha editorial dos indicadores sobre o fundo `#FBFAF6`: uma regra dourada sutil, quatro colunas alinhadas à esquerda no desktop e grade 2×2 em telas menores. Não adicione cartões, divisores verticais ou título acima.
-- Preserve a contagem única na entrada em tela, duração aproximada de 1.400ms, atrasos de 80/100/120ms, entrada de 8px em 300ms, largura estável dos números e conteúdo final sem JavaScript. Não anime os indicadores continuamente.
+- Indicadores institucionais são conteúdo editorial e só podem entrar na interface depois de confirmação documentada da Golden. Enquanto não houver conteúdo confirmado, omita a seção em todos os ambientes; não invente dados nem controle sua publicação por configuração de deploy.
 - A navegação usa texto de 14px no desktop amplo e 13px no desktop médio. O estado padrão é neutro; hover em dispositivos compatíveis usa dourado e elevação de 1px. Marque a seção ativa com azul, largura estável e `aria-current="location"`. No CTA, mova somente a seta diagonal.
 - No celular e tablet, o menu é um painel flutuante logo abaixo do header, com 8px de separação. As bordas externas do painel acompanham as do header e ambos usam raio de 18px, contorno sutil e sombra leve. O painel continua alinhado ao header sticky durante a rolagem.
 - Mantenha alvos de toque de ao menos 44×44px. Use linhas de navegação com alinhamento e divisores consistentes; os três links sociais devem ser círculos reais de 44×44px, com SVGs centralizados e espaço uniforme. Regras de linhas da navegação se aplicam somente aos links diretos do painel.
@@ -38,11 +36,11 @@
 
 ## Ordem e conteúdo das seções
 
-Mantenha a narrativa nesta ordem: Hero e indicadores, Atendimento e Tecnologia, Sobre a Golden, Avaliações, Soluções, especialização em Odontologia, Contato e rodapé.
+Mantenha a narrativa nesta ordem: Hero, Atendimento e Tecnologia, Sobre a Golden, Avaliações, Soluções, especialização em Odontologia, Contato e rodapé.
 
 ### Atendimento e Tecnologia
 
-- Fica logo após o Hero e os indicadores, antes de Sobre a Golden. Use o título editorial “CONECTADOS COM VOCÊ”, o texto “Mais facilidade. / Mais perto de você.” e a frase de apoio aprovada.
+- Fica logo após o Hero, antes de Sobre a Golden. Use o título editorial “CONECTADOS COM VOCÊ”, o texto “Mais facilidade. / Mais perto de você.” e a frase de apoio aprovada.
 - Mantenha a composição compacta e clara com grade Bento assimétrica: cartão do aplicativo azul ocupando duas linhas, WhatsApp em verde suave `#E9F0E9` e área do cliente em `#F0EBDF`.
 - URLs aprovadas: App Store `https://apps.apple.com/br/app/golden-contadores/id6762212886`, Google Play `https://play.google.com/store/apps/details?id=br.com.nibo.customer.golden.app&hl=pt_BR`, área do cliente `https://passport.nibo.com.br/Account/Login` e WhatsApp `https://wa.me/5598981790800`. A área do cliente aponta diretamente para o login.
 - Mantenha as URLs institucionais em `components/site-data.ts`. Use os selos locais oficiais das lojas sem alterar arte, proporção ou área de respiro.
@@ -113,7 +111,7 @@ Mantenha a narrativa nesta ordem: Hero e indicadores, Atendimento e Tecnologia, 
 - Contatos futuros serão persistidos antes da confirmação, com criação da tarefa de notificação na mesma transação. Brevo será o provedor principal e Resend o fallback controlado. Segredos permanecem server-side e staging/produção usam bancos, credenciais e migrações isolados. Essas integrações não estão implementadas nesta etapa.
 - O worker unificado processa notificações e sincronização diária de avaliações. Prisma mantém o snapshot temporário e o agendamento persistente; atualizações são atômicas, a apresentação expira em 29 dias e não acumula histórico. Backups físicos e restauração ainda exigem validação operacional antes de habilitar o sync Google em produção. O sync fica desabilitado por padrão em ambiente local/teste e as credenciais são exclusivas do worker.
 - Não adicione dependências ou infraestrutura sem necessidade demonstrada. Não introduza Redis, RabbitMQ, Fastify, proxy de imagem, Vercel obrigatório, Zappy ou Instagram.
-- Para avaliação em staging, configure `SITE_URL` no build e no runtime com a origem HTTPS de staging. Apenas o domínio oficial em build de produção pode indexar; as demais origens recebem `X-Robots-Tag: noindex, nofollow`.
-- Para produção, habilite indexação somente após confirmar domínio e conteúdo institucional. Mantenha indicadores ocultos até serem verificados.
+- Para avaliação em staging, configure `SITE_URL` no build e no runtime com a origem HTTPS de staging. Somente os hostnames oficiais autorizados em build de produção podem indexar; configuração ausente ou inválida e as demais origens recebem `X-Robots-Tag: noindex, nofollow`.
+- Para produção, habilite indexação somente após confirmar domínio e conteúdo institucional. Indicadores só entram após confirmação editorial documentada.
 - Credenciais Google pertencem somente ao ambiente protegido do worker e nunca a variáveis `NEXT_PUBLIC_*` ou ao código entregue ao navegador.
 - Screenshots, métricas de build, resultados de testes, relatórios pontuais e traces permanecem em diretórios ignorados, fora do Git.

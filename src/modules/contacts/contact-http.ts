@@ -37,7 +37,6 @@ export type ContactRouteDependencies = {
   readEnvironment: () => ContactEnvironment;
   capabilities: () => {
     notificationHandlerOperational: boolean;
-    notificationChannelConfigured: boolean;
     privacyApproved: boolean;
   };
   getAddress: (request: Request) => string | null;
@@ -77,7 +76,6 @@ function unavailable(requestId: string) {
 
 function publicEnvironment(environment: ContactEnvironment, capabilities: {
   notificationHandlerOperational: boolean;
-  notificationChannelConfigured: boolean;
   privacyApproved: boolean;
 }) {
   if (!isContactIntakeAvailable(environment, capabilities)) return { available: false as const };

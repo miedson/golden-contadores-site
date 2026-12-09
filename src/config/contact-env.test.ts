@@ -5,7 +5,6 @@ import { isContactIntakeAvailable, readContactEnvironment } from "./contact-env"
 
 const validEnvironment = () => ({
   CONTACT_FORM_ENABLED: "true",
-  CONTACT_NOTIFICATION_CHANNEL_CONFIGURED: "true",
   CONTACT_TURNSTILE_SITE_KEY: "0x4AAAAAAAGoldenSyntheticSiteKey",
   CONTACT_TURNSTILE_SECRET_KEY: "0x4AAAAAAAGoldenSyntheticSecretKey",
   SITE_URL: "https://golden.example",
@@ -92,8 +91,7 @@ test("production refuses Cloudflare's documented test-key families", () => {
 
 test("activation requires enabled config, an operational handler and privacy approval", () => {
   const config = readContactEnvironment(validEnvironment());
-  assert.equal(isContactIntakeAvailable(config, { notificationHandlerOperational: false, notificationChannelConfigured: true, privacyApproved: false }), false);
-  assert.equal(isContactIntakeAvailable(config, { notificationHandlerOperational: true, notificationChannelConfigured: false, privacyApproved: true }), false);
-  assert.equal(isContactIntakeAvailable(config, { notificationHandlerOperational: true, notificationChannelConfigured: true, privacyApproved: false }), false);
-  assert.equal(isContactIntakeAvailable(config, { notificationHandlerOperational: true, notificationChannelConfigured: true, privacyApproved: true }), true);
+  assert.equal(isContactIntakeAvailable(config, { notificationHandlerOperational: false, privacyApproved: true }), false);
+  assert.equal(isContactIntakeAvailable(config, { notificationHandlerOperational: true, privacyApproved: false }), false);
+  assert.equal(isContactIntakeAvailable(config, { notificationHandlerOperational: true, privacyApproved: true }), true);
 });

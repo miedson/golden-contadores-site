@@ -4,7 +4,7 @@
 
 O worker envia notificações internas de contato pelo endpoint HTTP oficial dos provedores. A aplicação web somente grava `ContactRequest` e `Job` no outbox. Não há envio na requisição HTTP, resposta automática ao visitante ou campanha.
 
-O handler `CONTACT_NOTIFICATION` está implementado, mas a captação pública continua desativada por padrão. `CONTACT_FORM_ENABLED=false` e `CONTACT_NOTIFICATION_CHANNEL_CONFIGURED=false`. A constante de código `CONTACT_PRIVACY_NOTICE_APPROVED=false` também bloqueia a captação; ela não é uma variável de ambiente e só poderá mudar após aprovação explícita da Golden e revisão da política. Não altere esses controles para homologar o worker.
+O handler `CONTACT_NOTIFICATION` está implementado, mas a captação pública continua desativada por padrão com `CONTACT_FORM_ENABLED=false`. A constante de código `CONTACT_PRIVACY_NOTICE_APPROVED=false` também bloqueia a captação; ela não é uma variável de ambiente e só poderá mudar após aprovação explícita da Golden e revisão da política. `EMAIL_NOTIFICATIONS_ENABLED=false` desativa o envio no worker sem desativar o recebimento autorizado; tarefas de notificação permanecem persistidas e pendentes. Não altere os controles de captação para homologar o worker.
 
 ## Investigação oficial dos provedores
 
@@ -107,13 +107,13 @@ Os defaults seguros de produção estão em `.env.example` e `docker-compose.yam
 
 | Serviço | Configuração |
 | --- | --- |
-| Website | `CONTACT_FORM_ENABLED=false`, `CONTACT_NOTIFICATION_CHANNEL_CONFIGURED=false`, `SITE_URL` e as variáveis Turnstile/contato de [contact-intake.md](contact-intake.md). Não recebe nenhuma API key de e-mail. |
+| Website | `CONTACT_FORM_ENABLED=false`, `SITE_URL` e as variáveis Turnstile/contato de [contact-intake.md](contact-intake.md). Não recebe configuração ou credenciais de provedor de e-mail. |
 | Worker | `WORKER_DATABASE_URL`, `EMAIL_NOTIFICATIONS_ENABLED=false`, `EMAIL_NOTIFICATION_TO`, `EMAIL_FROM_ADDRESS`, `BREVO_API_KEY` e `RESEND_API_KEY`. |
 | Migrations | Somente `MIGRATION_DATABASE_URL`; nenhuma credencial de e-mail. |
 
 No worker, habilite `EMAIL_NOTIFICATIONS_ENABLED=true` somente depois de configurar destinatários internos aprovados, remetente verificado e ao menos uma API key válida. Brevo e Resend são opcionais individualmente; quando ambos estão configurados, Brevo é primário. O remetente institucional, as franquias gratuitas, a margem de 10%, o timeout e o circuito são políticas internas em `src/config/email-env.ts`; não precisam ser configurados no Coolify. Testes continuam podendo passar cotas sintéticas ao gerenciador. Não adicione variáveis `NEXT_PUBLIC_*` para estes valores.
 
-`CONTACT_NOTIFICATION_CHANNEL_CONFIGURED=true` é um sinal administrativo sem segredo entregue ao web, configurado somente depois de verificar que o worker está implantado e saudável e que destinatário, remetente verificado e pelo menos uma credencial do provedor estão configurados nele. Ele não testa disponibilidade do provedor nem bloqueia temporariamente o intake se envio estiver desligado; o outbox pode aguardar. A constante `CONTACT_PRIVACY_NOTICE_APPROVED` permanece `false` até que a pessoa responsável pela Golden registre a aprovação institucional e a alteração correspondente seja revisada e implantada. Nenhuma aprovação foi concedida nesta etapa; não ativar o formulário.
+O website não precisa conhecer credenciais nem estado do provedor. `EMAIL_NOTIFICATIONS_ENABLED` decide somente se o worker tenta enviar; com envio desligado ou sem provedor operacional, o outbox preserva os jobs para processamento posterior. `CONTACT_FORM_ENABLED` continua sendo o controle de captação, independente do envio. A constante `CONTACT_PRIVACY_NOTICE_APPROVED` permanece `false` até que a pessoa responsável pela Golden registre a aprovação institucional e a alteração correspondente seja revisada e implantada. Nenhuma aprovação foi concedida nesta etapa; não ativar o formulário.
 
 ## DNS e remetentes
 
@@ -132,7 +132,7 @@ Os provedores podem tratar dados pessoais em infraestrutura fora do Brasil. Ante
 
 1. Use banco e credenciais isolados de staging. Gere API keys independentes, com escopo de envio mínimo (no Resend, chave send-only); guarde-as apenas nos secrets do worker. Não reutilize secrets da produção.
 2. Configure domínio/remetente, lista pequena de destinatários de staging e confirme que billing permanece Free sem overage/auto-upgrade.
-3. Mantenha `EMAIL_NOTIFICATIONS_ENABLED=false`, `CONTACT_NOTIFICATION_CHANNEL_CONFIGURED=false`, `CONTACT_FORM_ENABLED=false`. Teste primeiro os adaptadores simulados e a fila PostgreSQL.
+3. Mantenha `EMAIL_NOTIFICATIONS_ENABLED=false` e `CONTACT_FORM_ENABLED=false`. Teste primeiro os adaptadores simulados e a fila PostgreSQL.
 4. Para um teste real explicitamente autorizado, habilite temporariamente o envio **somente no worker** e use destinatário sintético previamente autorizado, com uma única mensagem e monitoramento do saldo. Nunca use contato de visitante. Depois retorne a flag a `false`.
 5. No Coolify futuro, aplique migration aditiva com `website_migrator`; execute `03-production-permissions-after-migrations.sql` como migrator e revise os scripts `04` e `05` como admin. Inicie site e worker somente depois do schema e permissões; os targets/healthchecks permanecem os existentes. Consulte [worker.md](worker.md).
 6. Para rollback, desabilite `EMAIL_NOTIFICATIONS_ENABLED`, pare o worker e volte a imagem anterior. Não remova tabelas/jobs, não use reset nem `prisma db push`. Entregas `ACCEPTED` preservam a deduplicação; as indeterminadas exigem reconciliação antes de qualquer reprocessamento.

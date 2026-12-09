@@ -2,9 +2,9 @@
 
 ## Estado de ativação
 
-O modal do site envia solicitações a `POST /api/contact`. A captação pública continua bloqueada: `CONTACT_FORM_ENABLED=false` e `CONTACT_NOTIFICATION_CHANNEL_CONFIGURED=false` por padrão, e a constante de código `CONTACT_PRIVACY_NOTICE_APPROVED` permanece `false`. Ela não é uma variável de ambiente. O handler de `CONTACT_NOTIFICATION` existe no worker, mas o envio também fica desativado até configurar `EMAIL_NOTIFICATIONS_ENABLED`. A existência de credenciais e a configuração do canal não aprovam privacidade nem ativam o formulário; alterar somente uma variável no Coolify não o libera.
+O modal do site envia solicitações a `POST /api/contact`. A captação pública continua bloqueada por `CONTACT_FORM_ENABLED=false` e pela constante de código `CONTACT_PRIVACY_NOTICE_APPROVED=false`. Ela não é uma variável de ambiente. O envio de e-mail fica desativado por padrão com `EMAIL_NOTIFICATIONS_ENABLED=false` no worker; isso não controla a captação. Quando a submissão é autorizada e aceita, contato e notificação pendente são persistidos juntos; o worker processa a notificação quando o envio estiver habilitado.
 
-`GET /api/contact/config` informa somente se o canal pode ser usado e, quando todas as condições forem atendidas, devolve a site key pública do Turnstile. Não consulta PostgreSQL. Se a flag, configuração, handler ou aprovação de privacidade estiverem indisponíveis, o modal oferece o WhatsApp e o site continua disponível. O endpoint de submissão não grava contatos quando bloqueado.
+`GET /api/contact/config` informa se o formulário está disponível e, quando as condições técnicas e de privacidade forem atendidas, devolve a site key pública do Turnstile. Não consulta PostgreSQL nem recebe credenciais dos provedores de e-mail. Se a ativação, configuração técnica, handler ou aprovação de privacidade estiverem indisponíveis, o modal oferece o WhatsApp e o site continua disponível. O endpoint de submissão não grava contatos quando bloqueado.
 
 ## Contrato
 
@@ -44,7 +44,7 @@ Todas as respostas são `no-store`, não retornam dados pessoais nem identificad
 
 ## Fluxo e garantias
 
-1. O servidor verifica flag, configuração operacional e aprovação de privacidade. Com uma dessas condições falsa, não faz chamada ao Turnstile nem ao PostgreSQL.
+1. O servidor verifica ativação, configuração técnica do website, implementação do handler e aprovação de privacidade. Com uma dessas condições falsa, não faz chamada ao Turnstile nem ao PostgreSQL.
 2. Valida `Origin` e metadados de fetch. Aplica primeiro o limite persistente global de 600 tentativas por janela de dez minutos, antes de derivar a identidade de rede, ler o corpo ou chamar Siteverify.
 3. Deriva o endereço somente de `CF-Connecting-IP`, valida o IP e aplica até 20 tentativas por identidade de rede. Sem um endereço confiável, responde `503`.
 4. Faz leitura limitada do stream, com teto de 16 KiB e prazo total de dez segundos, valida JSON e rejeita propriedades extras. `Content-Length` é apenas uma verificação antecipada; o stream é contado mesmo quando o header não existe.
@@ -56,7 +56,7 @@ Todas as respostas são `no-store`, não retornam dados pessoais nem identificad
 
 Os registros de idempotência armazenam HMAC e chave UUID, sem copiar os campos pessoais. Expiram após sete dias; uma chave antiga pode representar uma nova solicitação depois desse período. A remoção oportunística é limitada a cem registros por submissão. A garantia de repetição cobre essa janela de sete dias.
 
-Ao girar `CONTACT_IDEMPOTENCY_SECRET`, coloque a chave anterior em `CONTACT_IDEMPOTENCY_PREVIOUS_SECRET` no mesmo deploy. Desabilite temporariamente a flag durante a troca, mantenha a chave anterior por sete dias depois de retirar a versão antiga e depois remova a variável anterior. A API compara o fingerprint com as duas chaves sem retornar nenhum deles. Segredos devem ter pelo menos 32 bytes aleatórios, codificados em Base64; gere-os com `openssl rand -base64 32`, armazene-os como secrets distintos em staging e produção e não os inclua em imagens, build args ou bundles.
+Ao girar `CONTACT_IDEMPOTENCY_SECRET`, coloque a chave anterior em `CONTACT_IDEMPOTENCY_PREVIOUS_SECRET` no mesmo deploy. Desative temporariamente `CONTACT_FORM_ENABLED` durante a troca, mantenha a chave anterior por sete dias depois de retirar a versão antiga e depois remova a variável anterior. A API compara o fingerprint com as duas chaves sem retornar nenhum deles. Segredos devem ter pelo menos 32 bytes aleatórios, codificados em Base64; gere-os com `openssl rand -base64 32`, armazene-os como secrets distintos em staging e produção e não os inclua em imagens, build args ou bundles.
 
 ## Turnstile
 
@@ -109,12 +109,11 @@ Configure somente no runtime do serviço web no Coolify:
 | --- | --- |
 | `SITE_URL` | Origem canônica HTTPS; a lista `Origin` permitida é derivada desse valor. Em produção use `https://goldencontadores.com.br`; staging usa sua própria origem. |
 | `CONTACT_FORM_ENABLED` | `false` ou ausente por padrão; ativação solicitada pelo responsável |
-| `CONTACT_NOTIFICATION_CHANNEL_CONFIGURED` | `false` por padrão; sinal administrativo sem segredo, `true` somente depois de validar worker, destinatários, remetente e credenciais de pelo menos um provedor |
 | `CONTACT_TURNSTILE_SITE_KEY` | Pública; entregue ao navegador somente por `/api/contact/config` |
 | `CONTACT_TURNSTILE_SECRET_KEY` | Secret key usada somente pelo Siteverify no web |
 | `CONTACT_RATE_LIMIT_SECRET` | HMAC para buckets de rede; 32 bytes aleatórios ou mais |
 | `CONTACT_IDEMPOTENCY_SECRET` | HMAC do fingerprint e chave de Siteverify; 32 bytes ou mais |
-| `CONTACT_IDEMPOTENCY_PREVIOUS_SECRET` | Entrada adicional opcional somente durante rotação de chave; manter no máximo sete dias. Não faz parte das 21 variáveis normais de `.env.example`. |
+| `CONTACT_IDEMPOTENCY_PREVIOUS_SECRET` | Entrada adicional opcional somente durante rotação de chave; manter no máximo sete dias. Não faz parte das 20 variáveis normais de `.env.example`. |
 
 Não configure essas variáveis nos serviços worker ou migrations, nem como `NEXT_PUBLIC_*`, Docker build args ou secrets de imagem. `SITE_URL` é a única exceção: também é argumento de build para metadados estáticos, mas não é segredo. O Compose só entrega os demais valores de contato ao container web. `DATABASE_URL`, `WORKER_DATABASE_URL` e `MIGRATION_DATABASE_URL` continuam exclusivos de seus respectivos processos.
 

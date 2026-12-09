@@ -19,6 +19,24 @@ test("indexing is restricted to the official HTTPS host in production builds", (
     NODE_ENV: "development",
     SITE_URL: "https://goldencontadores.com.br"
   }).indexable, false);
+  assert.equal(getSiteConfiguration({
+    NODE_ENV: "production",
+    SITE_URL: "https://goldencontadores.com.br.evil.example"
+  }).indexable, false);
+  assert.equal(getSiteConfiguration({
+    NODE_ENV: "production",
+    SITE_URL: "https://goldencontadores.com.br:8443"
+  }).indexable, false);
+  assert.deepEqual(getSiteConfiguration({
+    NODE_ENV: "production",
+    SITE_URL: "https://goldencontadores.com.br/path"
+  }), {
+    url: "http://localhost:3000",
+    origin: "http://localhost:3000",
+    indexable: false
+  });
+  assert.equal(getSiteConfiguration({ NODE_ENV: "production", SITE_URL: "not a URL" }).indexable, false);
+  assert.equal(getSiteConfiguration({ NODE_ENV: "production" }).indexable, false);
 });
 
 test("contact origins come only from canonical configuration and the known production alias", () => {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { readContactEnvironment } from "../../config/contact-env";
+import { fingerprintContactRequest } from "./contact-fingerprint";
 import {
   createContactPostHandler,
   CONTACT_REQUEST_MAX_BYTES,
@@ -30,17 +31,18 @@ const validPayload = {
   honeypot: ""
 };
 
-function createHarness() {
+function createHarness(initialEnvironment = environment) {
   const submissions = new Map<string, { fingerprint: string; state: "verifying" | "committed"; token: string }>();
   const events: string[] = [];
   const counters = { verify: 0, persist: 0, attemptLimits: 0, globalAttemptLimits: 0, addressAttemptLimits: 0, addressReads: 0, submissionLimits: 0 };
   let nextLimit: { allowed: boolean; retryAfter: number } = { allowed: true, retryAfter: 600 };
   let nextGlobalLimit = nextLimit;
   let enabled = true;
-  let capabilities = { notificationHandlerOperational: true, notificationChannelConfigured: true, privacyApproved: true };
+  let contactEnvironment = initialEnvironment;
+  let capabilities = { notificationHandlerOperational: true, privacyApproved: true };
 
   const dependencies: ContactRouteDependencies = {
-    readEnvironment: () => enabled ? environment : { requested: false, configured: true },
+    readEnvironment: () => enabled ? contactEnvironment : { requested: false, configured: true },
     capabilities: () => capabilities,
     getAddress: () => { counters.addressReads += 1; return "198.51.100.7"; },
     hashAddress: () => "a".repeat(64),
@@ -57,11 +59,11 @@ function createHarness() {
       }
       return nextLimit;
     },
-    fingerprint: (data) => JSON.stringify(data),
-    begin: async (key, fingerprint) => {
+    fingerprint: fingerprintContactRequest,
+    begin: async (key, fingerprint, acceptedFingerprints) => {
       const current = submissions.get(key);
       if (current) {
-        if (current.fingerprint !== fingerprint) return { state: "conflict" };
+        if (!acceptedFingerprints.includes(current.fingerprint)) return { state: "conflict" };
         if (current.state === "committed") return { state: "committed" };
         return { state: "busy", retryAfter: 1 };
       }
@@ -96,8 +98,22 @@ function createHarness() {
     setGlobalLimit(result: { allowed: boolean; retryAfter: number }) { nextGlobalLimit = result; },
     setAddressLimit(result: { allowed: boolean; retryAfter: number }) { nextLimit = result; },
     disable() { enabled = false; },
-    setCapabilities(value: typeof capabilities) { capabilities = value; }
+    setCapabilities(value: typeof capabilities) { capabilities = value; },
+    setEnvironment(value: typeof contactEnvironment) { contactEnvironment = value; }
   };
+}
+
+function environmentWithIdempotencyKeys(currentSecret: string, previousSecret?: string) {
+  return readContactEnvironment({
+    CONTACT_FORM_ENABLED: "true",
+    CONTACT_TURNSTILE_SITE_KEY: "0x4AAAAAAAGoldenSyntheticSiteKey",
+    CONTACT_TURNSTILE_SECRET_KEY: "0x4AAAAAAAGoldenSyntheticSecretKey",
+    SITE_URL: "https://golden.example",
+    CONTACT_RATE_LIMIT_SECRET: Buffer.alloc(32, 1).toString("base64"),
+    CONTACT_IDEMPOTENCY_SECRET: currentSecret,
+    ...(previousSecret ? { CONTACT_IDEMPOTENCY_PREVIOUS_SECRET: previousSecret } : {}),
+    NODE_ENV: "test"
+  });
 }
 
 function makeRequest(
@@ -137,6 +153,21 @@ test("accepts a valid request and returns only a sanitized receipt", async () =>
     message: "Recebemos sua solicitação! Nossa equipe entrará em contato com você em breve."
   });
   assert.equal(JSON.stringify(body).includes("João"), false);
+  assert.equal(harness.counters.persist, 1);
+});
+
+test("accepts an idempotent replay signed with the previous key during rotation", async () => {
+  const oldSecret = Buffer.alloc(32, 3).toString("base64");
+  const newSecret = Buffer.alloc(32, 4).toString("base64");
+  const harness = createHarness(environmentWithIdempotencyKeys(oldSecret));
+  const idempotencyKey = randomUUID();
+
+  assert.equal((await harness.post(makeRequest(validPayload, idempotencyKey))).status, 201);
+  harness.setEnvironment(environmentWithIdempotencyKeys(newSecret));
+  assert.equal((await harness.post(makeRequest(validPayload, idempotencyKey))).status, 409);
+  harness.setEnvironment(environmentWithIdempotencyKeys(newSecret, oldSecret));
+  assert.equal((await harness.post(makeRequest(validPayload, idempotencyKey))).status, 200);
+  assert.equal(harness.counters.verify, 1);
   assert.equal(harness.counters.persist, 1);
 });
 
@@ -273,7 +304,7 @@ test("rate limiting returns Retry-After and feature controls fail closed", async
   assert.equal(disabled.counters.attemptLimits, 0);
 
   const missingCapability = createHarness();
-  missingCapability.setCapabilities({ notificationHandlerOperational: false, notificationChannelConfigured: true, privacyApproved: true });
+  missingCapability.setCapabilities({ notificationHandlerOperational: false, privacyApproved: true });
   assert.equal((await missingCapability.post(makeRequest())).status, 503);
   assert.equal(missingCapability.counters.persist, 0);
 });

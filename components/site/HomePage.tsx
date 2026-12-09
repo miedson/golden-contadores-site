@@ -1,5 +1,4 @@
 import Image from "next/image";
-import { InstitutionalMetrics } from "@/components/hero/InstitutionalMetrics";
 import { OrbitComposition } from "@/components/hero/OrbitComposition";
 import { RotatingHeadline } from "@/components/hero/RotatingHeadline";
 import { ContactDialog } from "@/components/contact/ContactDialog";
@@ -18,15 +17,12 @@ import { SiteHeader } from "./SiteHeader";
 import { Eyebrow } from "@/components/ui/Eyebrow";
 import { getSiteConfiguration } from "@/src/config/site";
 
-const INSTITUTIONAL_METRICS_CONFIRMED = false;
-
 export function HomePage({
   showDevelopmentReviewExamples
 }: {
   showDevelopmentReviewExamples: boolean;
 }) {
-  const { url: siteUrl, indexable } = getSiteConfiguration();
-  const showMetrics = !indexable || INSTITUTIONAL_METRICS_CONFIRMED;
+  const { url: siteUrl } = getSiteConfiguration();
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "AccountingService",
@@ -78,14 +74,6 @@ export function HomePage({
             <span className="golden-visual-caption"><i /> Contabilidade para empresas</span>
           </div>
         </section>
-
-        {showMetrics ? (
-          <section className="golden-indicators-section" aria-label="Indicadores da Golden">
-            <div className="golden-section">
-              <InstitutionalMetrics />
-            </div>
-          </section>
-        ) : null}
 
         <TechnologySection
           links={{
