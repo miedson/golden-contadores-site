@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type MouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type MouseEvent, type RefObject } from "react";
 import { institutionalLinks } from "@/components/site-data";
 import {
   CONTACT_DIALOG_OPEN_EVENT,
@@ -24,6 +24,11 @@ import {
   normalizeBrazilianPhone
 } from "@/src/modules/contacts/contact-request-schema";
 import { SiteIcon } from "@/components/icons/SiteIcon";
+import {
+  createTurnstileWidget,
+  loadTurnstileApi,
+  type TurnstileWidgetController
+} from "./turnstile-client";
 
 type ContactFields = {
   name: string;
@@ -36,29 +41,6 @@ type ContactFields = {
 type ContactErrors = Partial<Record<keyof ContactFields, string>>;
 type SubmissionState = "idle" | "processing" | "success" | "unavailable" | "error";
 type ContactAvailability = "loading" | "available" | "unavailable";
-
-type TurnstileWidgetOptions = {
-  sitekey: string;
-  action: "contact_request";
-  language: "pt-BR";
-  size: "flexible";
-  callback: (token: string) => void;
-  "expired-callback": () => void;
-  "error-callback": () => boolean;
-};
-
-type TurnstileApi = {
-  render: (container: HTMLElement, options: TurnstileWidgetOptions) => string;
-  reset: (widgetId: string) => void;
-  remove: (widgetId: string) => void;
-};
-
-declare global {
-  interface Window {
-    turnstile?: TurnstileApi;
-    __goldenTurnstileLoad?: Promise<TurnstileApi>;
-  }
-}
 
 const emptyFields: ContactFields = {
   name: "",
@@ -75,31 +57,6 @@ const fieldLabels: Record<keyof ContactFields, string> = {
   reasonId: "Como podemos ajudar?",
   notes: "Conte um pouco mais"
 };
-
-function loadTurnstileApi(): Promise<TurnstileApi> {
-  if (window.turnstile) return Promise.resolve(window.turnstile);
-  if (window.__goldenTurnstileLoad) return window.__goldenTurnstileLoad;
-
-  window.__goldenTurnstileLoad = new Promise<TurnstileApi>((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-    script.async = true;
-    script.defer = true;
-    script.dataset.goldenTurnstile = "true";
-    script.onload = () => {
-      if (window.turnstile) resolve(window.turnstile);
-      else reject(new Error("Turnstile is unavailable."));
-    };
-    script.onerror = () => reject(new Error("Turnstile could not load."));
-    document.head.appendChild(script);
-  }).catch((error: unknown) => {
-    delete window.__goldenTurnstileLoad;
-    document.querySelector("script[data-golden-turnstile='true']")?.remove();
-    throw error;
-  });
-
-  return window.__goldenTurnstileLoad;
-}
 
 function formatBrazilianPhone(value: string) {
   const digits = nationalPhoneDigits(value);
@@ -139,6 +96,84 @@ function validateFields(
   }
 
   return errors;
+}
+
+type TurnstileChallengeProps = {
+  active: boolean;
+  siteKey: string;
+  retry: number;
+  containerRef: RefObject<HTMLDivElement | null>;
+  lifecycleRef: RefObject<TurnstileWidgetController | null>;
+  onLoading: () => void;
+  onReady: () => void;
+  onToken: (token: string) => void;
+  onExpired: () => void;
+  onError: () => void;
+};
+
+function TurnstileChallenge({
+  active,
+  siteKey,
+  retry,
+  containerRef,
+  lifecycleRef,
+  onLoading,
+  onReady,
+  onToken,
+  onExpired,
+  onError
+}: TurnstileChallengeProps) {
+  useEffect(() => {
+    if (!active || !siteKey || !containerRef.current) return;
+
+    let current = true;
+    let widget: TurnstileWidgetController | null = null;
+    const lifecycle: TurnstileWidgetController = {
+      reset() {
+        if (!current || !widget) throw new Error("Turnstile widget is not ready to reset.");
+        widget.reset();
+      },
+      remove() {
+        if (!current) return;
+        current = false;
+        widget?.remove();
+      }
+    };
+    lifecycleRef.current = lifecycle;
+    onLoading();
+
+    void loadTurnstileApi().then((api) => {
+      const container = containerRef.current;
+      if (!current || !container) return;
+
+      widget = createTurnstileWidget(api, container, {
+        sitekey: siteKey,
+        action: "contact_request",
+        language: "pt-BR",
+        size: "flexible",
+        callback: onToken,
+        "expired-callback": onExpired,
+        "error-callback": () => {
+          onError();
+          return false;
+        }
+      });
+      onReady();
+    }).catch(() => {
+      if (current) onError();
+    });
+
+    return () => {
+      try {
+        lifecycle.remove();
+      } catch {
+        // The widget is already invalidated locally; closing the dialog must still complete.
+      }
+      if (lifecycleRef.current === lifecycle) lifecycleRef.current = null;
+    };
+  }, [active, containerRef, lifecycleRef, onError, onExpired, onLoading, onReady, onToken, retry, siteKey]);
+
+  return null;
 }
 
 function ContactSidePanel() {
@@ -232,8 +267,7 @@ export function ContactDialog() {
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const widgetContainerRef = useRef<HTMLDivElement | null>(null);
-  const widgetApiRef = useRef<TurnstileApi | null>(null);
-  const widgetIdRef = useRef<string | null>(null);
+  const turnstileLifecycleRef = useRef<TurnstileWidgetController | null>(null);
   const pendingRequestRef = useRef(false);
   const intentContextRef = useRef<string | null>(null);
   const idempotencyKeyRef = useRef<string | null>(null);
@@ -257,6 +291,34 @@ export function ContactDialog() {
   const [challengeMessage, setChallengeMessage] = useState("");
   const [submissionMessage, setSubmissionMessage] = useState("");
   const [honeypot, setHoneypot] = useState("");
+
+  const handleTurnstileLoading = useCallback(() => {
+    setTurnstileToken("");
+    setChallengeMessage("");
+    setTurnstileState("loading");
+  }, []);
+
+  const handleTurnstileReady = useCallback(() => {
+    setTurnstileState("ready");
+  }, []);
+
+  const handleTurnstileToken = useCallback((token: string) => {
+    setTurnstileToken(token);
+    setChallengeMessage("");
+    setTurnstileState("ready");
+  }, []);
+
+  const handleTurnstileExpired = useCallback(() => {
+    setTurnstileToken("");
+    setTurnstileState("ready");
+    setChallengeMessage("A verificação expirou. Conclua-a novamente para continuar.");
+  }, []);
+
+  const handleTurnstileError = useCallback(() => {
+    setTurnstileToken("");
+    setTurnstileState("error");
+    setChallengeMessage("Não foi possível carregar a verificação. Tente novamente ou fale com nossa equipe pelo WhatsApp.");
+  }, []);
 
   const setIntentKey = useCallback((key: string | null) => {
     idempotencyKeyRef.current = key;
@@ -316,6 +378,7 @@ export function ContactDialog() {
       setChallengeMessage("");
       setHoneypot("");
       pendingSuccessWhileClosedRef.current = false;
+      setTurnstileRetry((value) => value + 1);
     }
     if (contactConfigurationRef.current) {
       const config = contactConfigurationRef.current;
@@ -369,62 +432,22 @@ export function ContactDialog() {
     };
   }, [isOpen]);
 
-  useEffect(() => {
-    if (!isOpen || availability !== "available" || !siteKey || !widgetContainerRef.current) return;
-    let active = true;
-    setTurnstileState("loading");
-
-    void loadTurnstileApi().then((api) => {
-      if (!active || !widgetContainerRef.current) return;
-      widgetApiRef.current = api;
-      if (!widgetIdRef.current) {
-        widgetIdRef.current = api.render(widgetContainerRef.current, {
-          sitekey: siteKey,
-          action: "contact_request",
-          language: "pt-BR",
-          size: "flexible",
-          callback: (token) => {
-            setTurnstileToken(token);
-            setChallengeMessage("");
-            setTurnstileState("ready");
-          },
-          "expired-callback": () => {
-            setTurnstileToken("");
-            setChallengeMessage("A verificação expirou. Conclua-a novamente para continuar.");
-          },
-          "error-callback": () => {
-            setTurnstileToken("");
-            setTurnstileState("error");
-            setChallengeMessage("Não foi possível carregar a verificação. Tente novamente ou fale com nossa equipe pelo WhatsApp.");
-            return false;
-          }
-        });
-      }
-      setTurnstileState("ready");
-    }).catch(() => {
-      if (!active) return;
-      setTurnstileState("error");
-      setChallengeMessage("Não foi possível carregar a verificação. Tente novamente ou fale com nossa equipe pelo WhatsApp.");
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [availability, isOpen, siteKey, turnstileRetry]);
-
-  useEffect(() => () => {
-    if (widgetApiRef.current && widgetIdRef.current) {
-      widgetApiRef.current.remove(widgetIdRef.current);
-    }
-    widgetIdRef.current = null;
-    widgetApiRef.current = null;
-  }, []);
-
   const closeDialog = useCallback(() => {
     if (dialogRef.current?.open) dialogRef.current.close();
   }, []);
 
   function handleDialogClose() {
+    if (dialogRef.current?.open) return;
+
+    try {
+      turnstileLifecycleRef.current?.remove();
+    } catch {
+      // Closing the dialog must remain available if Cloudflare has already removed the widget.
+    }
+    turnstileLifecycleRef.current = null;
+    setTurnstileToken("");
+    setTurnstileState("idle");
+    setChallengeMessage("");
     setIsOpen(false);
     const opener = openerRef.current;
     openerRef.current = null;
@@ -446,6 +469,7 @@ export function ContactDialog() {
     fieldsRef.current = next;
     setFields(next);
     setIntentKey(null);
+    if (turnstileToken) resetTurnstile();
     setErrors((previous) => previous[field] ? { ...previous, [field]: undefined } : previous);
     setSubmissionMessage("");
     if (submission === "error") setSubmission("idle");
@@ -457,14 +481,36 @@ export function ContactDialog() {
 
   function resetTurnstile() {
     setTurnstileToken("");
-    setTurnstileState(widgetIdRef.current ? "ready" : "idle");
-    if (widgetApiRef.current && widgetIdRef.current) {
+    setChallengeMessage("");
+    const widget = turnstileLifecycleRef.current;
+    if (!widget) {
+      setTurnstileState("idle");
+      return;
+    }
+
+    try {
+      widget.reset();
+      setTurnstileState("ready");
+    } catch {
+      handleTurnstileError();
+    }
+  }
+
+  function retryTurnstile() {
+    setTurnstileToken("");
+    setChallengeMessage("");
+    const widget = turnstileLifecycleRef.current;
+    if (widget) {
+      setTurnstileState("ready");
       try {
-        widgetApiRef.current.reset(widgetIdRef.current);
+        widget.reset();
+        return;
       } catch {
-        setTurnstileState("error");
+        // Recreate the widget below if Cloudflare cannot reset this instance.
       }
     }
+    setTurnstileState("loading");
+    setTurnstileRetry((value) => value + 1);
   }
 
   function startAnotherRequest() {
@@ -765,16 +811,25 @@ export function ContactDialog() {
                       className="golden-contact-turnstile"
                       aria-label="Verificação de segurança"
                       aria-describedby={challengeMessage ? "golden-contact-challenge-message" : undefined}
-                    />
+                    >
+                      <TurnstileChallenge
+                        active={isOpen}
+                        siteKey={siteKey}
+                        retry={turnstileRetry}
+                        containerRef={widgetContainerRef}
+                        lifecycleRef={turnstileLifecycleRef}
+                        onLoading={handleTurnstileLoading}
+                        onReady={handleTurnstileReady}
+                        onToken={handleTurnstileToken}
+                        onExpired={handleTurnstileExpired}
+                        onError={handleTurnstileError}
+                      />
+                    </div>
                     <p className="golden-contact-challenge-status" id="golden-contact-challenge-message" role={challengeMessage ? "alert" : "status"} aria-live="polite">
                       {challengeMessage || (turnstileState === "loading" ? "Carregando verificação…" : turnstileToken ? "Verificação concluída." : "Conclua a verificação para continuar.")}
                     </p>
                     {turnstileState === "error" ? (
-                      <button className="golden-contact-retry-challenge" type="button" onClick={() => {
-                        setChallengeMessage("");
-                        setTurnstileState("loading");
-                        setTurnstileRetry((value) => value + 1);
-                      }}>
+                      <button className="golden-contact-retry-challenge" type="button" onClick={retryTurnstile}>
                         Tentar carregar a verificação novamente
                       </button>
                     ) : null}
