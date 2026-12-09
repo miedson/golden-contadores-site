@@ -134,7 +134,7 @@ Os provedores podem tratar dados pessoais em infraestrutura fora do Brasil. Ante
 2. Configure domínio/remetente, lista pequena de destinatários de staging e confirme que billing permanece Free sem overage/auto-upgrade.
 3. Mantenha `EMAIL_NOTIFICATIONS_ENABLED=false` e `CONTACT_FORM_ENABLED=false`. Teste primeiro os adaptadores simulados e a fila PostgreSQL.
 4. Para um teste real explicitamente autorizado, habilite temporariamente o envio **somente no worker** e use destinatário sintético previamente autorizado, com uma única mensagem e monitoramento do saldo. Nunca use contato de visitante. Depois retorne a flag a `false`.
-5. No Coolify futuro, aplique migration aditiva com `website_migrator`; execute `03-production-permissions-after-migrations.sql` como migrator e revise os scripts `04` e `05` como admin. Inicie site e worker somente depois do schema e permissões; os targets/healthchecks permanecem os existentes. Consulte [worker.md](worker.md).
+5. No deploy Compose do Coolify, o serviço `golden-contadores-migrations` aplica migrations aditivas como `website_migrator` e executa a matriz idempotente de permissões antes de iniciar website e worker. Um administrador executa o provisionamento estrutural `02` uma vez e pode revisar `04`/`05` como auditoria. Consulte [worker.md](worker.md).
 6. Para rollback, desabilite `EMAIL_NOTIFICATIONS_ENABLED`, pare o worker e volte a imagem anterior. Não remova tabelas/jobs, não use reset nem `prisma db push`. Entregas `ACCEPTED` preservam a deduplicação; as indeterminadas exigem reconciliação antes de qualquer reprocessamento.
 
 ## Diagnóstico

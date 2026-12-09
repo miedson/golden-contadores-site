@@ -55,8 +55,10 @@ COPY --from=migrations-deps --chown=node:node /migration-runtime/node_modules ./
 COPY --chown=node:node prisma ./prisma
 COPY --chown=node:node prisma.config.ts ./prisma.config.ts
 COPY --chown=node:node src/config/database-env.ts ./src/config/database-env.ts
+COPY --chown=node:node scripts/sql/03-production-permissions-after-migrations.sql ./scripts/sql/03-production-permissions-after-migrations.sql
+COPY --chown=node:node scripts/run-migrations-and-permissions.sh ./scripts/run-migrations-and-permissions.sh
 USER node
-CMD ["node", "./node_modules/prisma/build/index.js", "migrate", "deploy", "--config", "./prisma.config.ts"]
+CMD ["/bin/sh", "./scripts/run-migrations-and-permissions.sh"]
 
 FROM runtime-base AS worker
 WORKDIR /app

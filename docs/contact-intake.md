@@ -121,8 +121,8 @@ Ordem administrativa recomendada para staging:
 
 1. crie um widget Turnstile Managed no painel Cloudflare, autorize o hostname HTTPS de staging e guarde as chaves no secret manager de staging;
 2. confirme a rede Cloudflare → Traefik → web e bloqueie acesso direto à origem;
-3. crie em staging `golden_website_staging` e roles independentes `website_migrator_staging`, `website_web_staging` e `website_worker_staging`; aplique a migration com `website_migrator_staging`; nunca use `prisma db push`;
-4. os scripts `03`–`05` usam nomes literais de produção. Para staging, transforme em memória database/roles para os nomes `_staging`, revise a saída e então execute `03` como `website_migrator_staging` e `04`/`05` como administrador; não crie cópias versionadas nem aplique permissões de produção ao banco de staging;
+3. crie em staging `golden_website_staging` e roles independentes `website_migrator_staging`, `website_web_staging` e `website_worker_staging`; o migrator Compose aplica migrations e permissões com essas roles; nunca use `prisma db push`;
+4. o migrator deriva em memória os nomes `_staging` para a matriz `03`; não crie cópias versionadas nem aplique permissões de produção ao banco de staging. Execute `04`/`05` como administrador para auditoria;
 5. implante a aplicação mantendo `CONTACT_FORM_ENABLED=false`; valide o CSP e confirme que a rota de configuração informa indisponibilidade sem aceitar captação;
 6. mantenha a flag falsa até a pessoa responsável revisar e aprovar operacionalmente a política publicada, finalidades, base legal, retenção, transparência e atendimento a titulares. O código não implementa uma confirmação de aprovação separada.
 

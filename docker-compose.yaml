@@ -19,6 +19,9 @@ services:
       CONTACT_RATE_LIMIT_SECRET: ${CONTACT_RATE_LIMIT_SECRET:-}
       CONTACT_IDEMPOTENCY_SECRET: ${CONTACT_IDEMPOTENCY_SECRET:-}
       CONTACT_IDEMPOTENCY_PREVIOUS_SECRET: ${CONTACT_IDEMPOTENCY_PREVIOUS_SECRET:-}
+    depends_on:
+      golden-contadores-migrations:
+        condition: service_completed_successfully
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -31,7 +34,6 @@ services:
       - postgres-private
 
   golden-contadores-migrations:
-    profiles: ["migrations"]
     build:
       context: .
       dockerfile: Dockerfile
@@ -64,6 +66,9 @@ services:
       GOOGLE_BUSINESS_CLIENT_ID: ${GOOGLE_BUSINESS_CLIENT_ID:-}
       GOOGLE_BUSINESS_CLIENT_SECRET: ${GOOGLE_BUSINESS_CLIENT_SECRET:-}
       GOOGLE_BUSINESS_REFRESH_TOKEN: ${GOOGLE_BUSINESS_REFRESH_TOKEN:-}
+    depends_on:
+      golden-contadores-migrations:
+        condition: service_completed_successfully
     init: true
     restart: unless-stopped
     stop_grace_period: 45s

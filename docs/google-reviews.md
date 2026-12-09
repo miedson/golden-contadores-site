@@ -91,16 +91,10 @@ Não use `prisma db push` em implantação e não execute essas migrations em pr
 
 ## Compose, transição e rollback
 
-Os serviços permanentes são apenas website e worker. `golden-contadores-migrations` permanece one-shot. O serviço `golden-contadores-reviews-sync`, target Docker `reviews-sync`, scripts do arquivo e pacote exclusivo foram removidos. O volume antigo não é montado nem removido automaticamente pelo Compose novo.
+O Compose padrão inicia website, worker e `golden-contadores-migrations`; o migrator é one-shot, sem profile ou política de restart. Em cada deploy, ele aplica `prisma migrate deploy` e o SQL idempotente de permissões. Website e worker só iniciam após sucesso de ambos. O serviço `golden-contadores-reviews-sync`, target Docker `reviews-sync`, scripts do arquivo e pacote exclusivo foram removidos. O volume antigo não é montado nem removido automaticamente pelo Compose novo.
 
-Ordem futura de implantação:
+Antes de atualizar a definição Compose, pare o sincronizador antigo e confirme que não há réplica antiga em execução. Não execute `down --volumes` nem apague snapshot/volume. Revise as migrations no banco descartável; durante o deploy, migrations são aplicadas antes da substituição dos serviços dependentes e uma versão anterior ainda pode estar ativa por parte da operação. Use alterações compatíveis com as versões anteriores. Coolify/Compose não garante rollback automático nem preservação da imagem anterior quando há falha; mantenha logs e estado do banco para decisão operacional. Com `GOOGLE_REVIEWS_SYNC_ENABLED=false`, confirme healthcheck, permissões e endpoint vazio sem cache. A home continua pré-renderizada e não exige PostgreSQL/worker para responder.
 
-1. Pare o sincronizador antigo na definição atualmente ativa do Coolify antes de atualizar o Compose. Confirme que não há réplica antiga em execução. Não execute `down --volumes` nem apague snapshot/volume.
-2. Revise e aplique migrations somente no banco descartável; em janela autorizada, rode o container one-shot com `MIGRATION_DATABASE_URL`.
-3. Execute `scripts/sql/03-production-permissions-after-migrations.sql` como `website_migrator` e confira `04`/`05` como administrador.
-4. Implante website e worker com `GOOGLE_REVIEWS_SYNC_ENABLED=false`; confirme healthcheck, permissões e endpoint vazio sem cache. A home continua pré-renderizada e não exige PostgreSQL/worker para responder.
-5. Configure as credenciais apenas no worker e habilite o sync quando a operação for escolhida. Não importe automaticamente `google-reviews.json`: com cache ausente, o worker faz uma sincronização atual e persiste a próxima execução.
-
-Para rollback, desabilite o sync e pare todas as instâncias novas antes de reativar o sincronizador da versão anterior. Não execute ambos. Não copie automaticamente o snapshot PostgreSQL para JSON. Preserve as tabelas novas, jobs, banco e volume legado; a versão antiga exibe o estado vazio se não houver arquivo válido. O Compose desta etapa não altera Coolify, banco, roles, senhas ou volumes reais.
+Configure credenciais apenas no worker e habilite o sync quando a operação for escolhida. Não importe automaticamente `google-reviews.json`: com cache ausente, o worker faz uma sincronização atual e persiste a próxima execução. Para rollback de aplicação, desabilite o sync e pare as instâncias do worker novo antes de reativar o sincronizador anterior. Não execute ambos, não copie automaticamente o snapshot PostgreSQL para JSON e preserve as tabelas, jobs, banco e volume legado.
 
 Consultas administrativas sanitizadas estão em [../scripts/sql/google-reviews-readonly.sql](../scripts/sql/google-reviews-readonly.sql); ACLs e transição do worker estão em [worker.md](worker.md). A experiência visual da seção não foi alterada.

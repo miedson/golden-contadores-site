@@ -127,9 +127,9 @@ docker compose -f docker-compose.yaml -f docker-compose.development.yaml --profi
 
 ### Permissões PostgreSQL
 
-Os scripts em `scripts/sql/` documentam a sequência de inspeção e privilégios para a base de produção existente. Revise os resultados de `01-production-permissions-before.sql` antes de qualquer ajuste. `02-production-permissions-structure.sql` deve ser executado por um administrador autorizado para atributos das roles e pelo owner/admin do banco para ACLs estruturais. Após `prisma migrate deploy`, execute `03-production-permissions-after-migrations.sql` conectado como `website_migrator`, owner dos objetos criados. Use `04-production-permissions-after-check.sql` e `05-production-isolation-audit.sql` para conferir o resultado. O último script mostra `CONNECT` efetivo no cluster e audita schema, tabelas e sequences do banco da sessão; execute sua auditoria de objetos em cada outro banco que as roles consigam acessar.
+Os scripts em `scripts/sql/` documentam a matriz de privilégios da base de produção. Revise `01-production-permissions-before.sql` como administrador antes do provisionamento. Um administrador PostgreSQL autorizado executa `02-production-permissions-structure.sql` uma vez para ajustar as roles e ACLs estruturais do banco. Em todo deploy, o serviço one-shot `golden-contadores-migrations` executa `prisma migrate deploy` e, somente após sucesso, aplica `03-production-permissions-after-migrations.sql` como `website_migrator`, owner dos objetos. Esse SQL é idempotente e falha se encontrar uma relação, sequence, routine ou tipo público novo sem classificação na matriz. Revise `04-production-permissions-after-check.sql` e `05-production-isolation-audit.sql` como administrador após o provisionamento inicial e quando a matriz mudar. O último script mostra `CONNECT` efetivo no cluster e audita schema, tabelas e sequences do banco da sessão; execute sua auditoria de objetos em cada outro banco que as roles consigam acessar.
 
-Esses arquivos contêm os nomes de produção. Para staging, use os mesmos scripts em uma transformação temporária de entrada, substituindo somente `golden_website` e as três roles pelos nomes `_staging`; não crie nem versione cópias. Revise a saída transformada antes de executá-la. A sequência e os papéis são: `01` como administrador (somente leitura); `02` como administrador autorizado, conectado a `golden_website_staging`; migrations como `website_migrator_staging`; `03` como essa role após as migrations; `04` e `05` como administrador para verificação. O script `05` é de cluster e deve examinar CONNECT efetivo e acesso herdado sem aplicar revogações globais. Em produção use os scripts originais e os nomes sem sufixo.
+Esses arquivos contêm os nomes de produção. Para staging, o mesmo serviço de migrations reconhece `golden_website_staging` e transforma em memória a matriz para as roles `_staging`; não crie nem versione cópias. A validação de banco só aceita os pares de role/banco já previstos em `src/config/database-env.ts`. A sequência é: `01` como administrador (somente leitura); `02` como administrador autorizado, conectado ao banco do ambiente; migrations como `website_migrator` ou `website_migrator_staging`; `03` é aplicado automaticamente pelo serviço; `04` e `05` como administrador para verificação. O script `05` é de cluster e deve examinar CONNECT efetivo e acesso herdado sem aplicar revogações globais.
 
 O processo web recebe `CONNECT`, `USAGE` no schema, permissões de inserção por coluna em `contact_requests` e `jobs` e leitura somente das colunas públicas de `google_reviews_snapshots`. Não lê `contact_requests`, não altera snapshots, não consulta schedules e não administra jobs; um trigger impede que crie jobs Google. O worker recebe `CONNECT`, `USAGE`, leitura/atualização operacional de `jobs`, pode inserir somente `GOOGLE_REVIEWS_SYNC`, administrar snapshot temporário e schedule e mantém os privilégios existentes de e-mail. Não lê campos desnecessários de contatos, tabelas de proteção contra abuso ou `_prisma_migrations`, não exclui jobs e não administra schema/roles. Nenhum runtime recebe `CREATE` ou acesso administrativo. Não há `ALTER DEFAULT PRIVILEGES` amplo.
 
@@ -141,9 +141,9 @@ O website e cada instância worker usam pools de no máximo cinco conexões. Cad
 
 - Mantenha o PostgreSQL em rede privada e use o hostname/porta internos da instância existente. Não publique uma porta PostgreSQL e não adicione outro banco ao Compose de produção.
 - Configure `DATABASE_URL` apenas no ambiente do serviço web, com a role `website_web` e banco adequado ao ambiente.
-- Para produção, configure `MIGRATION_DATABASE_URL` somente em um serviço/job Coolify separado construído com o target `migrations`. Execute uma vez `node ./node_modules/prisma/build/index.js migrate deploy --config ./prisma.config.ts` e encerre o container. No Compose, o equivalente é `docker compose --profile migrations run --build --rm golden-contadores-migrations`.
-- Antes da execução, confira a migration e aplique os scripts SQL estruturais aprovados; após sucesso, aplique o script SQL de acesso às colunas de contato/tarefa e confira permissões. Depois implante o site e, por último, o worker. O web nunca executa migrations na inicialização.
-- Não configure `MIGRATION_DATABASE_URL`, `SHADOW_DATABASE_URL`, `WORKER_DATABASE_URL` nem as variáveis `TEST_*` no serviço web. O job de migrations não precisa das credenciais do web ou do worker.
+- Configure `MIGRATION_DATABASE_URL` somente no serviço Compose `golden-contadores-migrations`, construído do mesmo contexto/commit dos targets `runner` e `worker`. O serviço não tem profile, porta ou restart automático. Em todo `docker compose up`, ele executa `prisma migrate deploy`, aplica a matriz idempotente de permissões e encerra; website e worker dependem de `service_completed_successfully`.
+- O único provisionamento recorrente é do migrator. Antes do primeiro deploy, um administrador autorizado executa `02-production-permissions-structure.sql`; em seguida, migrations e o script `03` são automáticos. `04`/`05` continuam sendo verificações administrativas. O website nunca executa migrations na inicialização.
+- Não configure `MIGRATION_DATABASE_URL`, `SHADOW_DATABASE_URL`, `WORKER_DATABASE_URL` nem as variáveis `TEST_*` no serviço web. O migrator não recebe credenciais do web ou do worker, e nenhum container recebe credenciais de superuser.
 - Os argumentos de build continuam limitados a opções públicas do site. Build e pré-renderização não abrem conexão com PostgreSQL. A imagem standalone copia os arquivos rastreados pelo Next e o client gerado; os runtimes do site e do worker removem npm/Corepack e não incluem ferramentas de build.
 - O healthcheck atual solicita `/`, que valida a disponibilidade HTTP do site institucional e não consulta PostgreSQL. Uma falha do banco não deve reiniciar o site. Ainda não há endpoint público de readiness; readiness de funcionalidades com banco deve permanecer separada e sem expor detalhes internos.
 
@@ -198,11 +198,11 @@ Arquivos usados para deploy:
 
 No Coolify, selecione somente `docker-compose.yaml`. Ele contém website, worker e migrations e não referencia as variáveis locais de PostgreSQL. `docker-compose.development.yaml` é um overlay explícito, usado junto com o arquivo principal apenas nos comandos locais abaixo; o Coolify não deve carregá-lo.
 
-O Compose mantém estes serviços:
+O Compose mantém estes serviços no deploy padrão:
 
 - `golden-contadores-site`: aplicação Next.js
-- `golden-contadores-migrations`: tarefa one-shot no perfil `migrations`
-- `golden-contadores-worker`: processo Node.js no perfil `worker`, sem portas publicadas
+- `golden-contadores-migrations`: tarefa one-shot, target `migrations`, sem restart automático
+- `golden-contadores-worker`: processo Node.js, target `worker`, sem portas publicadas
 
 O PostgreSQL existente continua externo ao Compose de produção. Não remova o volume Docker legado `google_reviews_data` durante a transição; ele não é montado pelo Compose novo e é mantido para rollback. O Compose tem somente o website e worker como serviços permanentes, além do serviço one-shot de migrations.
 
@@ -298,15 +298,16 @@ Quando habilitada pelo responsável operacional, configure `GOOGLE_BUSINESS_LOCA
 
 `CONTACT_FORM_ENABLED=false` mantém a captação desativada por padrão. Essa flag é o único controle manual no código, além das validações técnicas; a revisão e aprovação institucional da política devem ocorrer operacionalmente antes de habilitar captação pública. O código não presume que isso ocorreu. Consulte [docs/contact-intake.md](docs/contact-intake.md) e [docs/email-delivery.md](docs/email-delivery.md). Não inclua credenciais de provedores ou Google em variáveis `NEXT_PUBLIC_*`; segredo Google, Brevo e Resend são exclusivos do worker.
 
-Após aplicar migrations e permissões, o Compose padrão inicia website e worker juntos:
+No deploy padrão, o Compose constrói os três targets a partir do mesmo checkout. `golden-contadores-migrations` roda primeiro; `golden-contadores-site` e `golden-contadores-worker` só iniciam quando migration e ACLs terminam com código zero. O Compose executa novamente um serviço one-shot concluído em cada novo `up`, mesmo quando não há migration pendente; nesse caso `migrate deploy` informa que o banco está atualizado e o SQL reaplica a matriz. Se uma das duas etapas falhar, a nova inicialização dos dependentes fica bloqueada.
 
 ```bash
 docker compose up -d --build
 docker compose ps
+docker compose logs --tail=100 golden-contadores-migrations
 docker compose logs --tail=100 golden-contadores-worker
 ```
 
-O worker usa `WORKER_DATABASE_URL`, `EMAIL_NOTIFICATIONS_ENABLED`, endereços e credenciais de e-mail e a flag Google com o recurso e credenciais necessários. Essas flags controlam somente suas integrações e não impedem o processo do worker de iniciar. Migrations continuam fora da inicialização padrão e são executadas explicitamente com `docker compose --profile migrations run --build --rm golden-contadores-migrations`. O site recebe apenas `DATABASE_URL` e seus próprios controles de contato; migrations recebem somente `MIGRATION_DATABASE_URL`. Consulte [docs/worker.md](docs/worker.md), [docs/email-delivery.md](docs/email-delivery.md) e [docs/google-reviews.md](docs/google-reviews.md) para diagnóstico, deploy, rollback e limitações.
+O worker usa `WORKER_DATABASE_URL`, `EMAIL_NOTIFICATIONS_ENABLED`, endereços e credenciais de e-mail e a flag Google com o recurso e credenciais necessários. Essas flags controlam somente suas integrações e não impedem o processo do worker de iniciar. O site recebe apenas `DATABASE_URL` e seus próprios controles de contato; migrations recebem somente `MIGRATION_DATABASE_URL`. Para staging, configure o par `_staging` e a rede PostgreSQL isolada daquele ambiente. Consulte [docs/worker.md](docs/worker.md), [docs/email-delivery.md](docs/email-delivery.md) e [docs/google-reviews.md](docs/google-reviews.md) para diagnóstico, deploy, rollback e limitações.
 
 ### Refresh token expirado ou revogado
 
@@ -358,7 +359,6 @@ replacements = {
 names = [
     "01-production-permissions-before.sql",
     "02-production-permissions-structure.sql",
-    "03-production-permissions-after-migrations.sql",
     "04-production-permissions-after-check.sql",
     "05-production-isolation-audit.sql",
 ]
@@ -376,25 +376,24 @@ Revise que o diff só trocou o nome do banco e as três roles. Com o banco stagi
 ```bash
 psql -h "$PGHOST" -U "$PG_ADMIN_ROLE" -d golden_website_staging -X -v ON_ERROR_STOP=1 -f "$tmpdir/01-production-permissions-before.sql"
 psql -h "$PGHOST" -U "$PG_ADMIN_ROLE" -d golden_website_staging -X -v ON_ERROR_STOP=1 -f "$tmpdir/02-production-permissions-structure.sql"
-# Depois das migrations one-shot:
-psql -h "$PGHOST" -U website_migrator_staging -d golden_website_staging -X -v ON_ERROR_STOP=1 -f "$tmpdir/03-production-permissions-after-migrations.sql"
+# Execute depois do deploy automático de migrations e permissões:
 psql -h "$PGHOST" -U "$PG_ADMIN_ROLE" -d golden_website_staging -X -v ON_ERROR_STOP=1 -f "$tmpdir/04-production-permissions-after-check.sql"
 psql -h "$PGHOST" -U "$PG_ADMIN_ROLE" -d golden_website_staging -X -v ON_ERROR_STOP=1 -f "$tmpdir/05-production-isolation-audit.sql"
 ```
 
-`PGHOST` deve ser o endereço privado do PostgreSQL e `PG_ADMIN_ROLE` uma role administrativa autorizada; mantenha credenciais fora de argumentos, Git e logs. Rode migrations com `website_migrator_staging`. Em produção, execute os originais sem transformação. `03` é idempotente por REVOKE/GRANT, mas cada resultado deve ser verificado. Não faça `REVOKE` global de `PUBLIC CONNECT` em outros bancos compartilhados. Não versionar nem guardar as cópias temporárias.
+`PGHOST` deve ser o endereço privado do PostgreSQL e `PG_ADMIN_ROLE` uma role administrativa autorizada; mantenha credenciais fora de argumentos, Git e logs. `MIGRATION_DATABASE_URL` do staging usa `website_migrator_staging`; o serviço Compose aplica `03` com as roles `_staging` derivadas em memória. Em produção, o mesmo serviço usa as roles sem sufixo. `03` reaplica grants/revokes idempotentemente a cada deploy e bloqueia relações, sequences, routines ou tipos novos sem classificação. Não faça `REVOKE` global de `PUBLIC CONNECT` em outros bancos compartilhados. Não versionar nem guardar as cópias temporárias.
 
 Confirme `CONNECT` restrito ao banco previsto, `USAGE` em `public`, `CREATE` somente para migrator, ownership das nove migrations e tabela `_prisma_migrations` exclusiva da role de migration, ACLs de tabela e coluna para web/worker, sequences (o schema atual usa IDs UUID e não depende de sequences) e default privileges efetivos. Em caso de acesso cruzado herdado, pare e obtenha revisão dos responsáveis dos outros bancos antes de qualquer correção.
 
 ### 3. Backup, migration e permissões
 
-Antes de uma migration, o operador autorizado deve confirmar backup operacional restaurável em staging e revisar o diff SQL. Não executar `prisma db push`. A Etapa 08C aplicou nove migrations em banco descartável; a versão atual continua com nove. No diretório da release, com variáveis fornecidas por secret manager e rede privada já conectada, execute explicitamente o serviço one-shot:
+Antes de uma migration, o operador autorizado deve confirmar backup operacional restaurável em staging e revisar o diff SQL. Não executar `prisma migrate dev`, `prisma db push` ou `prisma migrate reset` em produção. A Etapa 08C aplicou nove migrations em banco descartável; a versão atual continua com nove. No deploy padrão do Coolify, o Compose constrói e executa o serviço one-shot automaticamente:
 
 ```bash
-docker compose --profile migrations run --build --rm golden-contadores-migrations
+docker compose up --build -d
 ```
 
-Ele usa o target Docker `migrations`, a role `website_migrator` (ou `_staging`), `MIGRATION_DATABASE_URL` somente durante a tarefa, `postgres-private` e `restart: "no"`. Coolify não deve ser presumido como executor automático de profile ou migration. Inicie esse comando manualmente no checkout da release, ou crie uma tarefa Coolify one-shot equivalente apontando para o mesmo target; confirme o status zero e `prisma migrate status`, depois aplique `03` e confira `04`/`05`. Se uma migration falhar, mantenha a release parada, preserve o backup e examine `_prisma_migrations`; não faça rollback destrutivo nem `migrate resolve` sem análise e autorização do DBA.
+Ele usa o target Docker `migrations`, a role `website_migrator` (ou `_staging`), somente `MIGRATION_DATABASE_URL`, a rede `postgres-private` e `restart: "no"`. A saída zero indica que migration e permissões terminaram; website e worker dependem de `service_completed_successfully`. A aplicação da matriz `03` é parte do comando do migrator e não exige `psql` nem uma ação manual. Se uma migration ou ACL falhar, o Compose não inicia os dependentes novos; preserve o backup e examine `_prisma_migrations`. Não há rollback automático garantido pelo Compose/Coolify: containers da versão anterior podem continuar ou ter sido substituídos conforme o estágio da atualização. Não reverta schema, não use `migrate resolve` sem análise e autorização do DBA e não faça downgrade automático.
 
 ### 4. Cloudflare, Traefik, domínio e Turnstile
 
@@ -412,22 +411,22 @@ Para Google, o responsável autorizado deve confirmar as credenciais OAuth exist
 
 ### 6. Configuração Coolify e inicialização segura
 
-Confirme que a aplicação Coolify usa o Compose deste repositório e que o proxy alcança `golden-contadores-site:3000` pela rede Docker interna. Configure o website com target `runner`, porta `3000`, domínio do ambiente, healthcheck `/` (30 s/5 s/20 s, três tentativas), `SITE_URL` no build e runtime, `DATABASE_URL` e somente variáveis de contato do website. Configure o worker com target `worker`, sem porta publicada, rede PostgreSQL privada, healthcheck do processo, `init: true`, shutdown grace de 45 s e suas variáveis de e-mail/Google. Configure o serviço de migrations com target `migrations`, sem porta, uma execução e somente `MIGRATION_DATABASE_URL`. Website também usa rede default; worker e migration não recebem rede pública.
+Confirme que a aplicação Coolify usa somente o Compose deste repositório, com contexto na raiz do checkout e o fluxo normal de deploy Compose (sem `--profile`, `--no-deps` ou comando de start customizado que omita serviços). O fluxo padrão do Coolify executa `docker compose up -d` ou `docker compose up --build -d`; por isso todos os serviços sem profile entram no build/start. Configure o proxy para alcançar `golden-contadores-site:3000` pela rede Docker interna. O website usa target `runner`, porta `3000`, domínio do ambiente, healthcheck `/` (30 s/5 s/20 s, três tentativas), `SITE_URL` no build e runtime, `DATABASE_URL` e somente variáveis de contato. O worker usa target `worker`, sem porta publicada, rede PostgreSQL privada, healthcheck do processo, `init: true`, shutdown grace de 45 s e suas variáveis de e-mail/Google. O migrator usa target `migrations`, sem porta e somente `MIGRATION_DATABASE_URL`; não configure uma tarefa Coolify separada. Website também usa a rede default; worker e migration não recebem rede pública.
 
 Limites declarados hoje: worker `384 MiB` e `0.50` CPU; website sem limite de memória/CPU no Compose; migrations sem limite declarado. A VPS de 2 vCPU/8 GB é compartilhada com o sistema fiscal. As médias da Etapa 08C (site 71,51 MiB repouso, 136,30 MiB pico HTTP; worker 50,32 MiB repouso) não cobrem pico simultâneo de notificações e sync; não reduza limites com base nelas. Para uma web, worker e migration simultâneos, o limite PostgreSQL calculado é 12 conexões do projeto, sem administração.
 
-Mantenha configuração inicial segura: `CONTACT_FORM_ENABLED=false`, `EMAIL_NOTIFICATIONS_ENABLED=false` e `GOOGLE_REVIEWS_SYNC_ENABLED=false`. `.env.example` tem exatamente 20 variáveis padrão; as credenciais Google/Brevo/Resend pertencem somente ao worker, `MIGRATION_DATABASE_URL` somente à tarefa one-shot, e o website recebe `DATABASE_URL` e os próprios controles. `CONTACT_IDEMPOTENCY_PREVIOUS_SECRET` é exceção temporária de rotação, fora da configuração padrão. A aprovação institucional da política é uma responsabilidade operacional antes de habilitar o formulário; não há variável ou constante de confirmação no código.
+Mantenha configuração inicial segura: `CONTACT_FORM_ENABLED=false`, `EMAIL_NOTIFICATIONS_ENABLED=false` e `GOOGLE_REVIEWS_SYNC_ENABLED=false`. `.env.example` não mudou; credenciais Google/Brevo/Resend pertencem somente ao worker, `MIGRATION_DATABASE_URL` somente ao serviço one-shot e o website recebe `DATABASE_URL` e seus próprios controles. `CONTACT_IDEMPOTENCY_PREVIOUS_SECRET` é exceção temporária de rotação, fora da configuração padrão. A aprovação institucional da política é uma responsabilidade operacional antes de habilitar o formulário; não há variável ou constante de confirmação no código.
 
-O website tem healthcheck HTTP sem conexão PostgreSQL e a home deve responder mesmo sem banco. O worker não tem porta HTTP pública e mantém `LISTEN` em conexão PostgreSQL de sessão separada. Após migration/ACLs, o deploy padrão do Compose inicia website e worker; migrations continuam com profile explícito:
+O website tem healthcheck HTTP sem conexão PostgreSQL e a home deve responder mesmo sem banco. O worker não tem porta HTTP pública e mantém `LISTEN` em conexão PostgreSQL de sessão separada. O deploy padrão constrói e executa migrator, website e worker a partir do mesmo commit. A primeira inicialização dos dependentes espera migration e permissões:
 
 ```bash
 docker compose up -d --build
 docker compose ps
+docker compose logs --tail=100 golden-contadores-migrations
 docker compose logs --tail=100 golden-contadores-worker
-docker compose --profile migrations run --build --rm golden-contadores-migrations
 ```
 
-No Coolify, selecione o Compose de produção deste repositório; website e worker iniciam no fluxo normal, sem criar recurso separado para o worker. O serviço de migrations só é iniciado no comando explícito com profile. Confirme a saúde dos dois serviços após o deploy. Em falha, mantenha flags de funcionalidades desligadas, recolha logs sanitizados e não encaminhe tráfego público.
+No Coolify, selecione o Compose de produção deste repositório; não crie recursos separados para worker ou migrations. Confirme a saúde dos dois serviços após o deploy. Em falha, mantenha flags de funcionalidades desligadas, recolha logs sanitizados e não encaminhe tráfego público. A dependência bloqueia a nova inicialização dos serviços; ela não garante rollback ou permanência da versão anterior. Em uma validação Compose, o website foi recriado antes das migrations e um worker inalterado permaneceu ativo durante uma migration aditiva. Portanto, containers antigos podem continuar usando o banco enquanto o schema muda. As migrations atuais não removem tabelas ou colunas nem apagam dados, mas a imagem/versão que está ativa na VPS não foi inspecionada. Mantenha migrations futuras compatíveis com a versão anterior: expanda primeiro e faça remoções/renomes em deploys posteriores, depois de retirar consumidores antigos. O enum `GOOGLE_REVIEWS_SYNC` também não deve ser emitido até todos os workers ativos entenderem o novo tipo.
 
 ### 7. SEO, smoke tests e ativação
 

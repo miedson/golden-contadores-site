@@ -1,5 +1,7 @@
--- Execute conectado ao banco golden_website como website_migrator, após
--- prisma migrate deploy concluir. website_migrator é owner dos objetos criados.
+-- Applied by the migrations service after every successful prisma migrate deploy.
+-- website_migrator owns these objects and can manage their ACLs without superuser.
+-- New public objects require explicit ACLs here and an entry in the fail-closed
+-- coverage lists at the bottom of this file.
 
 REVOKE ALL ON TABLE public.contact_requests
   FROM PUBLIC, website_web, website_worker;
@@ -156,3 +158,80 @@ GRANT USAGE ON TYPE public.job_type, public.job_status TO website_worker;
 GRANT USAGE ON TYPE public.email_provider, public.email_delivery_status,
   public.email_attempt_status, public.email_quota_reservation_status,
   public.email_circuit_state TO website_worker;
+
+REVOKE ALL ON FUNCTION public.enforce_job_transition()
+  FROM PUBLIC, website_web, website_worker;
+REVOKE ALL ON FUNCTION public.enforce_runtime_job_type()
+  FROM PUBLIC, website_web, website_worker;
+
+-- Fail closed when a migration introduces a public relation, sequence, or
+-- routine without a reviewed entry in this permission matrix.
+DO $$
+DECLARE
+  unclassified_relations text;
+  unclassified_routines text;
+  unclassified_types text;
+BEGIN
+  SELECT string_agg(format('%I (relkind %s)', cls.relname, cls.relkind), ', ')
+    INTO unclassified_relations
+  FROM pg_class AS cls
+  JOIN pg_namespace AS ns ON ns.oid = cls.relnamespace
+  WHERE ns.nspname = 'public'
+    AND cls.relkind IN ('r', 'p', 'S', 'v', 'm', 'f')
+    AND cls.relname <> ALL (ARRAY[
+      '_prisma_migrations',
+      'contact_requests',
+      'jobs',
+      'contact_request_submissions',
+      'contact_rate_limit_buckets',
+      'email_deliveries',
+      'email_delivery_attempts',
+      'email_quota_reservations',
+      'email_provider_state',
+      'google_reviews_snapshots',
+      'google_reviews_schedules'
+    ]::text[]);
+
+  IF unclassified_relations IS NOT NULL THEN
+    RAISE EXCEPTION 'Unclassified public relations need explicit runtime ACLs: %', unclassified_relations;
+  END IF;
+
+  SELECT string_agg(format('%I(%s)', proc.proname, pg_get_function_identity_arguments(proc.oid)), ', ')
+    INTO unclassified_routines
+  FROM pg_proc AS proc
+  JOIN pg_namespace AS ns ON ns.oid = proc.pronamespace
+  WHERE ns.nspname = 'public'
+    AND proc.prokind IN ('f', 'p')
+    AND NOT (
+      (proc.proname = 'enforce_job_transition' AND pg_get_function_identity_arguments(proc.oid) = '')
+      OR (proc.proname = 'enforce_runtime_job_type' AND pg_get_function_identity_arguments(proc.oid) = '')
+    );
+
+  IF unclassified_routines IS NOT NULL THEN
+    RAISE EXCEPTION 'Unclassified public routines need explicit runtime ACLs: %', unclassified_routines;
+  END IF;
+
+  SELECT string_agg(format('%I (type %s)', typ.typname, typ.typtype), ', ')
+    INTO unclassified_types
+  FROM pg_type AS typ
+  JOIN pg_namespace AS ns ON ns.oid = typ.typnamespace
+  WHERE ns.nspname = 'public'
+    AND typ.typtype IN ('e', 'd', 'r')
+    AND typ.typname <> ALL (ARRAY[
+      'contact_request_source',
+      'contact_request_status',
+      'job_type',
+      'job_status',
+      'contact_submission_status',
+      'email_provider',
+      'email_delivery_status',
+      'email_attempt_status',
+      'email_quota_reservation_status',
+      'email_circuit_state'
+    ]::text[]);
+
+  IF unclassified_types IS NOT NULL THEN
+    RAISE EXCEPTION 'Unclassified public types need explicit runtime ACLs: %', unclassified_types;
+  END IF;
+END;
+$$;

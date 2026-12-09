@@ -87,13 +87,12 @@ Google usa frequência diária, limite de 24 avaliações e o nome institucional
 
 ## Permissões PostgreSQL
 
-Os scripts SQL são deliberadamente separados das migrations:
+As operações SQL ficam separadas conforme a identidade necessária:
 
 1. Revise `scripts/sql/01-production-permissions-before.sql` como administrador.
-2. Execute `scripts/sql/02-production-permissions-structure.sql` no banco `golden_website` com as identidades administrativas autorizadas. Ele ajusta somente roles do site, banco e schema `public` desse banco; não redefine senhas.
-3. Execute a migration pela role `website_migrator`.
-4. Execute `scripts/sql/03-production-permissions-after-migrations.sql` conectado como `website_migrator`.
-5. Revise `scripts/sql/04-production-permissions-after-check.sql` e `scripts/sql/05-production-isolation-audit.sql` como administrador.
+2. No provisionamento inicial, execute `scripts/sql/02-production-permissions-structure.sql` com uma identidade PostgreSQL administrativa autorizada. Ele ajusta somente as roles do site, o banco e o schema `public`; não redefine senhas nem concede permissões administrativas aos containers.
+3. Em cada deploy, `golden-contadores-migrations` executa `prisma migrate deploy` como `website_migrator` e depois aplica `scripts/sql/03-production-permissions-after-migrations.sql` como owner dos objetos.
+4. Revise `scripts/sql/04-production-permissions-after-check.sql` e `scripts/sql/05-production-isolation-audit.sql` como administrador após o provisionamento inicial e quando a matriz mudar. São consultas de auditoria, não etapas recorrentes de escrita.
 
 `website_web` insere as colunas necessárias em contato e tarefa e lê as colunas mínimas para reservar e confirmar a chave idempotente e os buckets de rate limit. Para reviews, recebe somente `SELECT` das cinco colunas públicas de `google_reviews_snapshots`; não vê nem altera `google_reviews_schedules`, jobs, credenciais, cotas ou metadados do ciclo. O trigger impede que a role web crie `GOOGLE_REVIEWS_SYNC`. `website_worker` lê somente as colunas necessárias de `contact_requests` para montar a notificação, processa jobs e recebe `SELECT/INSERT/UPDATE/DELETE` no snapshot e `SELECT/INSERT/UPDATE` no agendamento; o trigger impede inserir jobs de notificação. Não altera nem exclui contatos, não administra a proteção contra abuso, não exclui tarefas, não acessa `_prisma_migrations` e não administra schema/roles. `website_migrator` é owner dos objetos da migration, sem `SUPERUSER`, `CREATEDB`, `CREATEROLE` ou `BYPASSRLS`.
 
@@ -101,29 +100,34 @@ PostgreSQL não tem privilégio `DENY`: confira privilégios herdados de `PUBLIC
 
 ## Coolify e implantação
 
-Use o PostgreSQL existente em rede privada; não crie outro banco ou role. Defina `POSTGRES_PRIVATE_NETWORK` como a rede Docker privada compartilhada com esse PostgreSQL. No Coolify, selecione apenas o `docker-compose.yaml` de produção. Para iniciar o PostgreSQL descartável local, use explicitamente os dois arquivos com `docker compose -f docker-compose.yaml -f docker-compose.development.yaml --profile development ...`; esse overlay não deve ser carregado no Coolify.
+Use o PostgreSQL existente em rede privada; não crie outro banco ou role em produção. Defina `POSTGRES_PRIVATE_NETWORK` como a rede Docker privada compartilhada com esse PostgreSQL. No Coolify, selecione apenas o `docker-compose.yaml` de produção e mantenha o fluxo Compose padrão para iniciar todos os serviços sem profile. Para iniciar o PostgreSQL descartável local, use explicitamente os dois arquivos com `docker compose -f docker-compose.yaml -f docker-compose.development.yaml --profile development ...`; esse overlay não deve ser carregado no Coolify.
 
 Serviços e targets:
 
 - `golden-contadores-site`: `Dockerfile` target `runner`, recebe `SITE_URL`, `DATABASE_URL` e os controles/segredos de contato;
-- `golden-contadores-migrations`: target `migrations`, serviço one-shot no profile explícito `migrations`, com apenas `MIGRATION_DATABASE_URL`;
-- `golden-contadores-worker`: target `worker`, inicia no Compose padrão e recebe `WORKER_DATABASE_URL`, flags e credenciais Brevo/Resend/Google;
+- `golden-contadores-migrations`: target `migrations`, serviço one-shot sem profile, com apenas `MIGRATION_DATABASE_URL`;
+- `golden-contadores-worker`: target `worker`, inicia após a conclusão bem-sucedida das migrations e recebe `WORKER_DATABASE_URL`, flags e credenciais Brevo/Resend/Google;
 - PostgreSQL existente: não recriar banco, roles, senhas ou volumes.
 
 Sequência de deploy:
 
 1. No Coolify, pare o sincronizador antigo antes de atualizar a definição Compose; confirme que nenhuma réplica antiga continua ativa. Preserve `google_reviews_data` e o snapshot antigo durante a janela de rollback. O novo deploy não importa esse arquivo.
-2. Revise as migrations aditivas e os resultados administrativos anteriores.
-3. Execute explicitamente o serviço one-shot de migrations: `docker compose --profile migrations run --build --rm golden-contadores-migrations`. O profile mantém migrations fora do `docker compose up` padrão.
-4. Aplique `scripts/sql/03-production-permissions-after-migrations.sql` como `website_migrator` e confira `04`/`05` como administrador autorizado.
-5. Configure `SITE_URL` nos argumentos de build e runtime do site. Configure `DATABASE_URL` somente no site, `MIGRATION_DATABASE_URL` somente no one-shot e `WORKER_DATABASE_URL` somente no worker. Configure secrets de providers e Google apenas no worker; as flags de envio e sync podem permanecer falsas sem impedir o processo de iniciar.
-6. Use o deploy padrão do Compose no Coolify para iniciar automaticamente website e worker; não crie um recurso separado para o worker. Confirme healthchecks, serviço único de worker, permissões e leituras do endpoint sem cache; a home permanece pré-renderizada e sem dependência do banco.
-7. Quando a ativação operacional estiver autorizada, habilite `GOOGLE_REVIEWS_SYNC_ENABLED=true` no worker. A política diária é interna. Sem cache válido, ocorre uma sincronização inicial; depois o schedule persistido executa a cada 24 horas. Não faça a primeira sincronização por visitante nem importe JSON automaticamente.
-8. Confira containers e healthcheck com `docker compose ps` e `docker compose logs --tail=100 golden-contadores-worker`. O worker não publica portas.
+2. Revise o diff SQL das migrations. Elas são aplicadas antes da substituição dos dependentes e podem coexistir por alguns instantes com containers anteriores.
+3. Confirme que `DATABASE_URL` chega somente ao website, `MIGRATION_DATABASE_URL` somente ao migrator e `WORKER_DATABASE_URL` somente ao worker. Configure secrets de providers e Google apenas no worker; as flags de envio e sync podem permanecer falsas sem impedir o processo de iniciar.
+4. Faça o deploy padrão do Compose no Coolify. `golden-contadores-migrations` está no conjunto padrão; `depends_on: condition: service_completed_successfully` impede a inicialização dos novos website e worker até `migrate deploy` e a matriz de permissões terminarem com código zero. Em cada novo `docker compose up`, o serviço one-shot concluído é executado novamente; sem alterações de schema, Prisma informa que não há migrations pendentes e as permissões são reaplicadas.
+5. Confirme os logs de `golden-contadores-migrations`, healthchecks, serviço único de worker, permissões e leituras do endpoint sem cache. A home permanece pré-renderizada e sem dependência do banco.
+6. Quando a ativação operacional estiver autorizada, habilite `GOOGLE_REVIEWS_SYNC_ENABLED=true` no worker. A política diária é interna. Sem cache válido, ocorre uma sincronização inicial; depois o schedule persistido executa a cada 24 horas. Não faça a primeira sincronização por visitante nem importe JSON automaticamente.
+7. Confira containers e healthcheck com `docker compose ps` e `docker compose logs --tail=100 golden-contadores-worker`. O worker não publica portas.
+
+Para aplicar migrations em staging, use `MIGRATION_DATABASE_URL` com `website_migrator_staging` e `golden_website_staging`; o entrypoint deriva as roles `_staging` para o SQL de permissões sem gravar uma cópia nem adicionar variável de ambiente. Em desenvolvimento local, os bancos permitidos continuam com as roles locais existentes.
 
 O worker também recebe `EMAIL_*`, `BREVO_API_KEY` e `RESEND_API_KEY`; essas variáveis não pertencem ao site ou migrations. Os limites, a chave de ativação pública sem segredo e a preparação de DNS estão em [email-delivery.md](email-delivery.md).
 
-Configure cada URL somente no serviço correspondente; não compartilhe URL ou senha entre web, worker e migrations. Não coloque URLs de conexão em argumentos de build, `NEXT_PUBLIC_*`, imagens ou logs. Coolify não é alterado por esta etapa.
+Configure cada URL somente no serviço correspondente; não compartilhe URL ou senha entre web, worker e migrations. Não coloque URLs de conexão em argumentos de build, `NEXT_PUBLIC_*`, imagens ou logs. A imagem do migrator usa o mesmo contexto e Dockerfile dos outros targets, mas executa somente o Prisma CLI e SQL de permissões. O fluxo Compose padrão do Coolify inclui esse serviço; não use comando customizado que o omita, remova `depends_on` ou inicie os serviços com `--no-deps`.
+
+Compatibilidade consultada em 09/12/2026: o código upstream do Coolify no commit [`0cdea003`](https://github.com/coollabsio/coolify/blob/0cdea003be0c681baa38021f3e5087125c0ef9d9/app/Jobs/ApplicationDeploymentJob.php) usa `docker compose up --build -d` no caminho de Compose a partir do repositório; outros caminhos padrão usam `docker compose up -d`. O modo rolling-update inicia a definição nova, aguarda healthcheck e só então chama a parada da versão anterior. O serviço de migration sem profile participa de ambos os comandos. A versão e as opções da instância Coolify da Golden não foram inspecionadas; deixe o start command padrão e confirme que o runtime Compose suporta `condition: service_completed_successfully` antes do deploy.
+
+Uma falha de migration ou ACL termina o migrator com código diferente de zero e bloqueia a inicialização dos containers dependentes novos. Compose/Coolify não fornece rollback de schema nem garante que a versão anterior será preservada. Na validação, o Compose recriou o website antes de iniciar o migrator, enquanto um worker sem alteração de imagem permaneceu ativo durante uma migration aditiva. Os containers antigos podem, portanto, continuar acessando o banco enquanto o schema muda; a versão efetiva da imagem já implantada na VPS não foi inspecionada. As migrations atuais não removem tabelas ou colunas nem apagam dados. Mantenha migrations futuras compatíveis com versões anteriores (expandir primeiro, remover depois) e não faça alterações destrutivas automaticamente. Avalie cada mudança de coluna, constraint e enum com a versão anterior em mente. O enum `GOOGLE_REVIEWS_SYNC` também não deve ser emitido enquanto houver worker antigo sem suporte.
 
 Para rollback, desabilite a rotina Google e pare todas as instâncias do worker novo antes de voltar à imagem anterior. Se a versão anterior for reativada, use somente o sincronizador de arquivo antigo; nunca deixe os dois ativos ao mesmo tempo. Não copie automaticamente o snapshot PostgreSQL para JSON. Preserve o volume Docker antigo, as novas tabelas, o banco e as tarefas; não use reset, `db push`, `down --volumes` ou exclusão de schema. A migration é aditiva e a home antiga continuará usando seu estado vazio se não houver arquivo válido.
 
