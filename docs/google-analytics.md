@@ -8,6 +8,10 @@ Configure somente `GOOGLE_ANALYTICS_MEASUREMENT_ID`, no formato `G-XXXXXXXXXX`. 
 
 O script externo e a fila `dataLayer` só são criados depois de consentimento afirmativo para análise. A integração não cria `preconnect` ou `prefetch` para serviços Google. `next/script` usa `afterInteractive`, e a configuração declara `send_page_view: false`; `page_view` é emitido manualmente uma vez por mudança de rota. A navegação atual por hash (`#solucoes`, `#contato` etc.) não altera o pathname e não gera outra visualização.
 
+A função de inicialização segue o formato oficial `function gtag(){ dataLayer.push(arguments); }`: cada chamada é enfileirada como objeto `Arguments`, sem convertê-la para um array de parâmetros. Os testes de lógica verificam esse formato; somente uma validação de navegador com o `gtag.js` real comprova que o destino processou a fila.
+
+Na aba Network, examine URL e corpo de cada requisição `/g/collect` em conjunto. `page_view` e um clique podem aparecer em requisições separadas. Uma resposta 204 criada pelo interceptador confirma a geração do hit no navegador, não o recebimento pelo Google.
+
 ## Consentimento e armazenamento
 
 O modo implementado é **Consent Mode Basic**. Antes da escolha, não há Google tag, requisição ao Google, evento guardado para envio futuro, ping sem cookies ou outro sinal de medição. No primeiro carregamento da tag após autorização, a fila recebe os quatro estados como `denied` e, em seguida, a autorização de análise; os estados de publicidade continuam negados. O consentimento não é transmitido antes da escolha.
@@ -73,7 +77,7 @@ Faça estas configurações na propriedade antes de liberar o ID no Coolify:
 2. Configure `GOOGLE_ANALYTICS_MEASUREMENT_ID=G-XXXXXXXXXX` somente no runtime do serviço website. Não configure em build args, migrations ou worker. O Compose passa o valor ao container web sem incorporá-lo à imagem; reinicie/reimplante o serviço para aplicar uma mudança de ambiente, sem reconstruir a imagem por causa do ID.
 3. Valide `GET /api/analytics/config` nos domínios apex e `www` oficiais: deve retornar `enabled: true` com o ID válido e `Cache-Control: no-store`. Em localhost, staging, preview, hostname alternativo ou ID inválido deve retornar `enabled: false`.
 4. Sem decisão, confirme no painel Network que não há solicitação para `googletagmanager.com`, `google-analytics.com`, `analytics.google.com` ou domínios de anúncios. Recuse, recarregue e confirme que continua sem chamadas. Autorize análise somente em uma sessão controlada e verifique a `gtag.js`, o `page_view` manual e um evento de interação.
-5. Use **Google Tag Assistant** para inspecionar o carregamento e os parâmetros; confirme no **DebugView** os eventos de uma sessão de depuração e no relatório **Tempo real** a chegada de uma visita de produção autorizada. Testes automatizados devem interceptar a rede e usar um ID sintético, sem enviar dados à propriedade real.
+5. Use **Google Tag Assistant** para inspecionar o carregamento e os parâmetros; confirme no **DebugView** os eventos de uma sessão de depuração e no relatório **Tempo real** a chegada de uma visita de produção autorizada. Testes automatizados devem interceptar todos os endpoints de coleta antes do envio (incluindo `google-analytics.com` e `google.com`) e usar um ID sintético, sem enviar dados à propriedade real; mocks da tag verificam somente a lógica local.
 6. Revogue pelo rodapé. Confirme `ga-disable-G-...`, remoção de `_ga` e `_ga_*`, ausência de novos eventos e permanência funcional do site. Não interprete isso como exclusão remota de dados já enviados.
 
 Para desativar, remova o valor no ambiente Coolify (ou deixe vazio) e aplique a atualização do runtime. ID ausente ou inválido já mantém o Analytics fechado. Prefira também deixar vazio em todos os ambientes locais, de teste e staging.

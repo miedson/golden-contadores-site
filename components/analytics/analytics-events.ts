@@ -188,8 +188,8 @@ function browserWindow(): AnalyticsWindow | null {
 
 function getGtag(runtime: AnalyticsWindow): Gtag {
   runtime.dataLayer ??= [];
-  runtime.gtag ??= (...arguments_: unknown[]) => {
-    runtime.dataLayer?.push(arguments_);
+  runtime.gtag ??= function gtag() {
+    runtime.dataLayer?.push(arguments);
   };
   return runtime.gtag;
 }

@@ -119,15 +119,32 @@ test("tracking is silent before consent and stops after revocation without sendi
     assert.deepEqual(runtime.dataLayer, []);
 
     prepareGoogleAnalytics(measurementId, page);
-    const calls = runtime.dataLayer as unknown[][];
-    assert.deepEqual(calls[0]?.slice(0, 2), ["consent", "default"]);
-    assert.deepEqual(calls[0]?.[2], {
+    const calls = runtime.dataLayer as IArguments[];
+    const command = (entry: IArguments) => Array.from(entry);
+    const queuedCalls = () => calls.map(command);
+    assert.equal(Object.prototype.toString.call(calls[0]), "[object Arguments]");
+    assert.deepEqual(queuedCalls().slice(0, 5).map((call) => call[0]), [
+      "consent",
+      "consent",
+      "js",
+      "set",
+      "config",
+    ]);
+    assert.deepEqual(command(calls[0]!).slice(0, 2), ["consent", "default"]);
+    assert.deepEqual(command(calls[0]!)[2], {
       analytics_storage: "denied",
       ad_storage: "denied",
       ad_user_data: "denied",
       ad_personalization: "denied",
     });
-    assert.deepEqual(calls.find((call) => call[0] === "config")?.[2], {
+    assert.deepEqual(queuedCalls()[1]?.slice(0, 2), ["consent", "update"]);
+    assert.deepEqual(queuedCalls()[1]?.[2], {
+      analytics_storage: "granted",
+      ad_storage: "denied",
+      ad_user_data: "denied",
+      ad_personalization: "denied",
+    });
+    assert.deepEqual(queuedCalls().find((call) => call[0] === "config")?.[2], {
       send_page_view: false,
       allow_google_signals: false,
       allow_ad_personalization_signals: false,
@@ -146,7 +163,7 @@ test("tracking is silent before consent and stops after revocation without sendi
     assert.equal((runtime as Record<string, unknown>)[`ga-disable-${measurementId}`], true);
     assert.equal(trackAnalyticsEvent("whatsapp_click", whatsapp), false);
     assert.equal(
-      (runtime.dataLayer as unknown[][]).some((call) => call[0] === "event"),
+      queuedCalls().some((call) => call[0] === "event"),
       false,
     );
     assert.ok(cookieWrites.some((value) => value.startsWith("_ga=; Max-Age=0")));
@@ -156,7 +173,7 @@ test("tracking is silent before consent and stops after revocation without sendi
     assert.equal((runtime as Record<string, unknown>)[`ga-disable-${measurementId}`], false);
     assert.equal(trackAnalyticsEvent("whatsapp_click", whatsapp), true);
     assert.equal(
-      (runtime.dataLayer as unknown[][]).filter((call) => call[0] === "config").length,
+      queuedCalls().filter((call) => call[0] === "config").length,
       1,
     );
   } finally {

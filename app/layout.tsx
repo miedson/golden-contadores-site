@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import { getSiteConfiguration } from "@/src/config/site";
 import { AnalyticsProvider } from "@/components/analytics/AnalyticsProvider";
 
@@ -69,6 +70,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="pt-BR">
       <body>
+        {/* Mantém a validação do Zod sem compilação dinâmica sob o CSP estrito. */}
+        <Script id="golden-zod-csp" strategy="beforeInteractive">
+          {"globalThis.__zod_globalConfig = Object.assign(globalThis.__zod_globalConfig || {}, { jitless: true });"}
+        </Script>
         <AnalyticsProvider>
           <a className="skip-link" href="#conteudo-principal">
             Pular para o conteúdo principal
