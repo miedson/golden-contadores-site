@@ -4,15 +4,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  let requestOrigin = "";
-  try {
-    requestOrigin = new URL(request.url).origin;
-  } catch {
-    // Malformed request URLs receive the disabled configuration.
-  }
-
   return Response.json(
-    getPublicAnalyticsConfiguration(requestOrigin),
+    getPublicAnalyticsConfiguration(request),
     {
       headers: {
         "Cache-Control": "no-store, max-age=0",
