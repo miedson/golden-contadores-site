@@ -47,7 +47,6 @@ services:
       - postgres-private
 
   golden-contadores-worker:
-    profiles: ["worker"]
     build:
       context: .
       dockerfile: Dockerfile

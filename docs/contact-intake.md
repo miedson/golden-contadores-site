@@ -2,9 +2,9 @@
 
 ## Estado de ativação
 
-O modal do site envia solicitações a `POST /api/contact`. A captação pública continua bloqueada por `CONTACT_FORM_ENABLED=false` e pela constante de código `CONTACT_PRIVACY_NOTICE_APPROVED=false`. Ela não é uma variável de ambiente. O envio de e-mail fica desativado por padrão com `EMAIL_NOTIFICATIONS_ENABLED=false` no worker; isso não controla a captação. Quando a submissão é autorizada e aceita, contato e notificação pendente são persistidos juntos; o worker processa a notificação quando o envio estiver habilitado.
+O modal do site envia solicitações a `POST /api/contact`. A captação fica desativada por padrão com `CONTACT_FORM_ENABLED=false`; esta é a única ativação manual no código. Com a flag `true`, as configurações técnicas obrigatórias também precisam ser válidas. A revisão e aprovação institucional da política de privacidade são uma responsabilidade operacional anterior à ativação pública; o código não registra nem presume essa aprovação. `EMAIL_NOTIFICATIONS_ENABLED` controla somente os envios no worker. Quando uma submissão é aceita, contato e notificação pendente são persistidos juntos, mesmo que o envio esteja desligado ou o worker esteja temporariamente indisponível.
 
-`GET /api/contact/config` informa se o formulário está disponível e, quando as condições técnicas e de privacidade forem atendidas, devolve a site key pública do Turnstile. Não consulta PostgreSQL nem recebe credenciais dos provedores de e-mail. Se a ativação, configuração técnica, handler ou aprovação de privacidade estiverem indisponíveis, o modal oferece o WhatsApp e o site continua disponível. O endpoint de submissão não grava contatos quando bloqueado.
+`GET /api/contact/config` informa se o formulário está disponível e devolve a site key pública do Turnstile somente quando a flag manual e as configurações técnicas estiverem válidas. Não consulta PostgreSQL nem recebe credenciais dos provedores de e-mail. Se a flag estiver desligada ou a configuração técnica inválida, o modal oferece o WhatsApp e o site continua disponível. O endpoint de submissão não grava contatos quando indisponível.
 
 ## Contrato
 
@@ -44,7 +44,7 @@ Todas as respostas são `no-store`, não retornam dados pessoais nem identificad
 
 ## Fluxo e garantias
 
-1. O servidor verifica ativação, configuração técnica do website, implementação do handler e aprovação de privacidade. Com uma dessas condições falsa, não faz chamada ao Turnstile nem ao PostgreSQL.
+1. O servidor verifica `CONTACT_FORM_ENABLED` e a configuração técnica do website. Se a flag estiver desligada ou houver configuração inválida, não faz chamada ao Turnstile nem ao PostgreSQL.
 2. Valida `Origin` e metadados de fetch. Aplica primeiro o limite persistente global de 600 tentativas por janela de dez minutos, antes de derivar a identidade de rede, ler o corpo ou chamar Siteverify.
 3. Deriva o endereço somente de `CF-Connecting-IP`, valida o IP e aplica até 20 tentativas por identidade de rede. Sem um endereço confiável, responde `503`.
 4. Faz leitura limitada do stream, com teto de 16 KiB e prazo total de dez segundos, valida JSON e rejeita propriedades extras. `Content-Length` é apenas uma verificação antecipada; o stream é contado mesmo quando o header não existe.
@@ -99,7 +99,7 @@ Enquanto essa topologia não estiver confirmada, a proteção de origem de rede 
 
 Os buckets persistentes exigem consultas ao PostgreSQL para cada tentativa e, por si só, não protegem o pool de conexões contra um flood distribuído. A regra de rate limit na borda e o bloqueio de acesso direto à origem precisam ser verificados em 08D; os limites do handler reduzem parsing, chamadas ao Turnstile e novas gravações, mas não substituem esse controle operacional.
 
-O formulário coleta nome e WhatsApp obrigatórios, além de e-mail e mensagem opcionais, para que a Golden responda à solicitação. Também guarda assunto, serviço e origem. Turnstile recebe dados técnicos necessários para validar o desafio. A operação de abuso usa pseudônimos HMAC de IP e fingerprints HMAC dos dados normalizados. Não foram definidos prazo de retenção de contatos/jobs, base legal, canal de direitos dos titulares nem política pública aprovada. A análise e aprovação desses pontos continuam pendentes; nenhuma captação pública deve ser ativada antes disso. Não foi adicionado checkbox de consentimento.
+O formulário coleta nome e WhatsApp obrigatórios, além de e-mail e mensagem opcionais, para que a Golden responda à solicitação. Também guarda assunto, serviço e origem. Turnstile recebe dados técnicos necessários para validar o desafio. A operação de abuso usa pseudônimos HMAC de IP e fingerprints HMAC dos dados normalizados. Não foram definidos prazo de retenção de contatos/jobs, base legal, canal de direitos dos titulares nem política pública aprovada. A pessoa responsável deve revisar e aprovar operacionalmente essas informações antes de habilitar a captação; esta documentação não declara que a aprovação ocorreu. Não foi adicionado checkbox de consentimento.
 
 ## Configuração e implantação
 
@@ -108,7 +108,7 @@ Configure somente no runtime do serviço web no Coolify:
 | Variável | Uso |
 | --- | --- |
 | `SITE_URL` | Origem canônica HTTPS; a lista `Origin` permitida é derivada desse valor. Em produção use `https://goldencontadores.com.br`; staging usa sua própria origem. |
-| `CONTACT_FORM_ENABLED` | `false` ou ausente por padrão; ativação solicitada pelo responsável |
+| `CONTACT_FORM_ENABLED` | `false` ou ausente por padrão; único controle manual de captação, sujeito à revisão operacional da política antes de ativar |
 | `CONTACT_TURNSTILE_SITE_KEY` | Pública; entregue ao navegador somente por `/api/contact/config` |
 | `CONTACT_TURNSTILE_SECRET_KEY` | Secret key usada somente pelo Siteverify no web |
 | `CONTACT_RATE_LIMIT_SECRET` | HMAC para buckets de rede; 32 bytes aleatórios ou mais |
@@ -123,14 +123,14 @@ Ordem administrativa recomendada para staging:
 2. confirme a rede Cloudflare → Traefik → web e bloqueie acesso direto à origem;
 3. crie em staging `golden_website_staging` e roles independentes `website_migrator_staging`, `website_web_staging` e `website_worker_staging`; aplique a migration com `website_migrator_staging`; nunca use `prisma db push`;
 4. os scripts `03`–`05` usam nomes literais de produção. Para staging, transforme em memória database/roles para os nomes `_staging`, revise a saída e então execute `03` como `website_migrator_staging` e `04`/`05` como administrador; não crie cópias versionadas nem aplique permissões de produção ao banco de staging;
-5. implante a aplicação mantendo `CONTACT_FORM_ENABLED=false`; valide o CSP e a rota de configuração sem aceitar captação;
-6. mantenha as flags falsas; a Etapa 06 implementa o handler, mas a captação só pode ser ativada após teste controlado do canal e aprovação explícita da política, finalidades, base legal, retenção, transparência e atendimento a titulares.
+5. implante a aplicação mantendo `CONTACT_FORM_ENABLED=false`; valide o CSP e confirme que a rota de configuração informa indisponibilidade sem aceitar captação;
+6. mantenha a flag falsa até a pessoa responsável revisar e aprovar operacionalmente a política publicada, finalidades, base legal, retenção, transparência e atendimento a titulares. O código não implementa uma confirmação de aprovação separada.
 
 Repita a configuração com banco, widget e segredos próprios para produção. Não altere a conta Cloudflare ou o ambiente Coolify como parte desta implementação.
 
 ## Falhas e diagnósticos
 
-PostgreSQL, Turnstile ou configuração ausente resultam em `503` sem quebrar a página institucional. O worker desligado não afeta a renderização do site; enquanto não há handler, a própria flag de capacidade mantém a coleta fechada. Mensagens e campos pessoais nunca entram nos logs. Os logs do endpoint contêm evento estável, request ID, status HTTP e duração.
+Configuração técnica ausente ou inválida resulta em `503` sem quebrar a página institucional. A indisponibilidade do worker não desativa a captação: as submissões aceitas ficam persistidas no outbox para recuperação e processamento posterior. Mensagens e campos pessoais nunca entram nos logs. Os logs do endpoint contêm evento estável, request ID, status HTTP e duração.
 
 Consulta oficial refeita em 8 de dezembro de 2026 às 23:24 UTC: a lista de releases identifica `v24.23.0` (30 de novembro, `security: false`) como o release estável mais recente da linha 24. O advisory oficial inclui 24.x entre as linhas afetadas por vulnerabilidade HIGH e prevê releases em 9 de dezembro ou logo depois. O patch corrigido não estava disponível na consulta; reconsulte antes da publicação e atualize todas as targets Node 24 quando o release corrigido for publicado. Trate a vulnerabilidade como aplicável até então.
 

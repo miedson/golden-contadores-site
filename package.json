@@ -25,6 +25,7 @@
     "test:jobs:unit": "node --conditions=react-server --import tsx --test src/modules/jobs/job-backoff.test.ts",
     "test:jobs:integration": "node --conditions=react-server --import tsx --test src/modules/jobs/job-persistence.integration.test.ts",
     "test:outbox:integration": "node --conditions=react-server --import tsx --test src/modules/contacts/contact-request-persistence.test.ts",
+    "test:worker:unit": "node --conditions=react-server --import tsx --test src/worker/job-registry.test.ts",
     "test:worker:integration": "node --conditions=react-server --import tsx --test src/worker/worker.integration.test.ts",
     "test:database:permissions": "node --conditions=react-server --import tsx --test src/database/permissions.test.ts",
     "test:email:unit": "node --conditions=react-server --import tsx --test src/config/email-env.test.ts src/modules/email/providers.test.ts src/modules/email/quota-manager.test.ts src/modules/email/contact-notification-template.test.ts",

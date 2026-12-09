@@ -2,7 +2,6 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { readContactEnvironment, isContactIntakeAvailable, type ContactEnvironment } from "../../config/contact-env";
-import { getContactCapabilities } from "./contact-capabilities";
 import { contactRequestInputSchema } from "./contact-request-schema";
 import { fingerprintContactRequest } from "./contact-fingerprint";
 import { contactRateLimitSubjectHash, isAllowedContactOrigin, trustedCloudflareClientAddress } from "./contact-security";
@@ -35,10 +34,6 @@ export type ContactRouteLogger = (event: string, requestId: string, status: numb
 
 export type ContactRouteDependencies = {
   readEnvironment: () => ContactEnvironment;
-  capabilities: () => {
-    notificationHandlerOperational: boolean;
-    privacyApproved: boolean;
-  };
   getAddress: (request: Request) => string | null;
   hashAddress: (address: string, secret: string) => string;
   consumeRateLimit: (scope: ContactRateLimitScope, subjectHash: string, limit: number) => Promise<RateLimitResult>;
@@ -74,11 +69,8 @@ function unavailable(requestId: string) {
   }, requestId);
 }
 
-function publicEnvironment(environment: ContactEnvironment, capabilities: {
-  notificationHandlerOperational: boolean;
-  privacyApproved: boolean;
-}) {
-  if (!isContactIntakeAvailable(environment, capabilities)) return { available: false as const };
+function publicEnvironment(environment: ContactEnvironment) {
+  if (!isContactIntakeAvailable(environment)) return { available: false as const };
   if (environment.configured && environment.requested) {
     return { available: true as const, siteKey: environment.siteKey };
   }
@@ -86,10 +78,9 @@ function publicEnvironment(environment: ContactEnvironment, capabilities: {
 }
 
 export function getPublicContactConfiguration(
-  environment = readContactEnvironment(),
-  capabilities = getContactCapabilities()
+  environment = readContactEnvironment()
 ) {
-  return publicEnvironment(environment, capabilities);
+  return publicEnvironment(environment);
 }
 
 function parseContentType(request: Request) {
@@ -186,8 +177,7 @@ export function createContactPostHandler(
     };
 
     const environment = dependencies.readEnvironment();
-    const capabilities = dependencies.capabilities();
-    const active = isContactIntakeAvailable(environment, capabilities);
+    const active = isContactIntakeAvailable(environment);
     if (!active || !environment.requested || !environment.configured) {
       dependencies.logger("contact.unavailable", requestId, 503, Date.now() - startedAt);
       return unavailable(requestId);
@@ -407,7 +397,6 @@ export function createContactPostHandler(
 export function createDefaultContactPostHandler() {
   const dependencies: ContactRouteDependencies = {
     readEnvironment: () => readContactEnvironment(),
-    capabilities: () => getContactCapabilities(),
     getAddress: (request) => trustedCloudflareClientAddress(request.headers),
     hashAddress: contactRateLimitSubjectHash,
     consumeRateLimit: async (scope, subjectHash, limit) => {

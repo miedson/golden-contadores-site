@@ -17,7 +17,7 @@
 
 `POST /api/contact` adapta o formulário ao módulo de contatos e usa uma reserva persistente antes do Siteverify. O fingerprint HMAC vincula a chave UUID aos dados normalizados; um replay confirmado retorna o recibo mínimo sem revalidar um token Turnstile já usado. `contact_request_submissions` mantém a deduplicação por sete dias e a limpeza apaga até cem registros expirados por execução. A rota não chama provedores de e-mail.
 
-A captação segue bloqueada por `CONTACT_FORM_ENABLED=false` e pela aprovação de privacidade desligada no código. O handler de notificação existe no worker, com envio desativado por padrão. A rota de configuração não consulta PostgreSQL nem recebe credenciais de provedor; o site e seu healthcheck continuam disponíveis se banco, worker ou Turnstile estiverem fora do ar. Com envio desativado, notificações persistidas aguardam no outbox. Contrato, limites, proxy confiável, Turnstile, deploy e pendências de privacidade estão em [contact-intake.md](contact-intake.md).
+A captação fica desativada por padrão com `CONTACT_FORM_ENABLED=false`; essa é sua única ativação manual no código, junto às validações técnicas necessárias. A pessoa responsável deve revisar e aprovar a política operacionalmente antes de ativar publicamente; o código não contém uma confirmação redundante. O handler de notificação existe no worker, mas `EMAIL_NOTIFICATIONS_ENABLED` controla somente os envios. O worker inicia e mantém fila, listener e polling mesmo com e-mail e sincronização Google desligados. A rota de configuração não consulta PostgreSQL nem recebe credenciais de provedor; o site e seu healthcheck continuam disponíveis se banco, worker ou Turnstile estiverem fora do ar. Com envio desativado, notificações persistidas aguardam no outbox. Contrato, limites, proxy confiável, Turnstile, deploy e pendências operacionais de privacidade estão em [contact-intake.md](contact-intake.md).
 
 ## Modelo e estados
 
@@ -77,7 +77,7 @@ O heartbeat em `/tmp/golden-contadores-worker-health.json` registra `running`, `
 
 Somente configurações que variam entre ambientes ou exigem uma decisão operacional ficam fora do código. Os parâmetros de fila ficam centralizados em `src/config/worker-env.ts`: concorrência 3, polling de 30 segundos, lease de 120 segundos, renovação de 30 segundos, cinco tentativas, backoff de 15 segundos a 15 minutos e shutdown de 30 segundos. Testes passam ajustes sintéticos explicitamente a `readWorkerEnvironment`; variáveis de processo antigas são ignoradas.
 
-O worker recebe `WORKER_DATABASE_URL`, `EMAIL_NOTIFICATIONS_ENABLED`, `EMAIL_NOTIFICATION_TO`, `EMAIL_FROM_ADDRESS`, `BREVO_API_KEY`, `RESEND_API_KEY`, `GOOGLE_REVIEWS_SYNC_ENABLED`, `GOOGLE_BUSINESS_LOCATION_NAME`, `GOOGLE_BUSINESS_CLIENT_ID`, `GOOGLE_BUSINESS_CLIENT_SECRET` e `GOOGLE_BUSINESS_REFRESH_TOKEN`. As flags de envio e sync são controles operacionais deliberados e permanecem desligadas por padrão.
+O worker recebe `WORKER_DATABASE_URL`, `EMAIL_NOTIFICATIONS_ENABLED`, `EMAIL_NOTIFICATION_TO`, `EMAIL_FROM_ADDRESS`, `BREVO_API_KEY`, `RESEND_API_KEY`, `GOOGLE_REVIEWS_SYNC_ENABLED`, `GOOGLE_BUSINESS_LOCATION_NAME`, `GOOGLE_BUSINESS_CLIENT_ID`, `GOOGLE_BUSINESS_CLIENT_SECRET` e `GOOGLE_BUSINESS_REFRESH_TOKEN`. `EMAIL_NOTIFICATIONS_ENABLED` controla somente os envios de e-mail; `GOOGLE_REVIEWS_SYNC_ENABLED` controla somente a sincronização. Nenhuma dessas flags inicia ou encerra o processo do worker, e ambas permanecem desligadas por padrão.
 
 Políticas de e-mail ficam centralizadas no código: remetente `Golden Contadores`, Brevo 300/dia, Resend 100/dia e 3.000/mês, margem de 10%, timeout de 10 segundos e circuit breaker com cinco falhas e cooldown de cinco minutos. O Resend mantém a janela conservadora de 32 dias e as reservas persistentes. Testes de quota continuam injetando limites sintéticos diretamente no gerenciador.
 
@@ -105,21 +105,21 @@ Use o PostgreSQL existente em rede privada; não crie outro banco ou role. Defin
 
 Serviços e targets:
 
-  - `golden-contadores-site`: `Dockerfile` target `runner`, recebe `SITE_URL`, `DATABASE_URL` e os controles/segredos de contato;
-- `golden-contadores-migrations`: target `migrations`, serviço one-shot com apenas `MIGRATION_DATABASE_URL`;
-  - `golden-contadores-worker`: target `worker`, perfil Compose `worker`, recebe `WORKER_DATABASE_URL`, flags e credenciais Brevo/Resend/Google;
+- `golden-contadores-site`: `Dockerfile` target `runner`, recebe `SITE_URL`, `DATABASE_URL` e os controles/segredos de contato;
+- `golden-contadores-migrations`: target `migrations`, serviço one-shot no profile explícito `migrations`, com apenas `MIGRATION_DATABASE_URL`;
+- `golden-contadores-worker`: target `worker`, inicia no Compose padrão e recebe `WORKER_DATABASE_URL`, flags e credenciais Brevo/Resend/Google;
 - PostgreSQL existente: não recriar banco, roles, senhas ou volumes.
 
 Sequência de deploy:
 
 1. No Coolify, pare o sincronizador antigo antes de atualizar a definição Compose; confirme que nenhuma réplica antiga continua ativa. Preserve `google_reviews_data` e o snapshot antigo durante a janela de rollback. O novo deploy não importa esse arquivo.
 2. Revise as migrations aditivas e os resultados administrativos anteriores.
-3. Execute o serviço one-shot de migrations: `docker compose --profile migrations run --build --rm golden-contadores-migrations`.
+3. Execute explicitamente o serviço one-shot de migrations: `docker compose --profile migrations run --build --rm golden-contadores-migrations`. O profile mantém migrations fora do `docker compose up` padrão.
 4. Aplique `scripts/sql/03-production-permissions-after-migrations.sql` como `website_migrator` e confira `04`/`05` como administrador autorizado.
-5. Configure `SITE_URL` nos argumentos de build e runtime do site. Configure `DATABASE_URL` somente no site, `MIGRATION_DATABASE_URL` somente no one-shot e `WORKER_DATABASE_URL` somente no worker. Configure secrets de providers e Google apenas no worker; o Compose mantém envio e sync desativados por padrão.
-6. Implante o site e o worker com `GOOGLE_REVIEWS_SYNC_ENABLED=false`. Confirme healthcheck, serviço único de worker, permissões e leituras do endpoint sem cache; a home permanece pré-renderizada e sem dependência do banco.
+5. Configure `SITE_URL` nos argumentos de build e runtime do site. Configure `DATABASE_URL` somente no site, `MIGRATION_DATABASE_URL` somente no one-shot e `WORKER_DATABASE_URL` somente no worker. Configure secrets de providers e Google apenas no worker; as flags de envio e sync podem permanecer falsas sem impedir o processo de iniciar.
+6. Use o deploy padrão do Compose no Coolify para iniciar automaticamente website e worker; não crie um recurso separado para o worker. Confirme healthchecks, serviço único de worker, permissões e leituras do endpoint sem cache; a home permanece pré-renderizada e sem dependência do banco.
 7. Quando a ativação operacional estiver autorizada, habilite `GOOGLE_REVIEWS_SYNC_ENABLED=true` no worker. A política diária é interna. Sem cache válido, ocorre uma sincronização inicial; depois o schedule persistido executa a cada 24 horas. Não faça a primeira sincronização por visitante nem importe JSON automaticamente.
-8. Confira containers e healthcheck com `docker compose ps` e `docker compose --profile worker logs --tail=100 golden-contadores-worker`. O worker não publica portas.
+8. Confira containers e healthcheck com `docker compose ps` e `docker compose logs --tail=100 golden-contadores-worker`. O worker não publica portas.
 
 O worker também recebe `EMAIL_*`, `BREVO_API_KEY` e `RESEND_API_KEY`; essas variáveis não pertencem ao site ou migrations. Os limites, a chave de ativação pública sem segredo e a preparação de DNS estão em [email-delivery.md](email-delivery.md).
 
@@ -135,4 +135,4 @@ Jobs Google terminais podem permanecer para auditoria operacional e não contêm
 
 ## Próxima etapa
 
-A Etapa 05 conectou o formulário ao backend HTTP com idempotência da submissão, Turnstile, rate limit, validação de origem, limites de corpo e estados acessíveis. A Etapa 06 adicionou entrega persistente com Brevo e fallback controlado para Resend; a ativação pública do formulário ainda requer aprovação de privacidade e operação explícita. A Etapa 07 unifica essa entrega com a sincronização GBP existente; a ressalva contratual continua em [google-reviews.md](google-reviews.md) e não é resolvida pela alteração de armazenamento.
+A Etapa 05 conectou o formulário ao backend HTTP com idempotência da submissão, Turnstile, rate limit, validação de origem, limites de corpo e estados acessíveis. A Etapa 06 adicionou entrega persistente com Brevo e fallback controlado para Resend; a ativação pública do formulário requer revisão operacional prévia da política e uso de `CONTACT_FORM_ENABLED`. A Etapa 07 unifica essa entrega com a sincronização GBP existente; a ressalva contratual continua em [google-reviews.md](google-reviews.md) e não é resolvida pela alteração de armazenamento.

@@ -4,7 +4,7 @@
 
 O worker envia notificações internas de contato pelo endpoint HTTP oficial dos provedores. A aplicação web somente grava `ContactRequest` e `Job` no outbox. Não há envio na requisição HTTP, resposta automática ao visitante ou campanha.
 
-O handler `CONTACT_NOTIFICATION` está implementado, mas a captação pública continua desativada por padrão com `CONTACT_FORM_ENABLED=false`. A constante de código `CONTACT_PRIVACY_NOTICE_APPROVED=false` também bloqueia a captação; ela não é uma variável de ambiente e só poderá mudar após aprovação explícita da Golden e revisão da política. `EMAIL_NOTIFICATIONS_ENABLED=false` desativa o envio no worker sem desativar o recebimento autorizado; tarefas de notificação permanecem persistidas e pendentes. Não altere os controles de captação para homologar o worker.
+O handler `CONTACT_NOTIFICATION` está implementado. A captação fica desativada por padrão com `CONTACT_FORM_ENABLED=false`, seu único controle manual no código, além das validações técnicas obrigatórias. A revisão e aprovação institucional da política são responsabilidade operacional antes de habilitar essa flag; o sistema não contém uma confirmação de aprovação separada. `EMAIL_NOTIFICATIONS_ENABLED=false` desativa somente o envio: tarefas de notificação permanecem persistidas e pendentes, e o worker continua em execução. Não altere os controles de captação para homologar o worker.
 
 ## Investigação oficial dos provedores
 
@@ -113,7 +113,7 @@ Os defaults seguros de produção estão em `.env.example` e `docker-compose.yam
 
 No worker, habilite `EMAIL_NOTIFICATIONS_ENABLED=true` somente depois de configurar destinatários internos aprovados, remetente verificado e ao menos uma API key válida. Brevo e Resend são opcionais individualmente; quando ambos estão configurados, Brevo é primário. O remetente institucional, as franquias gratuitas, a margem de 10%, o timeout e o circuito são políticas internas em `src/config/email-env.ts`; não precisam ser configurados no Coolify. Testes continuam podendo passar cotas sintéticas ao gerenciador. Não adicione variáveis `NEXT_PUBLIC_*` para estes valores.
 
-O website não precisa conhecer credenciais nem estado do provedor. `EMAIL_NOTIFICATIONS_ENABLED` decide somente se o worker tenta enviar; com envio desligado ou sem provedor operacional, o outbox preserva os jobs para processamento posterior. `CONTACT_FORM_ENABLED` continua sendo o controle de captação, independente do envio. A constante `CONTACT_PRIVACY_NOTICE_APPROVED` permanece `false` até que a pessoa responsável pela Golden registre a aprovação institucional e a alteração correspondente seja revisada e implantada. Nenhuma aprovação foi concedida nesta etapa; não ativar o formulário.
+O website não precisa conhecer credenciais nem estado do provedor. `EMAIL_NOTIFICATIONS_ENABLED` decide somente se o worker tenta enviar; com envio desligado ou sem provedor operacional, o outbox preserva os jobs para processamento posterior. `CONTACT_FORM_ENABLED` é o único controle manual de captação e independe do envio. Antes de habilitá-lo publicamente, a pessoa responsável deve revisar e aprovar a política operacionalmente; esta implementação não declara que essa aprovação ocorreu nem codifica um gate redundante.
 
 ## DNS e remetentes
 

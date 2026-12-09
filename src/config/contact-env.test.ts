@@ -89,9 +89,12 @@ test("production refuses Cloudflare's documented test-key families", () => {
   assert.equal(readContactEnvironment(environment).configured, false);
 });
 
-test("activation requires enabled config, an operational handler and privacy approval", () => {
+test("contact activation follows CONTACT_FORM_ENABLED and valid technical settings", () => {
   const config = readContactEnvironment(validEnvironment());
-  assert.equal(isContactIntakeAvailable(config, { notificationHandlerOperational: false, privacyApproved: true }), false);
-  assert.equal(isContactIntakeAvailable(config, { notificationHandlerOperational: true, privacyApproved: false }), false);
-  assert.equal(isContactIntakeAvailable(config, { notificationHandlerOperational: true, privacyApproved: true }), true);
+  assert.equal(isContactIntakeAvailable(config), true);
+  assert.equal(isContactIntakeAvailable(readContactEnvironment({ CONTACT_FORM_ENABLED: "false" })), false);
+  assert.equal(isContactIntakeAvailable(readContactEnvironment({
+    ...validEnvironment(),
+    CONTACT_RATE_LIMIT_SECRET: "invalid"
+  })), false);
 });

@@ -5,6 +5,7 @@ import { readContactEnvironment } from "../../config/contact-env";
 import { fingerprintContactRequest } from "./contact-fingerprint";
 import {
   createContactPostHandler,
+  getPublicContactConfiguration,
   CONTACT_REQUEST_MAX_BYTES,
   type ContactRouteDependencies
 } from "./contact-http";
@@ -37,13 +38,10 @@ function createHarness(initialEnvironment = environment) {
   const counters = { verify: 0, persist: 0, attemptLimits: 0, globalAttemptLimits: 0, addressAttemptLimits: 0, addressReads: 0, submissionLimits: 0 };
   let nextLimit: { allowed: boolean; retryAfter: number } = { allowed: true, retryAfter: 600 };
   let nextGlobalLimit = nextLimit;
-  let enabled = true;
   let contactEnvironment = initialEnvironment;
-  let capabilities = { notificationHandlerOperational: true, privacyApproved: true };
 
   const dependencies: ContactRouteDependencies = {
-    readEnvironment: () => enabled ? contactEnvironment : { requested: false, configured: true },
-    capabilities: () => capabilities,
+    readEnvironment: () => contactEnvironment,
     getAddress: () => { counters.addressReads += 1; return "198.51.100.7"; },
     hashAddress: () => "a".repeat(64),
     consumeRateLimit: async (scope, subjectHash) => {
@@ -97,8 +95,7 @@ function createHarness(initialEnvironment = environment) {
     setLimit(result: { allowed: boolean; retryAfter: number }) { nextLimit = result; nextGlobalLimit = result; },
     setGlobalLimit(result: { allowed: boolean; retryAfter: number }) { nextGlobalLimit = result; },
     setAddressLimit(result: { allowed: boolean; retryAfter: number }) { nextLimit = result; },
-    disable() { enabled = false; },
-    setCapabilities(value: typeof capabilities) { capabilities = value; },
+    disable() { contactEnvironment = readContactEnvironment({ CONTACT_FORM_ENABLED: "false" }); },
     setEnvironment(value: typeof contactEnvironment) { contactEnvironment = value; }
   };
 }
@@ -154,6 +151,32 @@ test("accepts a valid request and returns only a sanitized receipt", async () =>
   });
   assert.equal(JSON.stringify(body).includes("João"), false);
   assert.equal(harness.counters.persist, 1);
+});
+
+test("public contact availability follows the flag and fails closed on invalid settings", async () => {
+  assert.deepEqual(getPublicContactConfiguration(environment), {
+    available: true,
+    siteKey: "0x4AAAAAAAGoldenSyntheticSiteKey"
+  });
+
+  const disabledEnvironment = readContactEnvironment({ CONTACT_FORM_ENABLED: "false" });
+  assert.deepEqual(getPublicContactConfiguration(disabledEnvironment), { available: false });
+  assert.equal((await createHarness(disabledEnvironment).post(makeRequest())).status, 503);
+
+  const invalidEnvironment = readContactEnvironment({
+    CONTACT_FORM_ENABLED: "true",
+    CONTACT_TURNSTILE_SITE_KEY: "0x4AAAAAAAGoldenSyntheticSiteKey",
+    CONTACT_TURNSTILE_SECRET_KEY: "0x4AAAAAAAGoldenSyntheticSecretKey",
+    SITE_URL: "https://golden.example",
+    CONTACT_RATE_LIMIT_SECRET: "invalid",
+    CONTACT_IDEMPOTENCY_SECRET: Buffer.alloc(32, 2).toString("base64"),
+    NODE_ENV: "test"
+  });
+  assert.deepEqual(getPublicContactConfiguration(invalidEnvironment), { available: false });
+  const invalidRequest = createHarness(invalidEnvironment);
+  assert.equal((await invalidRequest.post(makeRequest())).status, 503);
+  assert.equal(invalidRequest.counters.attemptLimits, 0);
+  assert.equal(invalidRequest.counters.persist, 0);
 });
 
 test("accepts an idempotent replay signed with the previous key during rotation", async () => {
@@ -303,10 +326,6 @@ test("rate limiting returns Retry-After and feature controls fail closed", async
   assert.equal((await disabled.post(makeRequest())).status, 503);
   assert.equal(disabled.counters.attemptLimits, 0);
 
-  const missingCapability = createHarness();
-  missingCapability.setCapabilities({ notificationHandlerOperational: false, privacyApproved: true });
-  assert.equal((await missingCapability.post(makeRequest())).status, 503);
-  assert.equal(missingCapability.counters.persist, 0);
 });
 
 test("slow request bodies are cancelled after the body deadline", async () => {

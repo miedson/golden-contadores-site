@@ -296,15 +296,17 @@ GOOGLE_REVIEWS_SYNC_ENABLED=false
 
 Quando habilitada pelo responsável operacional, configure `GOOGLE_BUSINESS_LOCATION_NAME` no formato `accounts/{id}/locations/{id}`, além de `GOOGLE_BUSINESS_CLIENT_ID`, `GOOGLE_BUSINESS_CLIENT_SECRET` e `GOOGLE_BUSINESS_REFRESH_TOKEN`, somente no worker. Frequência diária, nome institucional e limite de 24 avaliações são políticas internas. O sync agenda a primeira execução se não houver cache válido, respeita a frequência persistida e não repete períodos perdidos.
 
-O formulário de contato não aceita solicitações enquanto os controles de ativação ou a aprovação de privacidade estiverem pendentes. Consulte [docs/contact-intake.md](docs/contact-intake.md) e [docs/email-delivery.md](docs/email-delivery.md) antes de qualquer configuração administrativa. Não inclua credenciais de provedores ou Google em variáveis `NEXT_PUBLIC_*`; segredo Google, Brevo e Resend são exclusivos do worker.
+`CONTACT_FORM_ENABLED=false` mantém a captação desativada por padrão. Essa flag é o único controle manual no código, além das validações técnicas; a revisão e aprovação institucional da política devem ocorrer operacionalmente antes de habilitar captação pública. O código não presume que isso ocorreu. Consulte [docs/contact-intake.md](docs/contact-intake.md) e [docs/email-delivery.md](docs/email-delivery.md). Não inclua credenciais de provedores ou Google em variáveis `NEXT_PUBLIC_*`; segredo Google, Brevo e Resend são exclusivos do worker.
 
-Para iniciar o worker depois da migration e das permissões:
+Após aplicar migrations e permissões, o Compose padrão inicia website e worker juntos:
 
 ```bash
-docker compose --profile worker up -d --build golden-contadores-worker
+docker compose up -d --build
+docker compose ps
+docker compose logs --tail=100 golden-contadores-worker
 ```
 
-O worker usa `WORKER_DATABASE_URL`, a flag `EMAIL_NOTIFICATIONS_ENABLED`, os endereços e credenciais de e-mail e a flag Google com o recurso e credenciais necessários. O site recebe apenas `DATABASE_URL` e seus próprios controles de contato; migrations recebem somente `MIGRATION_DATABASE_URL`. Consulte [docs/worker.md](docs/worker.md), [docs/email-delivery.md](docs/email-delivery.md) e [docs/google-reviews.md](docs/google-reviews.md) para diagnóstico, deploy, rollback e limitações.
+O worker usa `WORKER_DATABASE_URL`, `EMAIL_NOTIFICATIONS_ENABLED`, endereços e credenciais de e-mail e a flag Google com o recurso e credenciais necessários. Essas flags controlam somente suas integrações e não impedem o processo do worker de iniciar. Migrations continuam fora da inicialização padrão e são executadas explicitamente com `docker compose --profile migrations run --build --rm golden-contadores-migrations`. O site recebe apenas `DATABASE_URL` e seus próprios controles de contato; migrations recebem somente `MIGRATION_DATABASE_URL`. Consulte [docs/worker.md](docs/worker.md), [docs/email-delivery.md](docs/email-delivery.md) e [docs/google-reviews.md](docs/google-reviews.md) para diagnóstico, deploy, rollback e limitações.
 
 ### Refresh token expirado ou revogado
 
@@ -414,18 +416,18 @@ Confirme que a aplicação Coolify usa o Compose deste repositório e que o prox
 
 Limites declarados hoje: worker `384 MiB` e `0.50` CPU; website sem limite de memória/CPU no Compose; migrations sem limite declarado. A VPS de 2 vCPU/8 GB é compartilhada com o sistema fiscal. As médias da Etapa 08C (site 71,51 MiB repouso, 136,30 MiB pico HTTP; worker 50,32 MiB repouso) não cobrem pico simultâneo de notificações e sync; não reduza limites com base nelas. Para uma web, worker e migration simultâneos, o limite PostgreSQL calculado é 12 conexões do projeto, sem administração.
 
-Mantenha configuração inicial segura: `CONTACT_FORM_ENABLED=false`, `EMAIL_NOTIFICATIONS_ENABLED=false` e `GOOGLE_REVIEWS_SYNC_ENABLED=false`. `.env.example` tem exatamente 20 variáveis padrão; as credenciais Google/Brevo/Resend pertencem somente ao worker, `MIGRATION_DATABASE_URL` somente à tarefa one-shot, e website recebe `DATABASE_URL` e os próprios controles. `CONTACT_IDEMPOTENCY_PREVIOUS_SECRET` é exceção temporária de rotação, fora da configuração padrão. `CONTACT_PRIVACY_NOTICE_APPROVED` não é ENV: é constante de código `false` e exige aprovação registrada antes de alteração revisada.
+Mantenha configuração inicial segura: `CONTACT_FORM_ENABLED=false`, `EMAIL_NOTIFICATIONS_ENABLED=false` e `GOOGLE_REVIEWS_SYNC_ENABLED=false`. `.env.example` tem exatamente 20 variáveis padrão; as credenciais Google/Brevo/Resend pertencem somente ao worker, `MIGRATION_DATABASE_URL` somente à tarefa one-shot, e o website recebe `DATABASE_URL` e os próprios controles. `CONTACT_IDEMPOTENCY_PREVIOUS_SECRET` é exceção temporária de rotação, fora da configuração padrão. A aprovação institucional da política é uma responsabilidade operacional antes de habilitar o formulário; não há variável ou constante de confirmação no código.
 
-O website tem healthcheck HTTP sem conexão PostgreSQL e a home deve responder mesmo sem banco. O worker não tem porta HTTP pública e mantém `LISTEN` em conexão PostgreSQL de sessão separada. Após migration/ACLs, inicie primeiro website e então worker:
+O website tem healthcheck HTTP sem conexão PostgreSQL e a home deve responder mesmo sem banco. O worker não tem porta HTTP pública e mantém `LISTEN` em conexão PostgreSQL de sessão separada. Após migration/ACLs, o deploy padrão do Compose inicia website e worker; migrations continuam com profile explícito:
 
 ```bash
-docker compose up -d --build golden-contadores-site
-docker compose --profile worker up -d --build golden-contadores-worker
+docker compose up -d --build
 docker compose ps
-docker compose --profile worker logs --tail=100 golden-contadores-worker
+docker compose logs --tail=100 golden-contadores-worker
+docker compose --profile migrations run --build --rm golden-contadores-migrations
 ```
 
-O Compose `config` deve validar os serviços/perfis antes da publicação. Coolify pode não iniciar automaticamente `migrations` ou serviços em profiles; confirme resultado e saúde de cada serviço. Em falha, mantenha flags desligadas, recolha logs sanitizados e não encaminhe tráfego público.
+No Coolify, selecione o Compose de produção deste repositório; website e worker iniciam no fluxo normal, sem criar recurso separado para o worker. O serviço de migrations só é iniciado no comando explícito com profile. Confirme a saúde dos dois serviços após o deploy. Em falha, mantenha flags de funcionalidades desligadas, recolha logs sanitizados e não encaminhe tráfego público.
 
 ### 7. SEO, smoke tests e ativação
 
@@ -433,7 +435,7 @@ Configure `SITE_URL` do staging em build e runtime. Somente build `NODE_ENV=prod
 
 Antes de qualquer DNS público, o operador deve confirmar `/` 200, healthcheck, `robots.txt`, canonical, sitemap, headers CSP/HSTS, rota de configuração de contato indisponível e `GET /api/reviews` com estado vazio/sem cache. Verifique worker conectado, `docker compose ps`, ausência de portas públicas no worker, ACLs por role e amostragem `pg_stat_activity` por role/conexões ativas e ociosas; compare com o limite calculado. Não envie POST público, e-mail real ou chamada Google nesta etapa.
 
-Ativações são decisões separadas e exigem autorização explícita. E-mail: confirmar painel/DNS/billing e só então teste controlado; o controle de envio pertence ao worker e jobs persistidos aguardam enquanto estiver desligado. Google: confirmar credenciais/política e habilitar no worker somente após a transição sem sincronizador legado. Formulário: a pessoa responsável da Golden deve aprovar política publicada, finalidade/base legal, retenção, solicitações de titulares e proteção contra abuso; nenhuma política é publicada por esta etapa. Só após registro dessa aprovação e alteração de código revisada pode `CONTACT_PRIVACY_NOTICE_APPROVED` mudar para `true`; `CONTACT_FORM_ENABLED=true` é a ação separada de ativação.
+Ativações são decisões separadas. E-mail: confirmar painel/DNS/billing e só então teste controlado; o controle de envio pertence ao worker e jobs persistidos aguardam enquanto estiver desligado. Google: confirmar credenciais/política e habilitar no worker somente após a transição sem sincronizador legado. Formulário: a pessoa responsável da Golden deve revisar e aprovar operacionalmente política publicada, finalidade/base legal, retenção, solicitações de titulares e proteção contra abuso; nenhuma política é publicada por esta etapa nem se declara aprovação. Após essa etapa operacional, `CONTACT_FORM_ENABLED=true` é o único controle manual de captação, sujeito às validações técnicas.
 
 ### 8. Transição, observação e rollback
 
