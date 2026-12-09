@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { getSiteConfiguration } from "@/src/config/site";
+import { AnalyticsProvider } from "@/components/analytics/AnalyticsProvider";
 
 import "./globals.css";
 import "./site.css";
@@ -68,10 +69,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="pt-BR">
       <body>
-        <a className="skip-link" href="#conteudo-principal">
-          Pular para o conteúdo principal
-        </a>
-        <div className="site-shell">{children}</div>
+        <AnalyticsProvider>
+          <a className="skip-link" href="#conteudo-principal">
+            Pular para o conteúdo principal
+          </a>
+          <div className="site-shell">{children}</div>
+        </AnalyticsProvider>
       </body>
     </html>
   );
