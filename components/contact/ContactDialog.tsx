@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type MouseEvent, type RefObject } from "react";
+import { trackAnalyticsEvent, trackSuccessfulLead } from "@/components/analytics/analytics-events";
 import { institutionalLinks } from "@/components/site-data";
 import {
   CONTACT_DIALOG_OPEN_EVENT,
@@ -16,6 +17,7 @@ import {
   contactServiceReasons,
   generalContactReasons,
   isServiceId,
+  type ServiceId,
   type SolutionCategoryId
 } from "@/components/solutions/solution-data";
 import {
@@ -37,6 +39,42 @@ type ContactFields = {
   reasonId: string;
   notes: string;
 };
+
+function contactAnalyticsContext(
+  origin: ContactOrigin,
+  categoryId?: SolutionCategoryId,
+  serviceId?: ServiceId,
+) {
+  const location = {
+    header: { source_section: "header", cta_location: "header" },
+    hero: { source_section: "hero", cta_location: "hero" },
+    solution: { source_section: "solutions", cta_location: "solutions" },
+    other: { source_section: "contact_dialog", cta_location: "contact_dialog" },
+    "contact-section": { source_section: "contact", cta_location: "contact_section" },
+    dentistry: { source_section: "dentistry", cta_location: "dentistry" },
+  } satisfies Record<ContactOrigin, {
+    source_section: "header" | "hero" | "solutions" | "contact_dialog" | "contact" | "dentistry";
+    cta_location: "header" | "hero" | "solutions" | "contact_dialog" | "contact_section" | "dentistry";
+  }>;
+  return {
+    ...location[origin],
+    ...(categoryId ? { service_category: categoryId } : {}),
+    ...(serviceId ? { service_id: serviceId } : {}),
+  };
+}
+
+function recordContactOpen(request: ContactOpenRequest) {
+  trackAnalyticsEvent(
+    "contact_open",
+    contactAnalyticsContext(request.origin, request.categoryId, request.serviceId),
+  );
+  if (request.origin === "dentistry") {
+    trackAnalyticsEvent("dentistry_interest", {
+      source_section: "dentistry",
+      cta_location: "dentistry",
+    });
+  }
+}
 
 type ContactErrors = Partial<Record<keyof ContactFields, string>>;
 type SubmissionState = "idle" | "processing" | "success" | "unavailable" | "error";
@@ -254,6 +292,9 @@ function WhatsAppShortcut({ hidden }: { hidden: boolean }) {
         target="_blank"
         rel="noreferrer noopener"
         aria-label="Conversar com a Golden pelo WhatsApp (abre em nova aba)"
+        data-analytics-event="whatsapp_click"
+        data-analytics-source-section="floating_whatsapp"
+        data-analytics-cta-location="floating_whatsapp"
       >
         <Image src="/brand/whatsapp-mark-white.svg" alt="" width={30} height={30} />
       </a>
@@ -344,7 +385,10 @@ export function ContactDialog() {
     if (pendingRequestRef.current) {
       openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : openerRef.current;
       window.requestAnimationFrame(() => {
-        if (!dialog.open) dialog.showModal();
+        if (!dialog.open) {
+          dialog.showModal();
+          recordContactOpen(request);
+        }
         setIsOpen(true);
       });
       return;
@@ -390,7 +434,10 @@ export function ContactDialog() {
     }
 
     window.requestAnimationFrame(() => {
-      if (!dialog.open) dialog.showModal();
+      if (!dialog.open) {
+        dialog.showModal();
+        recordContactOpen(request);
+      }
       setIsOpen(true);
       headingRef.current?.focus({ preventScroll: true });
     });
@@ -576,6 +623,15 @@ export function ContactDialog() {
 
     try {
       await submitContactRequest(payload, submissionKey, turnstileToken, honeypot);
+      const analyticsServiceId = serviceId && isServiceId(serviceId) ? serviceId : undefined;
+      try {
+        trackSuccessfulLead(
+          submissionKey,
+          contactAnalyticsContext(origin, categoryId, analyticsServiceId),
+        );
+      } catch {
+        // Analytics failures must not turn an accepted contact request into an error.
+      }
       setSubmission("success");
       setSubmissionMessage("");
       setErrors({});
@@ -667,7 +723,15 @@ export function ContactDialog() {
                 <p className="golden-contact-kicker">Vamos conversar</p>
                 <h2 id="golden-contact-unavailable-title" ref={headingRef} tabIndex={-1}>Fale com a nossa equipe.</h2>
                 <p>Este canal está temporariamente indisponível. Nossa equipe continua disponível pelo WhatsApp.</p>
-                <a className="golden-contact-whatsapp-action" href={institutionalLinks.whatsapp} target="_blank" rel="noreferrer noopener">
+                <a
+                  className="golden-contact-whatsapp-action"
+                  href={institutionalLinks.whatsapp}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  data-analytics-event="whatsapp_click"
+                  data-analytics-source-section="contact_dialog"
+                  data-analytics-cta-location="contact_dialog"
+                >
                   Falar pelo WhatsApp <SiteIcon name="arrow-right" className="golden-icon-arrow" />
                 </a>
               </section>

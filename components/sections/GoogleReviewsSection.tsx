@@ -487,7 +487,7 @@ export function GoogleReviewsSection({
 
         <div className="reviews-golden-action" data-scroll-reveal>
           {safeSourceUrl ? (
-            <a href={safeSourceUrl} target="_blank" rel="noreferrer noopener">
+            <a href={safeSourceUrl} target="_blank" rel="noreferrer noopener" data-analytics-event="google_reviews_click">
               Ver todas as avaliações no Google <SiteIcon name="arrow-up-right" className="golden-icon-arrow" />
             </a>
           ) : null}
@@ -529,7 +529,7 @@ export function GoogleReviewsSection({
               <p className="reviews-dialog-demo-note">Conteúdo de demonstração. Não é uma avaliação real.</p>
             ) : null}
             {safeSourceUrl ? (
-              <a href={safeSourceUrl} target="_blank" rel="noreferrer noopener">
+              <a href={safeSourceUrl} target="_blank" rel="noreferrer noopener" data-analytics-event="google_reviews_click">
                 Abrir avaliações no Google <SiteIcon name="arrow-up-right" className="golden-icon-arrow" />
               </a>
             ) : null}

@@ -160,6 +160,9 @@ export function HomePage({
               rel="noreferrer noopener"
               aria-label="Conversar pelo WhatsApp (abre em nova aba)"
               data-scroll-reveal-item
+              data-analytics-event="whatsapp_click"
+              data-analytics-source-section="contact"
+              data-analytics-cta-location="contact_section"
             >
               <Image src="/brand/whatsapp-mark.svg" alt="" width={20} height={20} />
               Conversar pelo WhatsApp

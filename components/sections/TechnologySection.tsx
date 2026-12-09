@@ -45,6 +45,9 @@ export function TechnologySection({ links }: { links: TechnologyLinks }) {
                   target="_blank"
                   rel="noreferrer noopener"
                   aria-label="Baixar Golden Contadores na App Store (abre em nova aba)"
+                  data-analytics-event="app_download_click"
+                  data-analytics-source-section="technology"
+                  data-analytics-platform="app_store"
                 >
                   <Image
                     src="/store-badges/app-store-pt-br.svg"
@@ -58,6 +61,9 @@ export function TechnologySection({ links }: { links: TechnologyLinks }) {
                   target="_blank"
                   rel="noreferrer noopener"
                   aria-label="Baixar Golden Contadores no Google Play (abre em nova aba)"
+                  data-analytics-event="app_download_click"
+                  data-analytics-source-section="technology"
+                  data-analytics-platform="google_play"
                 >
                   <Image
                     src="/store-badges/google-play-pt-br.png"
@@ -92,7 +98,15 @@ export function TechnologySection({ links }: { links: TechnologyLinks }) {
               </div>
               <h3 id="golden-tech-whatsapp-title">Atendimento próximo, de verdade.</h3>
               <p>Converse diretamente com nossa equipe pelo WhatsApp e tenha um atendimento mais próximo da realidade da sua empresa.</p>
-              <a className="golden-tech-text-link" href={links.whatsappService} target="_blank" rel="noreferrer noopener">
+              <a
+                className="golden-tech-text-link"
+                href={links.whatsappService}
+                target="_blank"
+                rel="noreferrer noopener"
+                data-analytics-event="whatsapp_click"
+                data-analytics-source-section="technology"
+                data-analytics-cta-location="technology"
+              >
                 Conversar pelo WhatsApp <SiteIcon name="arrow-up-right" className="golden-icon-arrow" />
               </a>
             </div>
@@ -108,7 +122,14 @@ export function TechnologySection({ links }: { links: TechnologyLinks }) {
               <p className="golden-tech-client-label">Área do cliente</p>
               <h3 id="golden-tech-client-title">Sua empresa, sempre conectada.</h3>
               <p>Acesse sua área do cliente e acompanhe as informações da sua empresa com praticidade.</p>
-              <a className="golden-tech-text-link" href={links.customerArea} target="_blank" rel="noreferrer noopener">
+              <a
+                className="golden-tech-text-link"
+                href={links.customerArea}
+                target="_blank"
+                rel="noreferrer noopener"
+                data-analytics-event="client_portal_click"
+                data-analytics-source-section="technology"
+              >
                 Acessar área do cliente <SiteIcon name="arrow-up-right" className="golden-icon-arrow" />
               </a>
             </div>

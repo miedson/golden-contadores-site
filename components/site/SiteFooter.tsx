@@ -5,6 +5,7 @@ import {
   site,
 } from "@/components/site-data";
 import { SiteIcon, SocialIcon } from "@/components/icons/SiteIcon";
+import { CookiePreferencesLink } from "@/components/analytics/AnalyticsProvider";
 
 const footerNavigation = [
   { href: "#inicio", label: "Início" },
@@ -36,6 +37,9 @@ export function SiteFooter() {
                     target="_blank"
                     rel="noreferrer noopener"
                     aria-label={`${social.name} da Golden Contadores (abre em nova aba)`}
+                    data-analytics-event="social_click"
+                    data-analytics-source-section="footer"
+                    data-analytics-social-network={social.name.toLowerCase()}
                   >
                     <SocialIcon name={social.name} />
                   </a>
@@ -50,6 +54,7 @@ export function SiteFooter() {
               {footerNavigation.map((item) => (
                 <li key={item.href}><a href={item.href}>{item.label}</a></li>
               ))}
+              <li><CookiePreferencesLink className="golden-footer-cookie-preferences" /></li>
             </ul>
           </nav>
 
@@ -57,7 +62,14 @@ export function SiteFooter() {
             <h2 id="golden-footer-contact-title">Atendimento</h2>
             <ul>
               <li>
-                <a href={institutionalLinks.whatsapp} target="_blank" rel="noreferrer noopener">
+                <a
+                  href={institutionalLinks.whatsapp}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  data-analytics-event="whatsapp_click"
+                  data-analytics-source-section="footer"
+                  data-analytics-cta-location="footer"
+                >
                   <Image src="/brand/whatsapp-mark-white.svg" alt="" width={19} height={19} />
                   <span><strong>WhatsApp</strong><small>{site.phone}</small></span>
                 </a>
@@ -79,14 +91,37 @@ export function SiteFooter() {
 
           <section className="golden-footer-access" aria-labelledby="golden-footer-access-title" data-scroll-reveal-item>
             <h2 id="golden-footer-access-title">Acesso do cliente</h2>
-            <a className="golden-footer-client-link" href={institutionalLinks.customerArea} target="_blank" rel="noreferrer noopener">
+            <a
+              className="golden-footer-client-link"
+              href={institutionalLinks.customerArea}
+              target="_blank"
+              rel="noreferrer noopener"
+              data-analytics-event="client_portal_click"
+              data-analytics-source-section="footer"
+            >
               Área do cliente <SiteIcon name="arrow-up-right" size={15} />
             </a>
             <div className="golden-footer-store-links" aria-label="Aplicativo Golden Contadores">
-              <a href={institutionalLinks.googlePlay} target="_blank" rel="noreferrer noopener" aria-label="Baixar na Google Play (abre em nova aba)">
+              <a
+                href={institutionalLinks.googlePlay}
+                target="_blank"
+                rel="noreferrer noopener"
+                aria-label="Baixar na Google Play (abre em nova aba)"
+                data-analytics-event="app_download_click"
+                data-analytics-source-section="footer"
+                data-analytics-platform="google_play"
+              >
                 <Image src="/store-badges/google-play-pt-br.png" alt="Disponível no Google Play" width={130} height={50} />
               </a>
-              <a href={institutionalLinks.appStore} target="_blank" rel="noreferrer noopener" aria-label="Baixar na App Store (abre em nova aba)">
+              <a
+                href={institutionalLinks.appStore}
+                target="_blank"
+                rel="noreferrer noopener"
+                aria-label="Baixar na App Store (abre em nova aba)"
+                data-analytics-event="app_download_click"
+                data-analytics-source-section="footer"
+                data-analytics-platform="app_store"
+              >
                 <Image src="/store-badges/app-store-pt-br.svg" alt="Baixar na App Store" width={120} height={40} />
               </a>
             </div>

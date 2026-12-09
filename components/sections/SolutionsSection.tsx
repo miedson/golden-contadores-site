@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { requestContactDialog } from "@/components/contact/contact-flow";
+import { trackAnalyticsEvent } from "@/components/analytics/analytics-events";
 import { SiteIcon, type IconName } from "@/components/icons/SiteIcon";
 import { SolutionIllustration } from "@/components/solutions/SolutionIllustrations";
 import {
@@ -69,6 +70,10 @@ export function SolutionsSection() {
 
     setActiveCategory(category.id);
     setExpandedServiceId(null);
+    trackAnalyticsEvent("service_view", {
+      source_section: "solutions",
+      service_category: category.id,
+    });
   }
 
   useLayoutEffect(() => {
@@ -256,11 +261,16 @@ export function SolutionsSection() {
                               type="button"
                               aria-expanded={expanded}
                               aria-controls={detailId}
-                              onClick={() =>
-                                setExpandedServiceId(
-                                  expanded ? null : service.id,
-                                )
-                              }
+                              onClick={() => {
+                                if (!expanded) {
+                                  trackAnalyticsEvent("service_view", {
+                                    source_section: "solutions",
+                                    service_category: category.id,
+                                    service_id: service.id,
+                                  });
+                                }
+                                setExpandedServiceId(expanded ? null : service.id);
+                              }}
                             >
                               <span>{service.title}</span>
                               <span

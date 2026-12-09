@@ -25,6 +25,9 @@ function SocialLinks({ mobile = false, open = false }: { mobile?: boolean; open?
             target="_blank"
             rel="noreferrer noopener"
             aria-label={`${social.name} da Golden Contadores (abre em nova aba)`}
+            data-analytics-event="social_click"
+            data-analytics-source-section="header"
+            data-analytics-social-network={social.name.toLowerCase()}
             tabIndex={mobile ? (open ? 0 : -1) : undefined}
           >
             <SocialIcon name={social.name} />
@@ -301,6 +304,9 @@ export function SiteNavigation() {
           href={institutionalLinks.whatsapp}
           target="_blank"
           rel="noreferrer noopener"
+          data-analytics-event="whatsapp_click"
+          data-analytics-source-section="header"
+          data-analytics-cta-location="header_mobile"
           tabIndex={open ? 0 : -1}
           onClick={() => {
             buttonRef.current?.focus({ preventScroll: true });
