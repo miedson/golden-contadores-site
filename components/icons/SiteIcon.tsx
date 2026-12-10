@@ -6,7 +6,6 @@ export type IconName =
   | "arrow-up"
   | "plus"
   | "close"
-  | "users-round"
   | "user-round"
   | "shield-check"
   | "calculator"
@@ -17,8 +16,6 @@ export type IconName =
   | "handshake"
   | "building-2"
   | "message-circle"
-  | "eye"
-  | "award"
   | "mail"
   | "map-pin"
   | "star";
@@ -36,7 +33,6 @@ const iconFiles: Record<Exclude<IconName, "star">, string> = {
   "arrow-up": "arrow-up",
   plus: "plus",
   close: "x",
-  "users-round": "users-round",
   "user-round": "user-round",
   "shield-check": "shield-check",
   calculator: "calculator",
@@ -47,8 +43,6 @@ const iconFiles: Record<Exclude<IconName, "star">, string> = {
   handshake: "handshake",
   "building-2": "building",
   "message-circle": "message-circle",
-  eye: "eye",
-  award: "award",
   mail: "mail",
   "map-pin": "map-pin",
 };

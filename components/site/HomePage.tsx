@@ -6,12 +6,10 @@ import { ContactDialog } from "@/components/contact/ContactDialog";
 import { ContactTrigger } from "@/components/contact/ContactTrigger";
 import { SiteIcon } from "@/components/icons/SiteIcon";
 import { ScrollReveal } from "@/components/motion/ScrollReveal";
-import { AboutSection } from "@/components/sections/AboutSection";
 import { DentistrySection } from "@/components/sections/DentistrySection";
 import { GoogleReviewsSection } from "@/components/sections/GoogleReviewsSection";
 import { SolutionsSection } from "@/components/sections/SolutionsSection";
 import { TechnologySection } from "@/components/sections/TechnologySection";
-import { TeamPhoto } from "@/components/sections/TeamPhoto";
 import { site, institutionalLinks, institutionalSocialLinks, services } from "@/components/site-data";
 import { SiteFooter } from "./SiteFooter";
 import { SiteHeader } from "./SiteHeader";
@@ -91,40 +89,6 @@ export function HomePage({
             customerArea: institutionalLinks.customerArea
           }}
         />
-
-        <AboutSection>
-          <div className="golden-section golden-about">
-            <div className="golden-about-heading" data-scroll-reveal>
-              <Eyebrow>Sobre a Golden</Eyebrow>
-              <h2 id="golden-about-title">Mais que números.<br /><em>Pessoas que cuidam.</em></h2>
-              <p>
-                Unimos conhecimento técnico e atendimento humano para cuidar da sua empresa em cada etapa, com excelência, transparência e proximidade.
-              </p>
-            </div>
-
-            <div className="golden-about-image" data-scroll-reveal>
-              <TeamPhoto />
-            </div>
-
-            <ul className="golden-about-values" data-scroll-reveal-stagger aria-label="Valores institucionais da Golden">
-              <li className="golden-about-value" data-scroll-reveal-item>
-                <SiteIcon className="golden-about-value-icon" name="users-round" size={24} />
-                <h3>Proximidade</h3>
-                <p>Entendemos a realidade da sua empresa.</p>
-              </li>
-              <li className="golden-about-value" data-scroll-reveal-item>
-                <SiteIcon className="golden-about-value-icon" name="award" size={24} />
-                <h3>Excelência</h3>
-                <p>Responsabilidade em cada entrega.</p>
-              </li>
-              <li className="golden-about-value" data-scroll-reveal-item>
-                <SiteIcon className="golden-about-value-icon" name="eye" size={24} />
-                <h3>Transparência</h3>
-                <p>Clareza para decisões mais seguras.</p>
-              </li>
-            </ul>
-          </div>
-        </AboutSection>
 
         <GoogleReviewsSection
           sourceUrl={institutionalLinks.googleReviews}

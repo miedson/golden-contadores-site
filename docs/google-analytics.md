@@ -43,7 +43,7 @@ Todos os valores são enums ou IDs estáveis definidos no código. Não são env
 | `social_click` | Clique em rede social institucional | `source_section=header\|footer`, `social_network=instagram\|facebook\|linkedin` |
 | `google_reviews_click` | Clique para abrir avaliações no Google | `source_section=reviews`, `cta_location=google_reviews` |
 
-`source_section` pode ser `header`, `hero`, `technology`, `about`, `reviews`, `solutions`, `dentistry`, `contact`, `footer`, `floating_whatsapp` ou `contact_dialog`. `cta_location` pode ser `header`, `hero`, `technology`, `solutions`, `dentistry`, `contact_section`, `footer`, `floating_whatsapp`, `header_mobile`, `contact_dialog` ou `google_reviews`. Categorias e serviços usam os IDs de `solution-data.ts`.
+`source_section` pode ser `header`, `hero`, `technology`, `reviews`, `solutions`, `dentistry`, `contact`, `footer`, `floating_whatsapp` ou `contact_dialog`. `cta_location` pode ser `header`, `hero`, `technology`, `solutions`, `dentistry`, `contact_section`, `footer`, `floating_whatsapp`, `header_mobile`, `contact_dialog` ou `google_reviews`. Categorias e serviços usam os IDs de `solution-data.ts`.
 
 `generate_lead` só é chamado depois que `submitContactRequest` recebe `CONTACT_RECEIVED` em HTTP 200 ou 201. Validação, Turnstile, erro de API, clique em enviar sem sucesso e abertura do formulário não geram lead. Uma `Set` no cliente deduplica pela chave de idempotência em memória; a chave nunca é enviada ao Google. A deduplicação cobre repetições na aba enquanto ela permanece aberta. Ela não é uma deduplicação global, entre dispositivos ou após recarregamento e, por isso, não substitui uma métrica transacional do backend. Se o Analytics estiver bloqueado, o site funciona e a conversão pode não ser medida.
 

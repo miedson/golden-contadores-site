@@ -205,7 +205,7 @@ position: relative;
 .golden-nav-links {
 display: flex;
   align-items: center;
-  gap: clamp(14px, 2vw, 30px);
+  gap: clamp(22px, 2.6vw, 38px);
 }
 .golden-nav-links a {
 display: inline-grid;
@@ -440,7 +440,6 @@ position: relative;
   padding: 16px 0;
 }
 .golden-hero .golden-eyebrow,
-.golden-about .golden-eyebrow,
 .golden-contact .golden-eyebrow {
 color: var(--golden-gold-text);
 }
@@ -719,132 +718,6 @@ transition-delay: 180ms;
 .golden-indicators-panel[data-visible="true"] .golden-indicator:nth-child(4) {
 transition-delay: 300ms;
 }
-.golden-about-section {
-padding: clamp(88px, 8vw, 124px) 0 clamp(88px, 7.5vw, 116px);
-  background-color: var(--golden-surface-white);
-  background-image: none;
-}
-.golden-about {
-display: block;
-  padding: 0;
-}
-.golden-about-heading {
-display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.75fr);
-  align-items: center;
-  column-gap: clamp(48px, 7vw, 104px);
-  margin-bottom: clamp(34px, 4.5vw, 54px);
-}
-.golden-about .golden-eyebrow {
-grid-column: 1;
-  grid-row: 1;
-  align-self: end;
-  margin-bottom: 16px !important;
-}
-.golden-about h2 {
-grid-column: 1;
-  grid-row: 2;
-  max-width: 18ch;
-  margin: 0;
-  color: var(--brand-blue);
-  font-size: clamp(42px, 5vw, 64px);
-  font-weight: 620;
-  line-height: 1.04;
-  letter-spacing: -0.065em;
-}
-.golden-about h2 em {
-color: var(--brand-gold-deep);
-  font-style: normal;
-  font-weight: 520;
-}
-.golden-about-heading > p {
-grid-column: 2;
-  grid-row: 1 / span 2;
-  align-self: center;
-  max-width: 38ch;
-  margin: 0;
-  color: var(--brand-text-muted);
-  font-size: 16px;
-  line-height: 1.7;
-}
-.golden-about-image {
-min-width: 0;
-}
-.team-image--golden {
-display: block;
-  margin: 0;
-  overflow: visible;
-  background: transparent;
-}
-.team-image--golden img {
-display: block;
-  width: 100%;
-  height: auto;
-  min-height: 0;
-  aspect-ratio: 12 / 5;
-  border-radius: var(--golden-radius-photo);
-  object-fit: cover;
-  object-position: center 45%;
-}
-.team-image--golden figcaption {
-position: static;
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 13px 2px 0;
-  color: #536168;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1.4;
-  letter-spacing: 0.1em;
-  text-shadow: none;
-}
-.team-image--golden figcaption span:last-child {
-color: #59666c;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-}
-.golden-about-values {
-display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(32px, 4vw, 56px);
-  margin: 34px 0 0;
-  padding: 24px 0 0;
-  border-top: 1px solid var(--brand-border);
-  list-style: none;
-}
-.golden-about-value {
-min-width: 0;
-  display: grid;
-  grid-template-columns: 26px minmax(0, 1fr);
-  align-items: center;
-  column-gap: 12px;
-  row-gap: 7px;
-}
-.golden-about-value-icon {
-width: 23px;
-  height: 23px;
-  color: var(--brand-gold-deep);
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.golden-about-value h3 {
-margin: 0;
-  color: var(--brand-blue);
-  font-size: 18px;
-  font-weight: 650;
-  line-height: 1.35;
-}
-.golden-about-value p {
-grid-column: 2;
-  max-width: 34ch;
-  margin: 0;
-  color: var(--brand-text-muted);
-  font-size: 14px;
-  line-height: 1.55;
-}
 .golden-contact h2 {
 max-width: 13ch;
   font-size: clamp(38px, 4.8vw, 64px);
@@ -937,7 +810,7 @@ width: min(100% - 48px, 1240px);
 gap: 16px;
 }
 .golden-nav-links {
-gap: 14px;
+gap: 22px;
 }
 .golden-nav-links a,
 .golden-nav-cta {
@@ -952,24 +825,6 @@ padding-inline: 40px;
 .golden-indicators-grid {
 grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px 28px;
-}
-.golden-about-heading {
-grid-template-columns: minmax(0, 1fr);
-    column-gap: 0;
-}
-.golden-about .golden-eyebrow,
-.golden-about h2,
-.golden-about-heading > p {
-grid-column: 1;
-    grid-row: auto;
-}
-.golden-about-heading > p {
-max-width: 56ch;
-    margin-top: 16px;
-}
-.team-image--golden img {
-aspect-ratio: 16 / 9;
-    object-position: center 48%;
 }
 .golden-menu {
 gap: 12px;
@@ -1001,27 +856,6 @@ min-height: 420px;
 .golden-section,
 .golden-hero {
 width: calc(100% - 40px);
-}
-.golden-about-section {
-padding: 70px 0 76px;
-}
-.golden-about-heading {
-margin-bottom: 30px;
-}
-.golden-about h2 {
-font-size: clamp(32px, 8.2vw, 44px);
-}
-.golden-about-heading > p {
-margin-top: 16px;
-    font-size: 15px;
-}
-.team-image--golden img {
-aspect-ratio: 4 / 3;
-    object-position: center;
-}
-.team-image--golden figcaption {
-padding-top: 11px;
-    font-size: 9px;
 }
 .golden-header-inner {
 min-height: 66px;
@@ -1136,10 +970,6 @@ min-height: 94px;
 .golden-indicator-value {
 font-size: clamp(34px, 9vw, 42px);
 }
-.golden-about-section {
-padding-top: 76px;
-    padding-bottom: 70px;
-}
 .golden-contact {
 width: 100%;
     grid-template-columns: minmax(0, 1fr);
@@ -1156,21 +986,6 @@ max-width: 15ch;
 .golden-section,
 .golden-hero {
 width: calc(100% - 36px);
-}
-.golden-about-section {
-padding: 64px 0 70px;
-}
-.golden-about h2 {
-font-size: clamp(31px, 8.4vw, 40px);
-}
-.golden-about-values {
-grid-template-columns: minmax(0, 1fr);
-    gap: 19px;
-    margin-top: 34px;
-    padding-top: 22px;
-}
-.golden-about-value p {
-max-width: 100%;
 }
 .golden-eyebrow {
 margin-bottom: 17px !important;
@@ -3543,8 +3358,6 @@ transition: none;
 --golden-section-gap: 112px;
   --golden-section-gap-half: 56px;
   --golden-heading-description-gap: clamp(30px, 1.66vw, 34px);
-  --golden-about-reviews-clearance: clamp(32px, 2.5vw, 40px);
-  --golden-reviews-overlap: var(--golden-section-gap-half);
   --golden-transition-hero-hold: 24px;
   --golden-transition-review-top-step-1: 14px;
   --golden-transition-review-top-step-2: 41px;
@@ -3576,10 +3389,6 @@ transition: none;
 padding-top: var(--golden-section-gap);
   padding-bottom: var(--golden-section-gap-half);
 }
-.golden-about-section {
-padding-top: var(--golden-section-gap-half);
-  padding-bottom: var(--golden-section-gap-half);
-}
 .golden-solutions,
 .golden-dentistry {
 padding-block: var(--golden-section-gap-half);
@@ -3594,7 +3403,6 @@ padding-top: var(--golden-section-gap);
 :root {
 --golden-section-gap: 96px;
     --golden-section-gap-half: 48px;
-    --golden-reviews-overlap: var(--golden-section-gap-half);
     --golden-transition-hero-hold: 20px;
     --golden-transition-review-top-step-1: 12px;
     --golden-transition-review-top-step-2: 36px;
@@ -3609,8 +3417,6 @@ padding-top: var(--golden-section-gap);
 :root {
 --golden-section-gap: 72px;
     --golden-section-gap-half: 36px;
-    --golden-about-reviews-clearance: 24px;
-    --golden-reviews-overlap: var(--golden-section-gap-half);
     --golden-transition-hero-hold: 16px;
     --golden-transition-review-top-step-1: 9px;
     --golden-transition-review-top-step-2: 27px;
@@ -3626,8 +3432,6 @@ padding-top: var(--golden-section-gap);
 --golden-section-gap: 56px;
     --golden-section-gap-half: 28px;
     --golden-heading-description-gap: 25px;
-    --golden-about-reviews-clearance: 18px;
-    --golden-reviews-overlap: var(--golden-section-gap-half);
     --golden-transition-hero-hold: 12px;
     --golden-transition-review-top-step-1: 7px;
     --golden-transition-review-top-step-2: 21px;
@@ -3884,8 +3688,8 @@ padding-bottom: max(var(--golden-section-gap), 88px);
   position: relative;
   isolation: isolate;
   width: 100%;
-  margin: calc(0px - var(--golden-reviews-overlap)) 0 0;
-  padding: calc(var(--golden-section-gap-half) + var(--golden-reviews-overlap) + var(--golden-about-reviews-clearance)) 0 var(--golden-section-gap-half);
+  margin: 0;
+  padding: var(--golden-section-gap) 0 var(--golden-section-gap-half);
   color: var(--reviews-text);
   background-color: var(--reviews-bg, #041d42);
   background-image: var(--reviews-surface-transition);
@@ -4620,8 +4424,7 @@ padding-bottom: max(var(--golden-section-gap), 88px);
   }
 
   .reviews-golden {
-    margin: calc(0px - var(--golden-reviews-overlap)) 0 0;
-    padding: calc(96px + var(--golden-about-reviews-clearance)) 0 92px;
+    padding: var(--golden-section-gap) 0 92px;
   }
 
   .reviews-golden-mural {
@@ -4725,7 +4528,6 @@ padding-bottom: max(var(--golden-section-gap), 88px);
 
 @media (max-width: 420px) {
   .reviews-golden {
-    padding-top: calc(88px + var(--golden-about-reviews-clearance));
     padding-bottom: 82px;
   }
 

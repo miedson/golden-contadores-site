@@ -7,7 +7,6 @@ import { SiteIcon, SocialIcon } from "@/components/icons/SiteIcon";
 
 const navigationLinks = [
   { href: "#inicio", label: "Início" },
-  { href: "#sobre", label: "Sobre a Golden" },
   { href: "#solucoes", label: "Soluções" },
   { href: "#especialidades", label: "Odontologia" },
   { href: "#contato", label: "Contato" }

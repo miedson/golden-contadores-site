@@ -36,30 +36,21 @@
 
 ## Ordem e conteúdo das seções
 
-Mantenha a narrativa nesta ordem: Hero, Atendimento e Tecnologia, Sobre a Golden, Avaliações, Soluções, especialização em Odontologia, Contato e rodapé.
+Mantenha a narrativa nesta ordem: Hero, Atendimento e Tecnologia, Avaliações, Soluções, especialização em Odontologia, Contato e rodapé.
 
 ### Atendimento e Tecnologia
 
-- Fica logo após o Hero, antes de Sobre a Golden. Use o título editorial “CONECTADOS COM VOCÊ”, o texto “Mais facilidade. / Mais perto de você.” e a frase de apoio aprovada.
+- Fica logo após o Hero e antes das Avaliações. Use o título editorial “CONECTADOS COM VOCÊ”, o texto “Mais facilidade. / Mais perto de você.” e a frase de apoio aprovada.
 - Mantenha a composição compacta e clara com grade Bento assimétrica: cartão do aplicativo azul ocupando duas linhas, WhatsApp em verde suave `#E9F0E9` e área do cliente em `#F0EBDF`.
 - URLs aprovadas: App Store `https://apps.apple.com/br/app/golden-contadores/id6762212886`, Google Play `https://play.google.com/store/apps/details?id=br.com.nibo.customer.golden.app&hl=pt_BR`, área do cliente `https://passport.nibo.com.br/Account/Login` e WhatsApp `https://wa.me/5598981790800`. A área do cliente aponta diretamente para o login.
 - Mantenha as URLs institucionais em `components/site-data.ts`. Use os selos locais oficiais das lojas sem alterar arte, proporção ou área de respiro.
 - A mensagem de WhatsApp é uma representação conceitual. Não acrescente status, horário, avatar, equipe, tempo de resposta ou recursos da plataforma que não foram confirmados. O sistema Controle Fiscal interno não é um produto para clientes.
 - Faça a entrada única de título, cartões e telefone com opacidade e transformação. Respeite movimento reduzido e mantenha conteúdo visível sem JavaScript.
 
-### Sobre a Golden
-
-- Use a grade principal: título “SOBRE A GOLDEN” e “Mais que números. / Pessoas que cuidam.” à esquerda no desktop; empilhe o conteúdo em telas estreitas.
-- Preserve os valores simples, sem numeração ou cartões: Proximidade — “Entendemos a realidade da sua empresa.”; Excelência — “Responsabilidade em cada entrega.”; Transparência — “Clareza para decisões mais seguras.”
-- Use ícones de linha nativos, títulos azuis e descrições neutras legíveis. Preserve a fotografia fornecida e seu enquadramento não destrutivo: cerca de 2,4:1 no desktop, 16:9 no tablet e a proporção original próxima de 4:3 no celular, mantendo todos os rostos visíveis.
-- A seção permanece branca. A transição suave do Hero para branco acontece no início de Atendimento e Tecnologia. Não adicione separadores.
-- Mantenha próxima e suave a transição entre os valores institucionais e Avaliações. Use `--golden-about-reviews-clearance` para o respiro responsivo dessa relação e `--golden-heading-description-gap` para o espaço entre título e descrição das avaliações. Limite `--golden-reviews-overlap` ao padding inferior de Sobre para a superfície das avaliações nunca encobrir o conteúdo dos pilares. Preserve o degradê existente da superfície de avaliações.
-- Anime título, fotografia e valores uma única vez com opacidade e deslocamento de 8px. Respeite movimento reduzido e mantenha o conteúdo disponível sem JavaScript.
-
 ### Avaliações
 
 - O proprietário decidiu preservar a integração Google Business Profile existente, com a mesma finalidade institucional e o mesmo estabelecimento. A incerteza contratual permanece em `docs/google-reviews.md`; a migração técnica para cache temporário PostgreSQL e worker não a resolve nem cria autorização adicional. Não transforme essa ressalva em bloqueio genérico da evolução local.
-- Posicione as avaliações após Sobre a Golden. Mantenha `#avaliacoes` como âncora direta, fora do menu principal. Durante essa seção, preserve como ativa a seção anterior até Soluções.
+- Posicione as avaliações logo após Atendimento e Tecnologia. Mantenha `#avaliacoes` como âncora direta, fora do menu principal. Início permanece ativo na navegação até Soluções.
 - Use a superfície editorial clara aprovada: fundo `#F8F6F0`, cartões brancos, títulos e autores em `#041D42`, destaque em `#69481D`, estrelas em `#B18A45` e bordas `#E6E0D5`.
 - Leia somente um snapshot temporário recente e validado. Nunca use dados de demonstração como fallback público. Preserve textos, nomes e notas originais retornados, a atribuição existente e a distinção entre o total do perfil e os comentários retornados.
 - Se o snapshot estiver ausente, inválido ou expirado, mostre um estado vazio elegante. Exemplos sintéticos só podem aparecer em desenvolvimento, claramente identificados como demonstração, sem notas ou quantidades inventadas apresentadas como reais.
@@ -69,7 +60,7 @@ Mantenha a narrativa nesta ordem: Hero, Atendimento e Tecnologia, Sobre a Golden
 - Use duas linhas em movimento oposto somente quando existirem avaliações distintas e largura medida suficiente para um ciclo contínuo sem repetição simultânea. Cópias visuais ficam fora da árvore assistiva e da ordem de Tab, mas continuam abrindo a avaliação correspondente por pointer/toque; a sequência original oferece cada avaliação a teclado e tecnologia assistiva. Pause cada linha apenas quando seu próprio cursor ou foco estiver sobre ela; ao abrir um detalhe, pause ambas. Suspenda fora da tela ou com a aba inativa e retome sem reiniciar o movimento.
 - Preserve velocidades de 132s e 144s, máscara, movimento de entrada, pausas de leitura e ciclos contínuos. Em movimento reduzido e em telas móveis, ofereça conteúdo estático, rolável manualmente e em ordem. O celular usa uma única linha com encaixe de rolagem. Cada cartão inteiro abre sua avaliação em diálogo acessível, com ou sem comentário, sem controles aninhados nem alteração da altura por interação.
 - O botão final leva ao endereço atual do Google Maps; não adicione convite para solicitar avaliações.
-- Faça a passagem da superfície branca para a seção quente e de volta para Soluções com degradês suaves dentro dos espaçamentos existentes. Não use faixa azul ou divisor decorativo.
+- Faça a passagem da superfície branca de Atendimento e Tecnologia para a seção quente e de volta para Soluções com degradês suaves dentro dos espaçamentos existentes. Ajuste o início do degradê e o respiro superior das avaliações sem sobrepor a seção anterior. Não use faixa azul ou divisor decorativo.
 
 ### Soluções e Odontologia
 

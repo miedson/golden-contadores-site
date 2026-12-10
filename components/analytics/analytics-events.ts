@@ -17,7 +17,6 @@ export type AnalyticsSourceSection =
   | "header"
   | "hero"
   | "technology"
-  | "about"
   | "reviews"
   | "solutions"
   | "dentistry"
@@ -125,7 +124,6 @@ const sourceSections = new Set<AnalyticsSourceSection>([
   "header",
   "hero",
   "technology",
-  "about",
   "reviews",
   "solutions",
   "dentistry",

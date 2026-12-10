@@ -9,7 +9,6 @@ import { CookiePreferencesLink } from "@/components/analytics/AnalyticsProvider"
 
 const footerNavigation = [
   { href: "#inicio", label: "Início" },
-  { href: "#sobre", label: "Sobre a Golden" },
   { href: "#avaliacoes", label: "Avaliações" },
   { href: "#solucoes", label: "Nossas soluções" },
   { href: "#especialidades", label: "Especialização em odontologia" },

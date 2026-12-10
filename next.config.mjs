@@ -23,13 +23,6 @@ const siteIndexingEnabled = isOfficialProductionSite();
 const nextConfig = {
   output: "standalone",
   devIndicators: false,
-  async redirects() {
-    return [{
-      source: "/team-golden.jpg",
-      destination: "/team-golden.webp",
-      permanent: true
-    }];
-  },
   images: {
     remotePatterns: [
       {
