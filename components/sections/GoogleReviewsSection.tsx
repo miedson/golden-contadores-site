@@ -13,6 +13,7 @@ import {
 import type { PublicGoogleReview, PublicGoogleReviewsSnapshot } from "@/lib/google-reviews";
 import { SiteIcon } from "@/components/icons/SiteIcon";
 import { isSiteMotionPaused, subscribeToSiteMotionPreference } from "@/lib/site-motion-preference";
+import { getPortugueseGoogleReviewText } from "@/lib/google-review-text";
 
 type ReviewItem = PublicGoogleReview & { isDemo?: boolean };
 
@@ -137,7 +138,7 @@ function ReviewCard({
   onReadMore: (review: ReviewItem, card: HTMLButtonElement, copy: boolean) => void;
   copy: boolean;
 }) {
-  const hasFooter = Boolean(review.authorName || review.relativePublishTimeDescription);
+  const reviewText = getPortugueseGoogleReviewText(review.text);
 
   return (
     <button
@@ -159,29 +160,24 @@ function ReviewCard({
         <GoogleAttribution />
       </span>
 
-      {review.isDemo ? <span className="reviews-demo-badge">Exemplo · não é avaliação</span> : null}
+      <span className="reviews-golden-card-content">
+        {review.isDemo ? <span className="reviews-demo-badge">Exemplo · não é avaliação</span> : null}
+        {reviewText.trim() ? (
+          <span className="reviews-golden-card-copy">{reviewText}</span>
+        ) : (
+          <span className="reviews-golden-card-no-copy">Avaliação sem comentário.</span>
+        )}
+      </span>
 
-      {review.text.trim() ? (
-        <span className="reviews-golden-card-copy">
-          {review.text}
-        </span>
-      ) : (
-        <span className="reviews-golden-card-no-copy">Avaliação sem comentário.</span>
-      )}
-
-      {hasFooter ? (
-        <span className="reviews-golden-card-footer">
-          {review.authorName ? (
-            <span className="reviews-golden-card-author-line">
-              <AuthorAvatar authorName={review.authorName} photoUrl={review.profilePhotoUrl} />
-              <span className="reviews-golden-card-author">{review.authorName}</span>
-            </span>
-          ) : null}
+      <span className="reviews-golden-card-identification">
+        <AuthorAvatar authorName={review.authorName} photoUrl={review.profilePhotoUrl} />
+        <span className="reviews-golden-card-author-details">
+          {review.authorName ? <span className="reviews-golden-card-author">{review.authorName}</span> : null}
           {review.relativePublishTimeDescription ? (
             <span className="reviews-golden-card-date">{review.relativePublishTimeDescription}</span>
           ) : null}
         </span>
-      ) : null}
+      </span>
 
       <span className="reviews-golden-card-more">
         Ler avaliação completa <SiteIcon name="arrow-up-right" className="golden-icon-arrow" />
@@ -231,6 +227,9 @@ export function GoogleReviewsSection({
         snapshot.userRatingsTotal !== null)
   );
   const safeSourceUrl = safeGoogleMapsUrl(sourceUrl);
+  const selectedReviewText = selectedReview
+    ? getPortugueseGoogleReviewText(selectedReview.text)
+    : "";
   const autoMoving =
     canMove &&
     inView &&
@@ -571,8 +570,8 @@ export function GoogleReviewsSection({
                 </div>
               </div>
             ) : null}
-            {selectedReview.text.trim() ? (
-              <blockquote>{selectedReview.text}</blockquote>
+            {selectedReviewText.trim() ? (
+              <blockquote>{selectedReviewText}</blockquote>
             ) : (
               <p className="reviews-golden-dialog-no-copy">Avaliação sem comentário.</p>
             )}
