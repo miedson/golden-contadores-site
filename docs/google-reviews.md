@@ -46,6 +46,8 @@ O cliente usa `fetch` nativo, timeout explícito de 15s por chamada, `redirect: 
 
 `review.comment`, `reviewer.displayName` e as notas não são reescritos, resumidos, divididos, deduplicados ou agregados. Nomes e textos são preservados como retornados; notas enumeradas são mapeadas para o número exibido. Campos de resposta do proprietário e demais dados não usados na apresentação não são armazenados. URL de foto, se existente, é mantida somente se HTTPS em `*.googleusercontent.com`; o browser requisita a imagem diretamente.
 
+O recurso `Review` consultado expõe um único campo `comment`; este cliente não pede uma tradução por `languageCode`, e o snapshot mantém o comentário em um único campo `text`. Portanto, não há versões original e traduzida separáveis com confiança no contrato atual. A seção mostra o texto recebido uma única vez e não tenta remover, dividir ou alternar trechos com regex ou heurísticas. Se a resposta passar a fornecer versões distintas em campos documentados, isso exigirá mudança explícita do contrato/snapshot e validação antes de oferecer alternância.
+
 Os logs são estruturados e sanitizados. Registram início, sucesso, adiamento, falha, credencial inválida, rate limit, snapshot atualizado/expirado/limpo, tentativas e próxima execução. Não registram resposta externa, comentário, nome, token, client secret, segredo de e-mail ou URL de conexão.
 
 ## Cache temporário PostgreSQL
@@ -97,4 +99,4 @@ Antes de atualizar a definição Compose, pare o sincronizador antigo e confirme
 
 Configure credenciais apenas no worker e habilite o sync quando a operação for escolhida. Não importe automaticamente `google-reviews.json`: com cache ausente, o worker faz uma sincronização atual e persiste a próxima execução. Para rollback de aplicação, desabilite o sync e pare as instâncias do worker novo antes de reativar o sincronizador anterior. Não execute ambos, não copie automaticamente o snapshot PostgreSQL para JSON e preserve as tabelas, jobs, banco e volume legado.
 
-Consultas administrativas sanitizadas estão em [../scripts/sql/google-reviews-readonly.sql](../scripts/sql/google-reviews-readonly.sql); ACLs e transição do worker estão em [worker.md](worker.md). A experiência visual da seção não foi alterada.
+Consultas administrativas sanitizadas estão em [../scripts/sql/google-reviews-readonly.sql](../scripts/sql/google-reviews-readonly.sql); ACLs e transição do worker estão em [worker.md](worker.md). A seção mantém as cores e composição aprovadas, usa cartões inteiros como controles de leitura e apresenta somente o comentário único retornado pelo contrato atual.

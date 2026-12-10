@@ -4113,6 +4113,7 @@ padding-bottom: max(var(--golden-section-gap), 88px);
 .reviews-golden-card {
   position: relative;
   display: flex;
+  appearance: none;
   width: clamp(320px, 28vw, 380px);
   min-height: 252px;
   flex: 0 0 auto;
@@ -4125,7 +4126,12 @@ padding-bottom: max(var(--golden-section-gap), 88px);
   border-radius: 18px;
   color: var(--reviews-text);
   background: var(--reviews-surface);
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
   scroll-snap-align: start;
+  touch-action: manipulation;
   transition: border-color 180ms var(--golden-ease-out), background-color 180ms var(--golden-ease-out);
 }
 
@@ -4164,10 +4170,12 @@ padding-bottom: max(var(--golden-section-gap), 88px);
 }
 
 .reviews-golden-card-no-copy {
+  max-width: 100%;
   margin: 0;
   color: var(--reviews-muted);
   font-size: 13px;
   line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 
 .reviews-golden-card-footer {
@@ -4186,9 +4194,9 @@ padding-bottom: max(var(--golden-section-gap), 88px);
 .reviews-golden-card-avatar {
   position: relative;
   display: inline-grid;
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
+  width: var(--review-avatar-size, 40px);
+  height: var(--review-avatar-size, 40px);
+  flex: 0 0 var(--review-avatar-size, 40px);
   place-items: center;
   overflow: hidden;
   border-radius: 50%;
@@ -4221,18 +4229,15 @@ padding-bottom: max(var(--golden-section-gap), 88px);
 }
 
 .reviews-golden-card-more {
-  min-height: 32px;
-  margin: -8px 0 0 -8px;
-  padding: 5px 8px;
-  border: 0;
-  border-radius: 6px;
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 3px;
   color: var(--reviews-accent);
-  background: transparent;
-  font: inherit;
   font-size: 12px;
   font-weight: 600;
-  cursor: pointer;
-  touch-action: manipulation;
 }
 
 .reviews-golden-card-more span {
@@ -4306,7 +4311,7 @@ padding-bottom: max(var(--golden-section-gap), 88px);
   max-height: min(82svh, 720px);
   margin: auto;
   padding: 0;
-  overflow: auto;
+  overflow: hidden;
   border: 1px solid rgb(255 255 255 / 18%);
   border-radius: 18px;
   color: #fff;
@@ -4320,15 +4325,37 @@ padding-bottom: max(var(--golden-section-gap), 88px);
 }
 
 .reviews-golden-dialog-content {
-  position: relative;
   display: grid;
   justify-items: start;
   gap: 18px;
+  max-height: min(82svh, 720px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 34px;
 }
 
+.reviews-golden-dialog-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  width: calc(100% + 68px);
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: -34px -34px 34px;
+  padding: 34px 34px 18px;
+  background: #08264c;
+}
+
+.reviews-golden-dialog-header > div {
+  min-width: 0;
+}
+
 .reviews-golden-dialog-content .golden-eyebrow {
-  margin: 0;
+  margin: 0 0 10px;
   color: var(--reviews-accent);
 }
 
@@ -4340,21 +4367,44 @@ padding-bottom: max(var(--golden-section-gap), 88px);
 }
 
 .reviews-golden-dialog-content blockquote {
+  max-width: 100%;
   margin: 0;
   color: rgb(255 255 255 / 88%);
   font-size: 15px;
   line-height: 1.75;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
-.reviews-golden-dialog-content > strong {
+.reviews-golden-dialog-author {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 14px;
+}
+
+.reviews-golden-dialog-author > div {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+.reviews-golden-dialog-author strong {
+  color: #fff;
   font-size: 13px;
   font-weight: 620;
+  overflow-wrap: anywhere;
 }
 
-.reviews-golden-dialog-content > small {
-  margin-top: -12px;
+.reviews-golden-dialog-author small {
   color: rgb(255 255 255 / 62%);
+}
+
+.reviews-golden-dialog-no-copy {
+  margin: 0;
+  color: rgb(255 255 255 / 78%);
+  font-size: 14px;
+  line-height: 1.6;
 }
 
 .reviews-golden-dialog-content > a {
@@ -4363,12 +4413,10 @@ padding-bottom: max(var(--golden-section-gap), 88px);
 }
 
 .reviews-golden-dialog-close {
-  position: absolute;
-  top: 17px;
-  right: 17px;
   display: grid;
   width: 44px;
   height: 44px;
+  flex: 0 0 44px;
   place-items: center;
   border: 1px solid rgb(255 255 255 / 22%);
   border-radius: 50%;
@@ -4412,6 +4460,7 @@ padding-bottom: max(var(--golden-section-gap), 88px);
   animation-play-state: running;
 }
 
+.reviews-golden-line:hover .reviews-golden-track,
 .reviews-golden-line:focus-within .reviews-golden-track,
 .reviews-golden[data-detail-open="true"] .reviews-golden-track {
   animation-play-state: paused !important;
@@ -4430,8 +4479,8 @@ padding-bottom: max(var(--golden-section-gap), 88px);
 .reviews-golden a:focus-visible,
 .reviews-golden button:focus-visible,
 .reviews-golden .reviews-golden-line-clip:focus-visible {
-  outline: 2px solid var(--reviews-accent);
-  outline-offset: 4px;
+  outline: 3px solid #b18a45;
+  outline-offset: 2px;
 }
 
 @keyframes reviews-golden-move-left {
@@ -4672,6 +4721,12 @@ padding-bottom: max(var(--golden-section-gap), 88px);
   .reviews-golden-dialog-content {
     padding: 30px 23px 24px;
   }
+
+  .reviews-golden-dialog-header {
+    width: calc(100% + 46px);
+    margin: -30px -23px 30px;
+    padding: 30px 23px 18px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -4685,10 +4740,7 @@ padding-bottom: max(var(--golden-section-gap), 88px);
   }
 }
 
-/* Keep the review marquee paused while a pointer is over it or the site motion preference is active. */
-.reviews-golden[data-pointer-paused="true"] .reviews-golden-track {
-  animation-play-state: paused !important;
-}
+/* A site-wide motion preference pauses every track; hover and focus stay row-local above. */
 html[data-motion-paused="true"] .golden-orbit-track,
 html[data-motion-paused="true"] .golden-hero-title-cursor,
 html[data-motion-paused="true"] .reviews-golden-track {

@@ -8,8 +8,7 @@ import {
   useState,
   type CSSProperties,
   type FocusEvent,
-  type MouseEvent,
-  type PointerEvent as ReactPointerEvent
+  type MouseEvent
 } from "react";
 import type { PublicGoogleReview, PublicGoogleReviewsSnapshot } from "@/lib/google-reviews";
 import { SiteIcon } from "@/components/icons/SiteIcon";
@@ -87,7 +86,15 @@ function GoogleAttribution() {
   );
 }
 
-function AuthorAvatar({ authorName, photoUrl }: { authorName: string; photoUrl?: string }) {
+function AuthorAvatar({
+  authorName,
+  photoUrl,
+  size = 40
+}: {
+  authorName: string;
+  photoUrl?: string;
+  size?: number;
+}) {
   const [photoUnavailable, setPhotoUnavailable] = useState(false);
   const initials = authorName
     .trim()
@@ -98,15 +105,19 @@ function AuthorAvatar({ authorName, photoUrl }: { authorName: string; photoUrl?:
     .join("");
 
   return (
-    <span className="reviews-golden-card-avatar" aria-hidden="true">
+    <span
+      className="reviews-golden-card-avatar"
+      aria-hidden="true"
+      style={{ "--review-avatar-size": size + "px" } as CSSProperties}
+    >
       <span>{initials}</span>
       {photoUrl && !photoUnavailable ? (
         <Image
           className="reviews-golden-card-avatar-image"
           src={photoUrl}
           alt=""
-          width={40}
-          height={40}
+          width={size}
+          height={size}
           unoptimized
           loading="lazy"
           referrerPolicy="no-referrer"
@@ -119,21 +130,26 @@ function AuthorAvatar({ authorName, photoUrl }: { authorName: string; photoUrl?:
 
 function ReviewCard({
   review,
-  onReadMore
+  onReadMore,
+  copy
 }: {
   review: ReviewItem;
-  onReadMore: (review: ReviewItem) => void;
+  onReadMore: (review: ReviewItem, card: HTMLButtonElement, copy: boolean) => void;
+  copy: boolean;
 }) {
-  const hasLongText = review.text.length > 210;
   const hasFooter = Boolean(review.authorName || review.relativePublishTimeDescription);
 
   return (
-      <article
-        className="reviews-golden-card"
-        role="listitem"
-        data-demo={review.isDemo ? "true" : undefined}
-      >
-      <div className="reviews-golden-card-top">
+    <button
+      className="reviews-golden-card"
+      type="button"
+      data-review-id={review.id}
+      data-review-copy={copy ? "true" : undefined}
+      data-demo={review.isDemo ? "true" : undefined}
+      tabIndex={copy ? -1 : undefined}
+      onClick={(event) => onReadMore(review, event.currentTarget, copy)}
+    >
+      <span className="reviews-golden-card-top">
         {review.rating !== null ? (
           <RatingStars
             rating={review.rating}
@@ -141,38 +157,36 @@ function ReviewCard({
           />
         ) : <span className="reviews-card-rating-space" aria-hidden="true" />}
         <GoogleAttribution />
-      </div>
+      </span>
 
       {review.isDemo ? <span className="reviews-demo-badge">Exemplo · não é avaliação</span> : null}
 
       {review.text.trim() ? (
-        <blockquote className="reviews-golden-card-copy" data-truncated={hasLongText ? "true" : undefined}>
+        <span className="reviews-golden-card-copy">
           {review.text}
-        </blockquote>
+        </span>
       ) : (
-        <p className="reviews-golden-card-no-copy">Avaliação sem comentário.</p>
+        <span className="reviews-golden-card-no-copy">Avaliação sem comentário.</span>
       )}
 
       {hasFooter ? (
-        <footer className="reviews-golden-card-footer">
+        <span className="reviews-golden-card-footer">
           {review.authorName ? (
-            <div className="reviews-golden-card-author-line">
+            <span className="reviews-golden-card-author-line">
               <AuthorAvatar authorName={review.authorName} photoUrl={review.profilePhotoUrl} />
               <span className="reviews-golden-card-author">{review.authorName}</span>
-            </div>
+            </span>
           ) : null}
           {review.relativePublishTimeDescription ? (
             <span className="reviews-golden-card-date">{review.relativePublishTimeDescription}</span>
           ) : null}
-        </footer>
+        </span>
       ) : null}
 
-      {hasLongText ? (
-        <button className="reviews-golden-card-more" type="button" onClick={() => onReadMore(review)}>
-          Ler mais <SiteIcon name="arrow-up-right" className="golden-icon-arrow" />
-        </button>
-      ) : null}
-    </article>
+      <span className="reviews-golden-card-more">
+        Ler avaliação completa <SiteIcon name="arrow-up-right" className="golden-icon-arrow" />
+      </span>
+    </button>
   );
 }
 
@@ -188,12 +202,12 @@ export function GoogleReviewsSection({
   const mobileClip = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const dialogCloseRef = useRef<HTMLButtonElement | null>(null);
+  const detailOpenRef = useRef(false);
   const [inView, setInView] = useState(false);
   const [documentVisible, setDocumentVisible] = useState(true);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [canMove, setCanMove] = useState(false);
   const [siteMotionPaused, setSiteMotionPaused] = useState(false);
-  const [pointerPaused, setPointerPaused] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [selectedReview, setSelectedReview] = useState<ReviewItem | null>(null);
   const [snapshot, setSnapshot] = useState<PublicGoogleReviewsSnapshot | null>(null);
@@ -223,7 +237,6 @@ export function GoogleReviewsSection({
     documentVisible &&
     !prefersReducedMotion &&
     !siteMotionPaused &&
-    !pointerPaused &&
     !detailOpen;
 
   useEffect(() => {
@@ -259,6 +272,7 @@ export function GoogleReviewsSection({
 
     motionQuery.addEventListener("change", updateMotionPreference);
     document.addEventListener("visibilitychange", updateDocumentVisibility);
+    setSiteMotionPaused(isSiteMotionPaused());
     const unsubscribeMotionPreference = subscribeToSiteMotionPreference(() => {
       setSiteMotionPaused(isSiteMotionPaused());
     });
@@ -315,26 +329,44 @@ export function GoogleReviewsSection({
     };
   }, [reviews, twoDesktopRows, prefersReducedMotion]);
 
-  function openReview(review: ReviewItem) {
+  useEffect(() => {
+    if (!detailOpen || !selectedReview) return;
+
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    dialogCloseRef.current?.focus({ preventScroll: true });
+  }, [detailOpen, selectedReview]);
+
+  function openReview(review: ReviewItem, card: HTMLButtonElement, copy: boolean) {
+    detailOpenRef.current = true;
+
+    if (copy) {
+      const track = card.closest<HTMLElement>(".reviews-golden-track");
+      const accessibleCard = Array.from(
+        track?.querySelectorAll<HTMLButtonElement>(".reviews-golden-card") ?? []
+      ).find((candidate) => (
+        candidate.dataset.reviewId === review.id && candidate.dataset.reviewCopy !== "true"
+      ));
+      accessibleCard?.focus({ preventScroll: true });
+    }
+
     setSelectedReview(review);
     setDetailOpen(true);
-    window.requestAnimationFrame(() => {
-      const dialog = dialogRef.current;
-      if (dialog && !dialog.open) dialog.showModal();
-      dialogCloseRef.current?.focus({ preventScroll: true });
-    });
   }
 
   function closeReview() {
-    if (dialogRef.current?.open) dialogRef.current.close();
-  }
-
-  function handleDialogClose() {
+    const dialog = dialogRef.current;
+    if (!dialog?.open) return;
+    detailOpenRef.current = false;
     setDetailOpen(false);
     setSelectedReview(null);
+    dialog.close();
   }
 
   function keepFocusedCardVisible(event: FocusEvent<HTMLDivElement>) {
+    if (detailOpen || detailOpenRef.current) return;
+
     const clip = event.currentTarget;
     const target = event.target as HTMLElement;
     const card = target.closest<HTMLElement>(".reviews-golden-card");
@@ -349,14 +381,6 @@ export function GoogleReviewsSection({
     }
   }
 
-  function pauseOnMouseEnter(event: ReactPointerEvent<HTMLDivElement>) {
-    if (event.pointerType === "mouse") setPointerPaused(true);
-  }
-
-  function resumeOnMouseLeave(event: ReactPointerEvent<HTMLDivElement>) {
-    if (event.pointerType === "mouse") setPointerPaused(false);
-  }
-
   function closeOnBackdrop(event: MouseEvent<HTMLDialogElement>) {
     if (event.target === event.currentTarget) closeReview();
   }
@@ -365,12 +389,15 @@ export function GoogleReviewsSection({
     return (
       <div
         className="reviews-golden-track-group"
-        role="list"
         aria-hidden={copy ? true : undefined}
-        inert={copy ? true : undefined}
       >
         {items.map((review) => (
-          <ReviewCard key={review.id} review={review} onReadMore={openReview} />
+          <ReviewCard
+            key={review.id + (copy ? "-visual-copy" : "")}
+            review={review}
+            onReadMore={openReview}
+            copy={copy}
+          />
         ))}
       </div>
     );
@@ -388,7 +415,6 @@ export function GoogleReviewsSection({
       data-in-view={inView ? "true" : "false"}
       data-auto-moving={autoMoving ? "true" : "false"}
       data-can-move={canMove ? "true" : "false"}
-      data-pointer-paused={pointerPaused ? "true" : "false"}
       data-detail-open={detailOpen ? "true" : "false"}
       data-has-reviews={reviews.length ? "true" : "false"}
       data-palette="light"
@@ -441,8 +467,6 @@ export function GoogleReviewsSection({
                   className="reviews-golden-line"
                   data-direction={index === 0 ? "left" : "right"}
                   key={"desktop-row-" + index}
-                  onPointerEnter={pauseOnMouseEnter}
-                  onPointerLeave={resumeOnMouseLeave}
                 >
                   <div
                     className="reviews-golden-line-clip"
@@ -498,33 +522,60 @@ export function GoogleReviewsSection({
         ref={dialogRef}
         className="reviews-golden-dialog"
         aria-labelledby="reviews-dialog-title"
-        onClose={handleDialogClose}
+        onCancel={(event) => {
+          event.preventDefault();
+          closeReview();
+        }}
         onClick={closeOnBackdrop}
       >
         {selectedReview ? (
           <div className="reviews-golden-dialog-content">
-            <button
-              ref={dialogCloseRef}
-              className="reviews-golden-dialog-close"
-              type="button"
-              aria-label="Fechar avaliação completa"
-              onClick={closeReview}
-            >
-              <SiteIcon name="close" size={18} />
-            </button>
-            <p className="golden-eyebrow">{selectedReview.isDemo ? "DEMONSTRAÇÃO" : "AVALIAÇÃO NO GOOGLE"}</p>
-            <h2 id="reviews-dialog-title">Avaliação completa</h2>
+            <header className="reviews-golden-dialog-header">
+              <div>
+                <p className="golden-eyebrow">
+                  {selectedReview.isDemo ? "DEMONSTRAÇÃO" : "AVALIAÇÃO NO GOOGLE"}
+                </p>
+                <h2 id="reviews-dialog-title">Avaliação completa</h2>
+              </div>
+              <button
+                ref={dialogCloseRef}
+                className="reviews-golden-dialog-close"
+                type="button"
+                aria-label="Fechar avaliação completa"
+                onClick={closeReview}
+              >
+                <SiteIcon name="close" size={18} />
+              </button>
+            </header>
+            <GoogleAttribution />
             {selectedReview.rating !== null ? (
               <RatingStars
                 rating={selectedReview.rating}
                 label={selectedReview.rating + (selectedReview.rating === 1 ? " estrela" : " estrelas")}
               />
             ) : null}
-            <blockquote>{selectedReview.text}</blockquote>
-            {selectedReview.authorName ? <strong>{selectedReview.authorName}</strong> : null}
-            {selectedReview.relativePublishTimeDescription ? (
-              <small>{selectedReview.relativePublishTimeDescription}</small>
+            {selectedReview.authorName || selectedReview.relativePublishTimeDescription ? (
+              <div className="reviews-golden-dialog-author">
+                {selectedReview.authorName ? (
+                  <AuthorAvatar
+                    authorName={selectedReview.authorName}
+                    photoUrl={selectedReview.profilePhotoUrl}
+                    size={56}
+                  />
+                ) : null}
+                <div>
+                  {selectedReview.authorName ? <strong>{selectedReview.authorName}</strong> : null}
+                  {selectedReview.relativePublishTimeDescription ? (
+                    <small>{selectedReview.relativePublishTimeDescription}</small>
+                  ) : null}
+                </div>
+              </div>
             ) : null}
+            {selectedReview.text.trim() ? (
+              <blockquote>{selectedReview.text}</blockquote>
+            ) : (
+              <p className="reviews-golden-dialog-no-copy">Avaliação sem comentário.</p>
+            )}
             {selectedReview.isDemo ? (
               <p className="reviews-dialog-demo-note">Conteúdo de demonstração. Não é uma avaliação real.</p>
             ) : null}
