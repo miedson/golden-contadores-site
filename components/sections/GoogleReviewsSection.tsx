@@ -12,7 +12,6 @@ import {
 } from "react";
 import type { PublicGoogleReview, PublicGoogleReviewsSnapshot } from "@/lib/google-reviews";
 import { SiteIcon } from "@/components/icons/SiteIcon";
-import { isSiteMotionPaused, subscribeToSiteMotionPreference } from "@/lib/site-motion-preference";
 import { getPortugueseGoogleReviewText } from "@/lib/google-review-text";
 
 type ReviewItem = PublicGoogleReview & { isDemo?: boolean };
@@ -203,7 +202,6 @@ export function GoogleReviewsSection({
   const [documentVisible, setDocumentVisible] = useState(true);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [canMove, setCanMove] = useState(false);
-  const [siteMotionPaused, setSiteMotionPaused] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [selectedReview, setSelectedReview] = useState<ReviewItem | null>(null);
   const [snapshot, setSnapshot] = useState<PublicGoogleReviewsSnapshot | null>(null);
@@ -235,7 +233,6 @@ export function GoogleReviewsSection({
     inView &&
     documentVisible &&
     !prefersReducedMotion &&
-    !siteMotionPaused &&
     !detailOpen;
 
   useEffect(() => {
@@ -271,15 +268,10 @@ export function GoogleReviewsSection({
 
     motionQuery.addEventListener("change", updateMotionPreference);
     document.addEventListener("visibilitychange", updateDocumentVisibility);
-    setSiteMotionPaused(isSiteMotionPaused());
-    const unsubscribeMotionPreference = subscribeToSiteMotionPreference(() => {
-      setSiteMotionPaused(isSiteMotionPaused());
-    });
     return () => {
       observer.disconnect();
       motionQuery.removeEventListener("change", updateMotionPreference);
       document.removeEventListener("visibilitychange", updateDocumentVisibility);
-      unsubscribeMotionPreference();
     };
   }, []);
 
@@ -364,7 +356,11 @@ export function GoogleReviewsSection({
   }
 
   function keepFocusedCardVisible(event: FocusEvent<HTMLDivElement>) {
-    if (detailOpen || detailOpenRef.current) return;
+    if (
+      detailOpen ||
+      detailOpenRef.current ||
+      !(event.target as HTMLElement).matches(":focus-visible")
+    ) return;
 
     const clip = event.currentTarget;
     const target = event.target as HTMLElement;
@@ -414,7 +410,6 @@ export function GoogleReviewsSection({
       data-in-view={inView ? "true" : "false"}
       data-auto-moving={autoMoving ? "true" : "false"}
       data-can-move={canMove ? "true" : "false"}
-      data-detail-open={detailOpen ? "true" : "false"}
       data-has-reviews={reviews.length ? "true" : "false"}
       data-palette="light"
     >

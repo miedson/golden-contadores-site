@@ -4505,9 +4505,7 @@ padding-bottom: max(var(--golden-section-gap), 88px);
   animation-play-state: running;
 }
 
-.reviews-golden-line:hover .reviews-golden-track,
-.reviews-golden-line:focus-within .reviews-golden-track,
-.reviews-golden[data-detail-open="true"] .reviews-golden-track {
+.reviews-golden-line:has(:focus-visible) .reviews-golden-track {
   animation-play-state: paused !important;
 }
 
@@ -4515,8 +4513,8 @@ padding-bottom: max(var(--golden-section-gap), 88px);
   overflow-x: hidden;
 }
 
-.reviews-golden-line:focus-within .reviews-golden-line-clip,
-.reviews-golden-line-clip:focus-within {
+.reviews-golden-line:has(:focus-visible) .reviews-golden-line-clip,
+.reviews-golden-line-clip:focus-visible {
   overflow-x: auto;
   scroll-behavior: auto;
 }
